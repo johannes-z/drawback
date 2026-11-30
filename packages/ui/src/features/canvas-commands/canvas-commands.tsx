@@ -1,7 +1,8 @@
 import { toError } from '@drawback/core';
 import type { AnyEditor } from '@drawback/core';
 import { useCanvasView, useEditor } from '@drawback/react';
-import { useEffect } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Portal } from '../../components/primitives.js';
 import { useUi } from '../../stores/ui-context.js';
 import { useLatest } from '../../hooks/use-latest.js';
 import {
@@ -18,11 +19,13 @@ function reportError(editor: AnyEditor, error: unknown, context: string): void {
 
 /**
  * Registers the UI-level commands the context menu and shortcuts use: copy as PNG
- * (Shift+Alt+C) / SVG, the minimap toggle and opening the canvas settings in the main menu (Alt+/).
+ * (Shift+Alt+C) / SVG, copy link to object (with a short confirmation), the minimap toggle and opening the canvas settings in the main menu (Alt+/).
  * `<DefaultEditor>` renders it; custom layouts can render it too.
  */
-export function CanvasCommands(): null {
+export function CanvasCommands(): ReactNode {
   const editor = useEditor();
+  // A short confirmation after copying, e.g. "Link copied".
+  const [notice, setNotice] = useState<string | undefined>(undefined);
   const view = useCanvasView();
   const { t, isOpen, setOpen, isHidden } = useUi();
   // Commands read the latest view and panel state without being re-registered. Not effect
@@ -109,6 +112,7 @@ export function CanvasCommands(): null {
             if (url !== undefined) {
               navigator.clipboard
                 .writeText(url)
+                .then(() => setNotice(t('toast.linkCopied')))
                 .catch((error: unknown) =>
                   reportError(editor, error, `command:${COPY_ELEMENT_LINK_COMMAND}`),
                 );
@@ -146,5 +150,24 @@ export function CanvasCommands(): null {
     };
   }, [editor, t]);
 
-  return null;
+  useEffect(() => {
+    if (notice === undefined) {
+      return;
+    }
+
+    const timer = setTimeout(() => setNotice(undefined), 2000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  return notice === undefined ? null : (
+    <Portal>
+      <div
+        className="nx-toast nx-toast-info"
+        role="status"
+        data-testid="ui-notice"
+      >
+        {notice}
+      </div>
+    </Portal>
+  );
 }

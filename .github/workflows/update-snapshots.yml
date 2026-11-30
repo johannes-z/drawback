@@ -15,14 +15,14 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/playwright
         with:
           browsers: chromium firefox webkit
       # Tests that fail for other reasons must not block the new baselines.
       - run: bunx playwright test --update-snapshots --grep "visual baseline|baselines" || true
-      - uses: peter-evans/create-pull-request@v7
+      - uses: peter-evans/create-pull-request@v8
         with:
           branch: ci/update-screenshots
           commit-message: 'test: update screenshot baselines'

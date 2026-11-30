@@ -58,7 +58,7 @@ export function byOrder<Value extends {
 export const CANVAS_PROPERTIES_COMMAND = "ui.canvasProperties.toggle";
 
 // @public
-export function CanvasCommands(): null;
+export function CanvasCommands(): ReactNode;
 
 // @public
 export function CanvasPropertiesPanel(): ReactNode;
@@ -444,6 +444,7 @@ export const en: {
     readonly 'action.copyAsPng': 'Copy to clipboard as PNG';
     readonly 'action.copyAsSvg': 'Copy to clipboard as SVG';
     readonly 'action.copyElementLink': 'Copy link to object';
+    readonly 'toast.linkCopied': 'Link copied';
     readonly 'color.open': '{label}: more colors';
     readonly 'color.colors': 'Colors';
     readonly 'color.shades': 'Shades';

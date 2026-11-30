@@ -65,37 +65,66 @@ export const styleIcons: Readonly<Record<string, IconComponent>> = {
       strokeDasharray="0 4"
     />,
   ),
+  // Sloppiness: one clean stroke, a stroke with a slightly offset second pass, and a wobbly
+  // double stroke (after Excalidraw's icons).
   sloppinessArchitect: svg(
     <path
-      d="M3 14.5c3.5-1 6-5 8-9m-6 10c3.5-1 6.5-5 10-8"
+      d="M2.5 13.5c2.5-1 4.5-5 7-5s2.5 3 4 3 2.5-1.5 4-3"
       strokeWidth={1.25}
     />,
   ),
   sloppinessArtist: svg(
-    <path
-      d="M3 14.5c2.5-.5 3.5-3.5 5-5.5s2.5-3 3.5-3.5M5 15.5c2-.5 3.5-2.5 5-4.5s3-3 5.5-3.5"
-      strokeWidth={1.25}
-    />,
+    <>
+      <path
+        d="M2.5 13.5c2.5-1 4.5-5 7-5s2.5 3 4 3 2.5-1.5 4-3"
+        strokeWidth={1.25}
+      />
+      <path
+        d="M3 15c2.5-1.5 4.5-5 6.5-5.5s3 2.5 4.5 2.5 2.5-1.5 3.5-2.5"
+        strokeWidth={1}
+      />
+    </>,
   ),
   sloppinessCartoonist: svg(
-    <path
-      d="M3 14c1.5 0 2-3 3.5-3s1 3 2.5 2.5 1-4.5 2.5-5 1.5 3 3 2.5 1-4 2.5-4.5"
-      strokeWidth={1.25}
-    />,
+    <>
+      <path
+        d="M2.5 13c1-.5 1.5-2 2.5-3s1.5.5 2.5-1 1.5-2 2.5-1.5 1 2.5 2 2.5 1.5-1 2.5-1.5 1.5-1 3-2"
+        strokeWidth={1.25}
+      />
+      <path
+        d="M3 15.5c1.5-1 2-3 3.5-3.5s1 1 2.5-.5 2-2.5 3-1.5.5 2 2 1.5 1.5-1.5 3.5-2"
+        strokeWidth={1}
+      />
+    </>,
   ),
+  // Edges: a dotted square with a solid top-left corner, sharp or rounded.
   edgeSharp: svg(
-    <path
-      d="M4 16V4h12"
-      strokeWidth={1.5}
-      strokeLinejoin="miter"
-      strokeLinecap="butt"
-    />,
+    <>
+      <path
+        d="M12.5 4H16v12H4v-3.5"
+        strokeWidth={1.25}
+        strokeDasharray="1.5 2.5"
+      />
+      <path
+        d="M4 11V4h7"
+        strokeWidth={1.5}
+        strokeLinejoin="miter"
+        strokeLinecap="butt"
+      />
+    </>,
   ),
   edgeRound: svg(
-    <path
-      d="M4 16V9a5 5 0 0 1 5-5h7"
-      strokeWidth={1.5}
-    />,
+    <>
+      <path
+        d="M12.5 4H16v12H4v-3.5"
+        strokeWidth={1.25}
+        strokeDasharray="1.5 2.5"
+      />
+      <path
+        d="M4 11V8.5A4.5 4.5 0 0 1 8.5 4H11"
+        strokeWidth={1.5}
+      />
+    </>,
   ),
   arrowSharp: svg(
     <path

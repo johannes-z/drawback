@@ -126,6 +126,7 @@ export const de: { readonly [Key in MessageKey]: string } = {
   'action.copyAsPng': 'Als PNG in die Zwischenablage kopieren',
   'action.copyAsSvg': 'Als SVG in die Zwischenablage kopieren',
   'action.copyElementLink': 'Link zum Objekt kopieren',
+  'toast.linkCopied': 'Link kopiert',
   'color.open': '{label}: weitere Farben',
   'color.colors': 'Farben',
   'color.shades': 'Abstufungen',

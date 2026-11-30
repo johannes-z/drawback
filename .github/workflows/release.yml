@@ -29,7 +29,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: main
       # A newer commit landed after the one CI verified: its own CI run will release it.
@@ -44,10 +44,12 @@ jobs:
         uses: ./.github/actions/setup
       # npm 11.5+ (Node 24) publishes with provenance and supports trusted publishing.
       - if: steps.current.outputs.verified == 'true'
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
+          # Bun manages dependencies; setup-node must not try to cache an npm/pnpm/yarn store.
+          package-manager-cache: false
       - if: steps.current.outputs.verified == 'true'
         uses: changesets/action@v1
         with:

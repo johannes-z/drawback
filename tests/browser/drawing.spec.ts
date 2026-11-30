@@ -181,6 +181,38 @@ test('edits arrow points after a Mod+double-click and inserts points from midpoi
   );
 });
 
+test('binding an arrow end by dragging it clears the target highlight', async ({ page }) => {
+  await page.evaluate(() => {
+    window.__canvasPlayground?.editorA.transact((transaction) => {
+      transaction.elements.create({ type: 'core.rectangle', x: 300, y: 250, w: 100, h: 100 });
+    });
+  });
+  await activate(page, 'core.arrow');
+  await drag(page, [
+    [100, 300],
+    [220, 300],
+  ]);
+  await activate(page, 'core.select');
+  const [arrow] = await ofType(page, 'core.arrow');
+  await page.evaluate(
+    (id) => window.__canvasPlayground?.editorA.selection.set([id as never]),
+    arrow?.id,
+  );
+  await drag(page, [
+    [220, 300],
+    [260, 300],
+    [300, 300],
+  ]);
+
+  const [bound] = await ofType(page, 'core.arrow');
+  expect((bound?.props as { end?: { binding?: unknown } } | undefined)?.end?.binding).toBeTruthy();
+  expect(
+    await page.evaluate(
+      () => window.__canvasPlayground?.editorA.overlays.get('core.binding-candidate') ?? null,
+    ),
+  ).toBeNull();
+});
+
 test('draws freehand strokes with the mouse and keeps the pen tool active', async ({ page }) => {
   await activate(page, 'core.freedraw');
   await drag(page, [

@@ -124,6 +124,7 @@ export const en = {
   'action.copyAsPng': 'Copy to clipboard as PNG',
   'action.copyAsSvg': 'Copy to clipboard as SVG',
   'action.copyElementLink': 'Copy link to object',
+  'toast.linkCopied': 'Link copied',
   'color.open': '{label}: more colors',
   'color.colors': 'Colors',
   'color.shades': 'Shades',

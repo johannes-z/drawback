@@ -489,8 +489,8 @@ export function PropertiesPanel(): ReactNode {
                     : 0
               }
               options={[
-                { value: 0, label: t('value.sharp') },
-                { value: 12, label: t('value.round') },
+                { value: 0, label: t('value.sharp'), icon: 'edgeSharp' },
+                { value: 12, label: t('value.round'), icon: 'edgeRound' },
               ]}
               onChange={set('cornerRadius')}
               testId="corner-radius"

@@ -493,15 +493,17 @@ export class LinearController {
         }
       },
       onPointerUp: (event) => {
-        showBindingCandidate(editor, undefined);
-
-        if (!gesture.isActive()) {
+        if (gesture.isActive() && event.dragging) {
+          update(event);
+          // After the final update, which shows the candidate again.
+          showBindingCandidate(editor, undefined);
+          gesture.commit({ label: inserting ? 'Add point' : 'Move points' });
           return;
         }
 
-        if (event.dragging) {
-          update(event);
-          gesture.commit({ label: inserting ? 'Add point' : 'Move points' });
+        showBindingCandidate(editor, undefined);
+
+        if (!gesture.isActive()) {
           return;
         }
 

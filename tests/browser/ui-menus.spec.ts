@@ -167,6 +167,8 @@ test('element menu groups link actions and copies a link to the object', async (
   await menu.getByTestId('menu-item-ui.copyElementLink').click();
   const url = await page.evaluate(() => navigator.clipboard.readText());
   expect(new URL(url).searchParams.get('element')).toBe(target);
+  await expect(page.getByTestId('ui-notice')).toHaveText('Link copied');
+  await expect(page.getByTestId('ui-notice')).toBeHidden({ timeout: 4000 });
 
   // Linking another shape to it and clicking its link icon moves the view to the target
   // without selecting it.

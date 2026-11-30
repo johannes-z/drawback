@@ -1186,6 +1186,11 @@
     box-shadow: var(--nx-shadow-island);
   }
 
+  .nx-editor .nx-toast-info {
+    background: var(--nx-color-text);
+    color: var(--nx-color-surface);
+  }
+
   .nx-editor .nx-anchor {
     display: inline-flex;
   }
