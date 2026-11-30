@@ -1,8 +1,12 @@
 name: CI
 
+# Fast checks for every pull request and every push to main: format, lint, types, unit tests,
+# build, API reports, and the browser tests in Chromium. The other browsers, Windows and the
+# benchmarks run in the Nightly workflow, which does not block merges.
 on:
   pull_request:
   push:
+    branches: [main]
 
 # A newer push to the same branch or pull request cancels the run it replaces. Release waits
 # for CI on main, so a cancelled main run just hands the release to the newer commit.
@@ -11,37 +15,39 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verify:
-    runs-on: ubuntu-latest
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.5
-      - run: bun install --frozen-lockfile
-      - run: bunx playwright install --with-deps chromium firefox webkit
+      - uses: ./.github/actions/setup
       - run: bun run check
-      - run: bun run test:browser
-      - run: bun run bench
-        continue-on-error: true
-      - uses: actions/upload-artifact@v4
-        if: always()
+
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/playwright
         with:
-          name: browser-and-benchmark-results
+          browsers: chromium
+      - run: bunx playwright test --project=chromium
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
           path: |
             playwright-report/
             test-results/
-            bench-results/
           if-no-files-found: ignore
 
-  # Keeps the suite runnable on Windows: format, lint, typecheck, unit tests, build and API
-  # reports. Browser tests stay on Linux, where the screenshot baselines live.
-  verify-windows:
-    runs-on: windows-latest
+  # The one check the main branch ruleset requires, so jobs can change without touching it.
+  ci:
+    if: always()
+    needs: [check, browser]
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.5
-      - run: bun install --frozen-lockfile
-      - run: bun run check
+      - run: |
+          test "${{ needs.check.result }}" = success
+          test "${{ needs.browser.result }}" = success

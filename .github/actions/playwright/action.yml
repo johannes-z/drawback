@@ -1,0 +1,23 @@
+name: Playwright browsers
+description: Installs (or restores from cache) the given Playwright browsers and their system packages.
+inputs:
+  browsers:
+    description: Space-separated browser names, e.g. "chromium firefox".
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: version
+      shell: bash
+      run: echo "version=$(bunx playwright --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+    - id: cache
+      uses: actions/cache@v4
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ steps.version.outputs.version }}-${{ inputs.browsers }}
+    - if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: bunx playwright install --with-deps ${{ inputs.browsers }}
+    - if: steps.cache.outputs.cache-hit == 'true'
+      shell: bash
+      run: bunx playwright install-deps ${{ inputs.browsers }}

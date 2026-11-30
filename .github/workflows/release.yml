@@ -19,12 +19,15 @@ concurrency:
 permissions:
   contents: write
   pull-requests: write
-  id-token: write # npm provenance and trusted publishing
+  # npm trusted publishing (no npm token: npm signs in with the workflow's OIDC identity) and
+  # provenance. npmjs.com trusts .github/workflows/release.yml of johannes-z/drawback.
+  id-token: write
 
 jobs:
   release:
     if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -38,17 +41,13 @@ jobs:
             echo "main moved past ${{ github.event.workflow_run.head_sha }}; skipping."
           fi
       - if: steps.current.outputs.verified == 'true'
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.5
+        uses: ./.github/actions/setup
       # npm 11.5+ (Node 24) publishes with provenance and supports trusted publishing.
       - if: steps.current.outputs.verified == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
-      - if: steps.current.outputs.verified == 'true'
-        run: bun install --frozen-lockfile
       - if: steps.current.outputs.verified == 'true'
         uses: changesets/action@v1
         with:
@@ -62,5 +61,3 @@ jobs:
           # on the release pull request and a required CI check would block it. A RELEASE_TOKEN
           # secret (fine-grained token: contents + pull requests read/write) avoids that.
           GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
-          # Not needed once npm trusted publishing is configured for each package.
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

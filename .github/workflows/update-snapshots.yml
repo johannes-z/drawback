@@ -1,0 +1,31 @@
+name: Update screenshots
+
+# Screenshot baselines are rendered on the CI runner image, because font rasterization differs
+# between Linux distributions. Run this after an intended visual change: it regenerates every
+# baseline and opens a pull request with the new images.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/playwright
+        with:
+          browsers: chromium firefox webkit
+      # Tests that fail for other reasons must not block the new baselines.
+      - run: bunx playwright test --update-snapshots --grep "visual baseline|baselines" || true
+      - uses: peter-evans/create-pull-request@v7
+        with:
+          branch: ci/update-screenshots
+          commit-message: 'test: update screenshot baselines'
+          title: 'test: update screenshot baselines'
+          body: Screenshot baselines regenerated on the CI runner by the "Update screenshots" workflow.
+          add-paths: tests/browser/**/*.png
