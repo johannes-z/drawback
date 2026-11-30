@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0"
+    />
+    <title>Interactive Canvas Playground</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: system-ui, sans-serif;
+        color: #242424;
+        background: #f0f0f0;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-width: 720px;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 12px;
+        background: #fff;
+        border-bottom: 1px solid #d5d5d5;
+      }
+
+      button,
+      select {
+        min-height: 32px;
+        padding: 4px 9px;
+        border: 1px solid #b8b8b8;
+        border-radius: 5px;
+        background: #fff;
+        color: inherit;
+        font: inherit;
+      }
+
+      button {
+        cursor: pointer;
+      }
+
+      label {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 13px;
+      }
+
+      #toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        padding: 6px 12px;
+        background: #fff;
+        border-bottom: 1px solid #ddd;
+      }
+
+      #style-panel {
+        display: flex;
+        gap: 6px;
+        margin-left: auto;
+      }
+
+      #io-panel {
+        position: fixed;
+        right: 8px;
+        bottom: 8px;
+        z-index: 10;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        align-items: center;
+        max-width: 420px;
+        padding: 4px 8px;
+        font-size: 12px;
+        background: rgba(255, 255, 255, 0.92);
+        border: 1px solid #ddd;
+        border-radius: 6px;
+      }
+
+      #grid-panel {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        padding: 4px 12px;
+        font-size: 12px;
+        border-bottom: 1px solid #ddd;
+      }
+
+      #grid-panel input[type='number'] {
+        width: 56px;
+      }
+
+      #style-panel label {
+        gap: 3px;
+        font-size: 12px;
+      }
+
+      #style-panel select {
+        min-height: 26px;
+        max-width: 92px;
+        padding: 1px 2px;
+        font-size: 12px;
+      }
+
+      #style-panel select:disabled {
+        opacity: 0.45;
+      }
+
+      #toolbar button[aria-pressed='true'] {
+        background: #e0e6ff;
+        border-color: #4a6ee0;
+      }
+
+      #toolbar button:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+
+      #panel-bar {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        padding: 6px 12px;
+        background: #fff;
+        border-bottom: 1px solid #ddd;
+        font-size: 13px;
+      }
+
+      #panel {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 16px;
+        padding: 6px 12px;
+        background: #fafafa;
+        border-bottom: 1px solid #ddd;
+        font-size: 12px;
+      }
+
+      .layer-row {
+        display: flex;
+        gap: 4px;
+        align-items: center;
+      }
+
+      .layer-row button,
+      .panel-actions button {
+        min-height: 24px;
+        padding: 1px 6px;
+        font-size: 12px;
+      }
+
+      .panel-actions {
+        display: flex;
+        gap: 4px;
+        width: 100%;
+      }
+
+      .restricted {
+        text-decoration: line-through;
+        color: #999;
+      }
+
+      #readouts {
+        display: flex;
+        gap: 14px;
+        padding: 6px 12px;
+        color: #444;
+        background: #fafafa;
+        border-bottom: 1px solid #ddd;
+        font:
+          12px ui-monospace,
+          monospace;
+      }
+
+      #asset-readout,
+      #font-readout {
+        flex: none;
+        white-space: nowrap;
+      }
+
+      #editors {
+        flex: 1;
+        min-height: 360px;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1px;
+        background: #bbb;
+      }
+
+      .editor-panel {
+        position: relative;
+        min-width: 0;
+        min-height: 360px;
+        background: #fff;
+      }
+
+      .editor-panel h2 {
+        position: absolute;
+        z-index: 4;
+        top: 8px;
+        left: 10px;
+        margin: 0;
+        padding: 4px 7px;
+        border-radius: 4px;
+        background: rgb(255 255 255 / 85%);
+        font-size: 12px;
+        font-weight: 600;
+        pointer-events: none;
+      }
+
+      .canvas-host {
+        width: 100%;
+        height: 100%;
+      }
+
+      #stats {
+        min-width: 220px;
+        margin-left: auto;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <label for="scene">Scene</label>
+      <select
+        id="scene"
+        data-testid="scene-select"
+      >
+        <option value="tiny">Tiny mixed scene</option>
+        <option value="mixed-1k">1k mixed shapes</option>
+        <option value="mixed-10k">10k mixed shapes</option>
+        <option value="mixed-50k">50k mixed shapes</option>
+        <option value="layers">Layers and opacity</option>
+        <option value="unknown">Unknown elements</option>
+        <option value="negative">Negative coordinates</option>
+        <option value="text">Text and labels</option>
+        <option value="images">Images and masks</option>
+        <option value="grid">Hex grid and tokens</option>
+      </select>
+      <button
+        id="load-scene"
+        data-testid="load-scene"
+      >
+        Load scene
+      </button>
+      <button
+        id="add-shape"
+        data-testid="add-shape"
+      >
+        Add shape
+      </button>
+      <button
+        id="zoom-in"
+        data-testid="zoom-in"
+      >
+        Zoom in
+      </button>
+      <button
+        id="zoom-out"
+        data-testid="zoom-out"
+      >
+        Zoom out
+      </button>
+      <button
+        id="zoom-fit"
+        data-testid="zoom-fit"
+      >
+        Fit
+      </button>
+      <button
+        id="zoom-reset"
+        data-testid="zoom-reset"
+      >
+        Reset
+      </button>
+      <button
+        id="center-element"
+        data-testid="center-element"
+      >
+        Center element
+      </button>
+      <button
+        id="zoom-in-b"
+        data-testid="zoom-in-b"
+      >
+        Zoom B +
+      </button>
+      <label
+        ><input
+          id="wheel-zoom"
+          type="checkbox"
+        />
+        Wheel zoom</label
+      >
+      <label
+        ><input
+          id="toggle-space"
+          type="checkbox"
+          checked
+        />
+        Space pan</label
+      >
+      <button
+        id="toggle-second"
+        data-testid="toggle-second"
+      >
+        Unmount editor B
+      </button>
+      <span
+        id="stats"
+        data-testid="stats"
+      ></span>
+      <span
+        id="stats-b"
+        data-testid="stats-b"
+      ></span>
+      <span
+        id="font-readout"
+        data-testid="font-readout"
+        >Fonts: —</span
+      >
+      <span
+        id="asset-readout"
+        data-testid="asset-readout"
+        >Assets: —</span
+      >
+    </header>
+    <nav
+      id="toolbar"
+      data-testid="toolbar"
+      aria-label="Editor A tools"
+    ></nav>
+    <div id="panel-bar">
+      <label
+        >Role
+        <select
+          id="role"
+          data-testid="role-select"
+        >
+          <option value="gm">GM</option>
+          <option value="player">Player</option>
+        </select></label
+      >
+      <label
+        >Mode
+        <select
+          id="mode"
+          data-testid="mode-select"
+        >
+          <option value="edit">Edit</option>
+          <option value="view">View</option>
+        </select></label
+      >
+      <span
+        id="explain-readout"
+        data-testid="explain-readout"
+        >Permission: —</span
+      >
+      <span
+        id="style-panel"
+        data-testid="style-panel"
+        aria-label="Editor A styles"
+      ></span>
+    </div>
+    <div
+      id="grid-panel"
+      data-testid="grid-panel"
+      aria-label="Grid and snapping"
+    ></div>
+    <div
+      id="io-panel"
+      data-testid="io-panel"
+      aria-label="Clipboard, import and export"
+    ></div>
+    <section
+      id="panel"
+      data-testid="layer-panel"
+      aria-label="Layers and groups"
+    ></section>
+    <div id="readouts">
+      <span
+        id="pointer-readout"
+        data-testid="pointer-readout"
+        >Pointer: —</span
+      >
+      <span
+        id="hit-readout"
+        data-testid="hit-readout"
+        >Hit: —</span
+      >
+      <span
+        id="selection-readout"
+        data-testid="selection-readout"
+        >Selection: —</span
+      >
+      <span
+        id="history-readout"
+        data-testid="history-readout"
+        >History: 0</span
+      >
+      <label
+        >Outside input
+        <input
+          id="outside-input"
+          data-testid="outside-input"
+          type="text"
+      /></label>
+    </div>
+    <main id="editors">
+      <section class="editor-panel">
+        <h2>Editor A</h2>
+        <div
+          id="canvas-a"
+          class="canvas-host"
+          data-testid="canvas-a"
+        ></div>
+      </section>
+      <section class="editor-panel">
+        <h2>Editor B (independent)</h2>
+        <div
+          id="canvas-b"
+          class="canvas-host"
+          data-testid="canvas-b"
+        ></div>
+      </section>
+    </main>
+    <script
+      type="module"
+      src="./src/main.ts"
+    ></script>
+  </body>
+</html>

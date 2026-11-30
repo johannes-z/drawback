@@ -1,0 +1,193 @@
+import type { AnyEditor } from '../editor.js';
+import { simplifyIndices } from '../geometry/simplify.js';
+import type { Point } from '../geometry/types.js';
+import type { ToolPointerEvent } from '../input/types.js';
+import type { Gesture } from '../interactions/interactions.js';
+import { FREEDRAW_TYPE, MAX_FREEDRAW_POINTS } from '../model/freedraw.js';
+import { asElementId, type ElementId } from '../model/ids.js';
+import type { JsonObject } from '../model/types.js';
+import { defineTool, type ToolContext, type ToolDefinition } from './tools.js';
+
+export const FREEDRAW_TOOL_ID = 'core.freedraw';
+
+/** Commit-time simplification tolerance in screen pixels. */
+const SIMPLIFY_TOLERANCE = 0.5;
+const DEFAULT_PRESSURE = 0.5;
+
+interface Sample extends Point {
+  readonly pressure: number;
+}
+
+interface Stroke {
+  readonly gesture: Gesture;
+  readonly id: ElementId;
+  readonly samples: Sample[];
+  readonly simulatePressure: boolean;
+}
+
+function isObject(value: unknown): value is JsonObject {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function round(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+function clampPressure(value: number): number {
+  return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : DEFAULT_PRESSURE;
+}
+
+/** Element input for a run of world-space samples; points are stored relative to the box. */
+function strokeInput(
+  editor: AnyEditor,
+  context: ToolContext,
+  stroke: Stroke,
+  id: ElementId,
+  samples: readonly Sample[],
+  quantize: boolean,
+) {
+  let minX = Number.POSITIVE_INFINITY;
+  let minY = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+
+  for (const sample of samples) {
+    minX = Math.min(minX, sample.x);
+    minY = Math.min(minY, sample.y);
+    maxX = Math.max(maxX, sample.x);
+    maxY = Math.max(maxY, sample.y);
+  }
+
+  const points: number[] = [];
+
+  for (const sample of samples) {
+    const x = sample.x - minX;
+    const y = sample.y - minY;
+    points.push(quantize ? round(x) : x, quantize ? round(y) : y, round(sample.pressure));
+  }
+
+  const defaults = editor.tools.getDefaults(context.toolId);
+  return {
+    id,
+    type: FREEDRAW_TYPE,
+    x: minX,
+    y: minY,
+    w: maxX - minX,
+    h: maxY - minY,
+    props: {
+      ...(isObject(defaults.props) ? defaults.props : {}),
+      points,
+      simulatePressure: stroke.simulatePressure,
+    } as JsonObject,
+    ...(defaults.style === undefined ? {} : { style: defaults.style }),
+  };
+}
+
+function eventSamples(editor: AnyEditor, event: ToolPointerEvent, simulate: boolean): Sample[] {
+  const pressure = (value: number) => (simulate ? DEFAULT_PRESSURE : clampPressure(value));
+
+  if (event.samples !== undefined && event.samples.length > 0) {
+    return event.samples.map((sample) => ({
+      ...editor.viewport.screenToWorld(sample.screen),
+      pressure: pressure(sample.pressure),
+    }));
+  }
+
+  return [{ ...event.world, pressure: pressure(event.pressure) }];
+}
+
+export function createFreedrawTool(): ToolDefinition {
+  let stroke: Stroke | undefined;
+
+  return defineTool({
+    id: FREEDRAW_TOOL_ID,
+    label: 'Free draw',
+    shortcuts: ['P', '7'],
+    cursor: 'crosshair',
+    onPointerDown(event, context) {
+      if (event.button !== 0) {
+        return 'pass';
+      }
+
+      const editor = context.editor;
+      const simulatePressure = event.pointerType !== 'pen';
+      stroke = {
+        gesture: editor.interactions.begin({
+          kind: 'draw',
+          toolId: context.toolId,
+          pointerId: event.pointerId,
+          onCancel: () => {
+            stroke = undefined;
+          },
+        }),
+        id: asElementId(context.createId()),
+        samples: [
+          {
+            ...event.world,
+            pressure: simulatePressure ? DEFAULT_PRESSURE : clampPressure(event.pressure),
+          },
+        ],
+        simulatePressure,
+      };
+      stroke.gesture.previewCreate(
+        strokeInput(editor, context, stroke, stroke.id, stroke.samples, false),
+      );
+      return 'consume';
+    },
+    onPointerMove(event, context) {
+      const current = stroke;
+
+      if (current === undefined || !current.gesture.isActive()) {
+        return;
+      }
+
+      const editor = context.editor;
+      current.samples.push(...eventSamples(editor, event, current.simulatePressure));
+      // Live previews keep the newest samples; overflow is split into elements on commit.
+      const visible = current.samples.slice(-MAX_FREEDRAW_POINTS);
+      current.gesture.previewCreate(
+        strokeInput(editor, context, current, current.id, visible, false),
+      );
+    },
+    onPointerUp(event, context) {
+      const current = stroke;
+      stroke = undefined;
+
+      if (current === undefined || !current.gesture.isActive()) {
+        return;
+      }
+
+      const editor = context.editor;
+
+      if (event.dragging) {
+        current.samples.push(...eventSamples(editor, event, current.simulatePressure));
+      }
+
+      const tolerance = SIMPLIFY_TOLERANCE / editor.viewport.get().zoom;
+      const kept = simplifyIndices(current.samples, tolerance).map(
+        (index) => current.samples[index] as Sample,
+      );
+      current.gesture.clearPreviews();
+
+      for (let start = 0, part = 0; start < kept.length; part += 1) {
+        // Consecutive chunks share their boundary sample so split strokes stay continuous.
+        const end = Math.min(kept.length, start + MAX_FREEDRAW_POINTS);
+        const id = part === 0 ? current.id : asElementId(context.createId());
+        current.gesture.previewCreate(
+          strokeInput(editor, context, current, id, kept.slice(start, end), true),
+        );
+        start = end >= kept.length ? end : end - 1;
+      }
+
+      current.gesture.commit({ label: 'Draw' });
+    },
+    onCancel() {
+      stroke?.gesture.cancel();
+      stroke = undefined;
+    },
+    onDeactivate() {
+      stroke?.gesture.cancel();
+      stroke = undefined;
+    },
+  });
+}

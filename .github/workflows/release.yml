@@ -1,0 +1,41 @@
+name: Release
+
+# With pending changesets on main, opens (or updates) a "chore: release" pull request that bumps
+# the versions and writes the changelogs. Merging that pull request publishes the new versions
+# to npm, tags them and creates GitHub releases.
+on:
+  push:
+    branches: [main]
+
+concurrency: ${{ github.workflow }}-${{ github.ref }}
+
+permissions:
+  contents: write
+  pull-requests: write
+  id-token: write # npm provenance and trusted publishing
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      # npm 11.5+ (Node 24) publishes with provenance and supports trusted publishing.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - run: bun install --frozen-lockfile
+      - uses: changesets/action@v1
+        with:
+          version: bun run version-packages
+          publish: bun run release
+          commit: 'chore: release'
+          title: 'chore: release'
+          createGithubReleases: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Not needed once npm trusted publishing is configured for each package.
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

@@ -1,0 +1,340 @@
+import { readFile } from 'node:fs/promises';
+import { expect, test } from './fixtures.js';
+import { canvasOrigin, createElement, editorA, elementOf, openEditor } from './ui-helpers.js';
+
+test.beforeEach(async ({ page }) => {
+  await openEditor(page);
+});
+
+test('element context menu with keyboard navigation and custom items', async ({ page }) => {
+  const id = await createElement(page, {
+    type: 'core.rectangle',
+    x: 300,
+    y: 200,
+    w: 120,
+    h: 80,
+    style: { fillStyle: 'solid', fillColor: '#a5d8ff' },
+  });
+  const origin = await canvasOrigin(page);
+  await page.mouse.click(origin.x + 360, origin.y + 240, { button: 'right' });
+  const menu = page.getByTestId('context-menu');
+  await expect(menu).toBeVisible();
+  await expect(menu.getByTestId('menu-item-core.copy')).toBeVisible();
+  await expect(menu.getByTestId('menu-item-core.delete')).toBeVisible();
+  expect(await page.evaluate(() => window.__defaultEditor!.editor.selection.get())).toEqual([id]);
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await expect(menu).toHaveCount(0);
+  expect(await elementOf(page, id)).toBeUndefined();
+
+  const card = await createElement(page, {
+    type: 'example.card',
+    x: 300,
+    y: 200,
+    w: 160,
+    h: 60,
+    props: { label: 'C' },
+  });
+  await page.evaluate(
+    (cardId) => window.__defaultEditor!.editor.elements.runtime.set(cardId as never, { count: 5 }),
+    card,
+  );
+  await page.mouse.click(origin.x + 380, origin.y + 210, { button: 'right' });
+  await page.getByTestId('menu-item-example.card.reset').click();
+  expect(
+    await page.evaluate(
+      (cardId) => window.__defaultEditor!.editor.elements.runtime.get(cardId as never),
+      card,
+    ),
+  ).toEqual({ count: 0 });
+});
+
+test('canvas context menu offers paste and select all; Escape closes', async ({ page }) => {
+  await createElement(page, { type: 'core.rectangle', x: 300, y: 200, w: 120, h: 80 });
+  const origin = await canvasOrigin(page);
+  await page.mouse.click(origin.x + 700, origin.y + 500, { button: 'right' });
+  const menu = page.getByTestId('context-menu');
+  await expect(menu.getByTestId('menu-item-core.selectAll')).toBeVisible();
+  await expect(menu.getByTestId('menu-item-core.delete')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await page.mouse.click(origin.x + 700, origin.y + 500, { button: 'right' });
+  await menu.getByTestId('menu-item-core.selectAll').click();
+  expect(await page.evaluate(() => window.__defaultEditor!.editor.selection.get().length)).toBe(1);
+});
+
+test('canvas context menu lists view toggles with check marks', async ({ page }) => {
+  const origin = await canvasOrigin(page);
+  const menu = page.getByTestId('context-menu');
+  const open = async (): Promise<void> => {
+    await page.mouse.click(origin.x + 700, origin.y + 500, { button: 'right' });
+    await expect(menu).toBeVisible();
+  };
+
+  await open();
+  const ids = await menu
+    .locator('[data-testid^="menu-item-"]')
+    .evaluateAll((nodes) =>
+      nodes.map((node) => node.getAttribute('data-testid')?.slice('menu-item-'.length)),
+    );
+  expect(ids).toEqual([
+    'core.paste',
+    'ui.copyAsPng',
+    'ui.copyAsSvg',
+    'core.selectAll',
+    'core.grid.toggle',
+    'core.snapping.objects.toggle',
+    'core.bindings.toggle',
+    'core.snapping.midpoints.toggle',
+    'core.zen.toggle',
+    'core.view.toggle',
+    'ui.minimap.toggle',
+    'ui.canvasProperties.toggle',
+  ]);
+  // No item looks pre-selected: the menu itself has focus.
+  await expect(menu).toBeFocused();
+
+  const snapObjects = menu.getByTestId('menu-item-core.snapping.objects.toggle');
+  await expect(snapObjects).toHaveAttribute('role', 'menuitemcheckbox');
+  await expect(snapObjects).toHaveAttribute('aria-checked', 'false');
+  await expect(menu.getByTestId('menu-item-core.bindings.toggle')).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  await snapObjects.click();
+  expect(
+    await page.evaluate(() => window.__defaultEditor!.editor.snapping.settings().objects),
+  ).toBe(true);
+  await open();
+  await expect(snapObjects).toHaveAttribute('aria-checked', 'true');
+  await page.keyboard.press('Escape');
+
+  await expect(editorA(page).getByTestId('minimap-island')).toHaveCount(0);
+  await open();
+  await menu.getByTestId('menu-item-ui.minimap.toggle').click();
+  await expect(editorA(page).getByTestId('minimap-island')).toBeVisible();
+  await expect(editorA(page).getByTestId('minimap-toggle')).toHaveAttribute('aria-pressed', 'true');
+  await open();
+  await menu.getByTestId('menu-item-ui.minimap.toggle').click();
+  await expect(editorA(page).getByTestId('minimap-island')).toHaveCount(0);
+  await open();
+  await expect(menu.getByTestId('menu-item-ui.minimap.toggle')).toHaveAttribute(
+    'aria-checked',
+    'false',
+  );
+  await menu.getByTestId('menu-item-ui.canvasProperties.toggle').click();
+  await expect(
+    page.getByTestId('main-menu-popover').getByTestId('canvas-properties'),
+  ).toBeVisible();
+});
+
+test('element menu groups link actions and copies a link to the object', async ({
+  page,
+  browserName,
+  context,
+}) => {
+  test.skip(browserName !== 'chromium', 'Reading the clipboard back needs Chromium permissions');
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const target = await createElement(page, {
+    type: 'core.rectangle',
+    x: 300,
+    y: 200,
+    w: 120,
+    h: 80,
+    // Filled, so right-clicking its middle hits the shape rather than the canvas.
+    style: { fillStyle: 'solid', fillColor: '#a5d8ff' },
+  });
+  const source = await createElement(page, { type: 'core.rectangle', x: 60, y: 60, w: 80, h: 60 });
+  const origin = await canvasOrigin(page);
+  const menu = page.getByTestId('context-menu');
+
+  await page.mouse.click(origin.x + 360, origin.y + 240, { button: 'right' });
+  await expect(menu.getByTestId('menu-item-ui.copyElementLink')).toBeVisible();
+  const rows = await menu.locator('.nx-menu-group').evaluateAll((groups) =>
+    groups.map((group) => ({
+      id: group.querySelector('[data-testid^="menu-item-"]')?.getAttribute('data-testid'),
+      separated: group.querySelector('.nx-separator') !== null,
+    })),
+  );
+  const at = (id: string) => rows.findIndex((row) => row.id === `menu-item-${id}`);
+  // Edit link and Copy link to object form their own group, Duplicate starts the next one.
+  expect(at('ui.copyElementLink')).toBe(at('ui.link.edit') + 1);
+  expect(rows[at('ui.link.edit')]?.separated).toBe(true);
+  expect(rows[at('ui.copyElementLink')]?.separated).toBe(false);
+  expect(rows[at('core.duplicate')]?.separated).toBe(true);
+  await expect(menu.getByTestId('menu-item-ui.copyElementLink')).toHaveText('Copy link to object');
+
+  await menu.getByTestId('menu-item-ui.copyElementLink').click();
+  const url = await page.evaluate(() => navigator.clipboard.readText());
+  expect(new URL(url).searchParams.get('element')).toBe(target);
+
+  // Linking another shape to it and clicking its link icon moves the view to the target
+  // without selecting it.
+  await page.evaluate(
+    ([sourceId, link]) => {
+      const editor = window.__defaultEditor!.editor;
+      editor.links.set(sourceId as never, link);
+      editor.selection.clear();
+    },
+    [source, url] as const,
+  );
+  await page.mouse.click(origin.x + 140 + 4 + 9, origin.y + 60 - 4 - 9);
+  const viewCenter = () =>
+    page.evaluate(() => {
+      const editor = window.__defaultEditor!.editor;
+      const { width, height } = editor.viewport.size();
+      const center = editor.viewport.screenToWorld({ x: width / 2, y: height / 2 });
+      return [Math.round(center.x), Math.round(center.y)];
+    });
+  await expect.poll(viewCenter).toEqual([360, 240]);
+  expect(await page.evaluate(() => window.__defaultEditor!.editor.selection.get())).toEqual([]);
+});
+
+test('copy to clipboard as PNG and SVG from the element menu', async ({
+  page,
+  browserName,
+  context,
+}) => {
+  test.skip(browserName !== 'chromium', 'Reading the clipboard back needs Chromium permissions');
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await createElement(page, { type: 'core.rectangle', x: 300, y: 200, w: 120, h: 80 });
+  const origin = await canvasOrigin(page);
+  const menu = page.getByTestId('context-menu');
+  const clipboardTypes = (): Promise<string[]> =>
+    page.evaluate(async () => (await navigator.clipboard.read()).flatMap((item) => item.types));
+
+  await page.mouse.click(origin.x + 360, origin.y + 240, { button: 'right' });
+  await menu.getByTestId('menu-item-ui.copyAsPng').click();
+  await expect.poll(clipboardTypes).toContain('image/png');
+
+  await page.mouse.click(origin.x + 360, origin.y + 240, { button: 'right' });
+  await menu.getByTestId('menu-item-ui.copyAsSvg').click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('<svg');
+});
+
+test('export dialog downloads PNG and SVG', async ({ page }) => {
+  await createElement(page, { type: 'core.rectangle', x: 300, y: 200, w: 120, h: 80 });
+  await editorA(page).getByTestId('main-menu').click();
+  await page.getByTestId('menu-item-exportImage').click();
+  const dialog = page.getByTestId('export-dialog');
+  await expect(dialog.getByTestId('export-preview')).toBeVisible();
+  const [png] = await Promise.all([
+    page.waitForEvent('download'),
+    dialog.getByTestId('export-download').click(),
+  ]);
+  expect(png.suggestedFilename()).toBe('canvas.png');
+  const bytes = await readFile((await png.path()) ?? '');
+  expect([...bytes.subarray(0, 4)]).toEqual([0x89, 0x50, 0x4e, 0x47]);
+  await dialog.getByTestId('export-format').selectOption('svg');
+  const [svg] = await Promise.all([
+    page.waitForEvent('download'),
+    dialog.getByTestId('export-download').click(),
+  ]);
+  expect(svg.suggestedFilename()).toBe('canvas.svg');
+  expect((await readFile((await svg.path()) ?? '')).toString()).toContain('<svg');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+});
+
+test('save and open a document file', async ({ page }) => {
+  await createElement(page, { type: 'core.rectangle', x: 300, y: 200, w: 120, h: 80 });
+  await editorA(page).getByTestId('main-menu').click();
+  const [saved] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTestId('menu-item-save').click(),
+  ]);
+  const json = await readFile((await saved.path()) ?? '');
+  await page.evaluate(() => {
+    const editor = window.__defaultEditor!.editor;
+    editor.transform.delete(editor.elements.query().map((element) => element.id));
+  });
+  await editorA(page)
+    .getByTestId('open-file')
+    .setInputFiles({ name: 'canvas.json', mimeType: 'application/json', buffer: json });
+  await expect
+    .poll(() => page.evaluate(() => window.__defaultEditor!.editor.elements.query().length))
+    .toBe(1);
+  await editorA(page)
+    .getByTestId('open-file')
+    .setInputFiles({
+      name: 'broken.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from('{"format":"nope"}'),
+    });
+  await expect(page.getByTestId('ui-error')).toContainText('Could not open the file');
+});
+
+test('shortcut reference lists tools and commands and filters', async ({ page }) => {
+  await editorA(page).getByTestId('main-menu').click();
+  await page.getByTestId('menu-item-shortcuts').click();
+  const dialog = page.getByTestId('shortcuts-dialog');
+  await expect(dialog.getByText('Rectangle', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('Undo', { exact: true })).toBeVisible();
+  await dialog.getByTestId('shortcuts-search').fill('zen');
+  await expect(dialog.getByText('Zen mode')).toBeVisible();
+  await expect(dialog.getByText('Undo', { exact: true })).toHaveCount(0);
+});
+
+test('canvas settings in the main menu change grid and background', async ({ page }) => {
+  await editorA(page).getByTestId('main-menu').click();
+  const dialog = page.getByTestId('main-menu-popover');
+  await dialog.getByTestId('grid-type').locator('[data-value="hex-flat"]').click();
+  expect(await page.evaluate(() => window.__defaultEditor!.editor.grid.get().type)).toBe(
+    'hex-flat',
+  );
+  await dialog.getByTestId('grid-size').fill('32');
+  expect(await page.evaluate(() => window.__defaultEditor!.editor.grid.get().size)).toBe(32);
+  await dialog.getByTestId('canvas-background').locator('[data-value="#fffce8"]').click();
+  expect(await page.evaluate(() => window.__defaultEditor!.editor.document.background())).toBe(
+    '#fffce8',
+  );
+  await dialog.getByTestId('grid-color').locator('[data-value="#343a40"]').click();
+  expect(await page.evaluate(() => window.__defaultEditor!.editor.grid.get().color)).toBe(
+    '#343a40',
+  );
+});
+
+test('toolbar overflow menu holds image and laser tools', async ({ page }) => {
+  const toolbar = editorA(page).getByTestId('toolbar');
+  await expect(toolbar.getByTestId('tool-core.laser')).toHaveCount(0);
+  await expect(toolbar.getByTestId('tool-core.image')).toHaveCount(0);
+  await toolbar.getByTestId('tool-overflow').click();
+  const menu = page.getByTestId('tool-overflow-menu');
+  await expect(menu.getByTestId('menu-item-core.image')).toBeVisible();
+  await menu.getByTestId('menu-item-core.laser').click();
+  await expect(menu).toHaveCount(0);
+  expect(await page.evaluate(() => window.__defaultEditor!.editor.tools.active())).toBe(
+    'core.laser',
+  );
+  await expect(toolbar.getByTestId('tool-overflow')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('a color picker opened from the main menu keeps the menu open', async ({ page }) => {
+  await editorA(page).getByTestId('main-menu').click();
+  const menu = page.getByTestId('main-menu-popover');
+  await menu.getByTestId('canvas-background').getByTestId('color-picker-toggle').click();
+  await page.getByTestId('color-picker').click({ position: { x: 10, y: 10 } });
+  await expect(menu).toBeVisible();
+});
+
+test('language picker switches the UI to German', async ({ page }) => {
+  await editorA(page).getByTestId('main-menu').click();
+  await page.getByTestId('main-menu-popover').getByTestId('language').selectOption('de');
+  await expect(page.getByTestId('menu-item-shortcuts')).toContainText('Tastenkürzel');
+  await expect(editorA(page).getByTestId('help')).toHaveAttribute('aria-label', 'Tastenkürzel');
+});
+
+test('help button opens the shortcut reference', async ({ page }) => {
+  await editorA(page).getByTestId('help').click();
+  await expect(page.getByTestId('shortcuts-dialog')).toBeVisible();
+});
+
+test('the grid step accepts 1 (no major lines)', async ({ page }) => {
+  await page.evaluate(() =>
+    window.__defaultEditor!.editor.grid.set({ type: 'square', majorEvery: 5 }),
+  );
+  await editorA(page).getByTestId('main-menu').click();
+  const field = page.getByTestId('main-menu-popover').getByLabel('Major lines every');
+  await field.fill('1');
+  expect(await page.evaluate(() => window.__defaultEditor!.editor.grid.get().majorEvery)).toBe(1);
+});

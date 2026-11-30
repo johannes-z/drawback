@@ -1,0 +1,18 @@
+{
+  "plugins": ["eslint", "typescript", "import"],
+  "ignorePatterns": ["**/dist/**", "**/node_modules/**", "**/temp/**"],
+  "rules": {
+    "typescript/consistent-type-imports": "error",
+    "eslint/no-restricted-imports": [
+      "error",
+      {
+        "patterns": [
+          {
+            "group": ["@drawback/*/src/**", "@drawback/*/dist/**"],
+            "message": "Import package APIs through their public exports."
+          }
+        ]
+      }
+    ]
+  }
+}

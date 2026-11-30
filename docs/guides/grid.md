@@ -1,0 +1,41 @@
+# Grid
+
+The document has at most one grid, stored in the settings record (`kind: 'settings'`, `id: 'document'`). It syncs, undoes and needs `core.manage-grid`.
+
+```ts
+editor.grid.set({ type: 'hex-pointy', size: 30, origin: { x: 0, y: 0 } });
+editor.grid.set({ visible: false });
+editor.grid.clear();
+editor.grid.get(); // { type: 'none', … } without a grid
+editor.events.on('grid.change', ({ config, previous }) => {});
+```
+
+| Field                                      | Meaning                                                                             |
+| ------------------------------------------ | ----------------------------------------------------------------------------------- |
+| `type`                                     | `none`, `square`, `dot`, `hex-pointy`, `hex-flat`                                   |
+| `size`                                     | Square/dot: cell edge. Hex: outer radius (center to corner). World units, 1–100,000 |
+| `origin`                                   | World position of cell (0, 0): its corner for square/dot, its center for hex        |
+| `rotation`                                 | Radians, any type                                                                   |
+| `visible`, `color`, `opacity`, `lineWidth` | Drawing; `lineWidth` is in screen pixels (0.5–8)                                    |
+| `majorEvery`, `majorColor`                 | Square/dot: every N cells drawn as a major line (1–100; 1 = no major lines)         |
+
+Commands: `core.grid.toggle` (`Mod+'`; creates a square grid when there is none), `core.grid.setType` (`{ type }`).
+
+## Math without an editor
+
+```ts
+import { cellAt, cellCenter, cellVertices, neighbors, axialToOffset } from '@drawback/core/grid';
+
+const grid = { type: 'hex-flat', size: 30, origin: { x: 0, y: 0 }, rotation: 0 } as const;
+const cell = cellAt(grid, { x: 120, y: 80 }); // axial { q, r }, cube-rounded
+cellCenter(grid, cell);
+cellVertices(grid, cell); // 6 world points
+neighbors(grid, cell); // 6 axial cells
+axialToOffset(cell, 'odd-q'); // { col, row }
+```
+
+Also available: `worldToGrid`/`gridToWorld` (fractional coordinates), `cellBounds`, `intersectionsNear`, `snapPoint(grid, point, 'center' | 'intersection' | 'nearest')`, `cellsInBox(grid, box, limit)`, `cellSpacing`, `axialToCube`, `cubeToAxial`, `cubeRound`, `offsetToAxial` (`odd-r`, `even-r`, `odd-q`, `even-q`), `cubeSteps` (step count in cube space) and `HEX_DIRECTIONS`. Square cells use column/row. The same functions are on `editor.grid` bound to the document grid. Distances in game units and movement rules belong to the host.
+
+## Rendering
+
+The canvas draws the grid under elements in world space. Lines keep their screen width at any zoom. The default square grid is faint, with a solid major line every 5 cells; minor lines are dashed so the major lines read as the grid, and the dashes stay put while panning. Below 8 screen pixels per cell only major lines are drawn (square/dot with `majorEvery`); below that, or past 20,000 cells, the grid is skipped for the frame. `mountCanvas(editor, el, { grid: false })` turns grid drawing off for one view, and `drawGrid` is exported for custom views.

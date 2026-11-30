@@ -1,0 +1,234 @@
+import { expect, test, type Page } from './fixtures.js';
+import {
+  canvasOrigin,
+  createElement,
+  editorA,
+  elementOf,
+  openEditor,
+  select,
+} from './ui-helpers.js';
+
+test.beforeEach(async ({ page }) => {
+  await openEditor(page);
+});
+
+async function drag(
+  page: Page,
+  from: readonly [number, number],
+  to: readonly [number, number],
+): Promise<void> {
+  const origin = await canvasOrigin(page);
+  await page.mouse.move(origin.x + from[0], origin.y + from[1]);
+  await page.mouse.down();
+
+  for (let step = 1; step <= 10; step += 1) {
+    await page.mouse.move(
+      origin.x + from[0] + ((to[0] - from[0]) * step) / 10,
+      origin.y + from[1] + ((to[1] - from[1]) * step) / 10,
+    );
+  }
+
+  await page.mouse.up();
+}
+
+async function lastElement(page: Page, type: string) {
+  return page.evaluate(
+    (kind) =>
+      window
+        .__defaultEditor!.editor.elements.inRenderOrder()
+        .filter((element) => element.type === kind)
+        .at(-1),
+    type,
+  );
+}
+
+test('sloppiness, stroke width and stroke style apply to the selection and stick for new shapes', async ({
+  page,
+}) => {
+  const id = await createElement(page, { type: 'core.rectangle', x: 300, y: 200, w: 120, h: 80 });
+  await select(page, [id]);
+  const panel = editorA(page).getByTestId('properties-panel');
+  await expect(panel.getByTestId('sloppiness').locator('[data-value="1"]')).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  await panel.getByTestId('sloppiness').locator('[data-value="2"]').click();
+  await panel.getByTestId('stroke-width').locator('[data-value="4"]').click();
+  await panel.getByTestId('stroke-style').locator('[data-value="dotted"]').click();
+  expect((await elementOf(page, id))?.style).toMatchObject({
+    roughness: 2,
+    strokeWidth: 4,
+    strokeStyle: 'dotted',
+  });
+
+  await editorA(page).getByTestId('tool-core.ellipse').click();
+  await drag(page, [500, 300], [620, 380]);
+  expect((await lastElement(page, 'core.ellipse'))?.style).toMatchObject({
+    roughness: 2,
+    strokeWidth: 4,
+    strokeStyle: 'dotted',
+  });
+});
+
+test('a line closed on its first point becomes a fillable polygon', async ({ page }) => {
+  await editorA(page).getByTestId('tool-core.line').click();
+  const origin = await canvasOrigin(page);
+
+  for (const [x, y] of [
+    [400, 250],
+    [520, 200],
+    [600, 320],
+    [460, 380],
+    [401, 251],
+  ] as const) {
+    await page.mouse.click(origin.x + x, origin.y + y);
+    await page.waitForTimeout(350);
+  }
+
+  const line = await lastElement(page, 'core.line');
+  expect(line?.props).toMatchObject({ closed: true, curved: true });
+  await select(page, [line!.id]);
+  const panel = editorA(page).getByTestId('properties-panel');
+  await expect(panel.getByTestId('line-polygon').locator('[data-value="closed"]')).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  await expect(panel.getByTestId('fill-color')).toBeVisible();
+  await panel.getByTestId('line-edges').locator('[data-value="sharp"]').click();
+  await panel.getByTestId('line-polygon').locator('[data-value="open"]').click();
+  expect((await elementOf(page, line!.id))?.props).toMatchObject({ closed: false, curved: false });
+});
+
+test('elbow arrows route around targets, follow moves and keep dragged segments', async ({
+  page,
+}) => {
+  await createElement(page, { type: 'core.rectangle', x: 300, y: 100, w: 140, h: 90 });
+  const target = await createElement(page, {
+    type: 'core.rectangle',
+    x: 620,
+    y: 320,
+    w: 140,
+    h: 90,
+  });
+  await editorA(page).getByTestId('tool-core.arrow').click();
+  await editorA(page)
+    .getByTestId('properties-panel')
+    .getByTestId('arrow-type')
+    .locator('[data-value="elbow"]')
+    .click();
+  await drag(page, [440, 145], [620, 365]);
+  const arrow = await lastElement(page, 'core.arrow');
+  expect(arrow?.props).toMatchObject({ elbowed: true });
+
+  const route = () =>
+    page.evaluate((id) => {
+      const editor = window.__defaultEditor!.editor;
+      const element = editor.elements.get(id as never)!;
+      const points = (element.props as { points: [number, number][] }).points;
+      return points.map(([x, y]) => ({
+        x: Math.round(element.x + x),
+        y: Math.round(element.y + y),
+      }));
+    }, arrow!.id);
+  const orthogonal = (points: readonly { x: number; y: number }[]) =>
+    points.every((point, index) => {
+      const next = points[index + 1];
+      return next === undefined || point.x === next.x || point.y === next.y;
+    });
+
+  expect(orthogonal(await route())).toBe(true);
+  await page.evaluate(
+    (id) => window.__defaultEditor!.editor.transform.move([id as never], { x: -60, y: 120 }),
+    target,
+  );
+  const moved = await route();
+  expect(orthogonal(moved)).toBe(true);
+  expect(moved.at(-1)?.y).toBe(485);
+
+  await select(page, [arrow!.id]);
+  const segment = moved[1]!;
+  const next = moved[2]!;
+  const middle = { x: (segment.x + next.x) / 2, y: (segment.y + next.y) / 2 };
+  await drag(page, [middle.x, middle.y], [middle.x + 80, middle.y]);
+  const pinned = await route();
+  expect(orthogonal(pinned)).toBe(true);
+  expect(pinned.some((point) => point.x === middle.x + 80)).toBe(true);
+  const pinnedArrow = await elementOf(page, arrow!.id);
+  expect((pinnedArrow!.props as { fixedSegments: unknown[] }).fixedSegments).toHaveLength(1);
+
+  await page.evaluate(
+    (id) => window.__defaultEditor!.editor.transform.move([id as never], { x: 0, y: 30 }),
+    target,
+  );
+  const after = await route();
+  expect(orthogonal(after)).toBe(true);
+  expect(after.some((point) => point.x === middle.x + 80)).toBe(true);
+});
+
+test('text controls: color first, font family quick picks and picker, font size glyphs', async ({
+  page,
+}) => {
+  const id = await page.evaluate(() =>
+    window.__defaultEditor!.editor.text.create({ x: 400, y: 200, text: 'Hello' }),
+  );
+  await select(page, [id]);
+  const panel = editorA(page).getByTestId('properties-panel');
+  const titles = await panel.locator('.nx-section-title').allTextContents();
+  expect(titles[0]).toBe('Text color');
+
+  const family = panel.getByTestId('font-family');
+  await expect(family.getByRole('radio')).toHaveCount(3);
+  await family.getByRole('radio', { name: 'Hand-drawn' }).click();
+  expect((await elementOf(page, id))?.style).toMatchObject({ fontFamily: 'core.hand' });
+  await expect(family.getByTestId('font-picker-toggle')).toHaveAttribute('aria-pressed', 'false');
+
+  await family.getByTestId('font-picker-toggle').click();
+  const picker = page.getByTestId('font-picker');
+  await expect(picker.getByTestId('font-search')).toBeFocused();
+  await expect(picker.getByText('In this scene')).toBeVisible();
+  await page.keyboard.type('lor');
+  await expect(picker.getByRole('option')).toHaveCount(1);
+  await page.keyboard.press('Enter');
+  await expect(picker).toHaveCount(0);
+  expect((await elementOf(page, id))?.style).toMatchObject({ fontFamily: 'fonts.lora' });
+  await expect(family.getByRole('radio', { checked: true })).toHaveCount(0);
+  await expect(family.getByTestId('font-picker-toggle')).toHaveAttribute('aria-pressed', 'true');
+
+  const size = panel.getByTestId('font-size');
+  await expect(size.getByRole('radio')).toHaveText(['S', 'M', 'L', 'XL']);
+  await size.getByRole('radio', { name: 'Extra large' }).click();
+  expect((await elementOf(page, id))?.style).toMatchObject({ fontSize: 36 });
+});
+
+test('the default fonts have about the same width', async ({ page }) => {
+  const widths = await page.evaluate(async () => {
+    const editor = window.__defaultEditor!.editor;
+    await editor.fonts.load(['core.sans', 'core.hand', 'core.mono']);
+    return ['core.sans', 'core.hand', 'core.mono'].map((family) => {
+      const id = editor.text.create({
+        x: 0,
+        y: 0,
+        text: 'The quick brown fox jumps over the lazy dog',
+        style: { fontFamily: family, fontSize: 20 },
+      });
+      return editor.elements.get(id)!.w;
+    });
+  });
+  const [sans = 0, hand = 0, mono = 0] = widths;
+  expect(Math.abs(hand / sans - 1)).toBeLessThan(0.1);
+  expect(Math.abs(mono / sans - 1)).toBeLessThan(0.1);
+});
+
+test('hovering an active option darkens it', async ({ page }) => {
+  const id = await createElement(page, { type: 'core.rectangle', x: 300, y: 200, w: 80, h: 60 });
+  await select(page, [id]);
+  const active = editorA(page)
+    .getByTestId('properties-panel')
+    .getByTestId('stroke-width')
+    .locator('[aria-checked="true"]');
+  const background = () => active.evaluate((node) => getComputedStyle(node).backgroundColor);
+  await page.mouse.move(0, 0);
+  const idle = await background();
+  await active.hover();
+  await expect.poll(background).not.toBe(idle);
+});

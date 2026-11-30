@@ -1,0 +1,60 @@
+{
+  "name": "@drawback/fonts",
+  "version": "1.0.0",
+  "description": "Self-hosted fonts (Inter, Architects Daughter, Inconsolata and extras) and descriptors for the interactive canvas engine",
+  "keywords": [
+    "canvas",
+    "diagram",
+    "drawing",
+    "editor",
+    "infinite-canvas",
+    "whiteboard"
+  ],
+  "homepage": "https://github.com/johannes-z/drawback/tree/main/packages/fonts#readme",
+  "bugs": {
+    "url": "https://github.com/johannes-z/drawback/issues"
+  },
+  "license": "MIT AND OFL-1.1",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/johannes-z/drawback.git",
+    "directory": "packages/fonts"
+  },
+  "files": [
+    "dist",
+    "src",
+    "files",
+    "NOTICE.md",
+    "README.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.mts",
+      "import": "./dist/index.mjs",
+      "default": "./dist/index.mjs"
+    },
+    "./assets": {
+      "source": "./src/assets.ts",
+      "types": "./dist/assets.d.mts",
+      "import": "./dist/assets.mjs",
+      "default": "./dist/assets.mjs"
+    },
+    "./files/*": "./files/*"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown --config tsdown.config.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@drawback/core": "workspace:*"
+  },
+  "peerDependencies": {
+    "@drawback/core": "workspace:^"
+  }
+}

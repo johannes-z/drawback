@@ -1,0 +1,573 @@
+import type { AnyEditor, ElementRecord, JsonValue, StyleKey } from '@drawback/core';
+import {
+  deepEqual,
+  useActiveTool,
+  useCommand,
+  useEditor,
+  useEditorValue,
+  useSelectedElements,
+  useStyleSummary,
+} from '@drawback/react';
+import type { ReactNode } from 'react';
+import { LinearProperties } from './linear-properties.js';
+import { LINK_COMMAND } from '../../lib/commands.js';
+import { useUi } from '../../stores/ui-context.js';
+import { Choice, IconButton, Island, Section } from '../../components/primitives.js';
+import { ColorField } from '../../components/color-picker/color-picker.js';
+import { FILL_COLORS, STROKE_COLORS } from '../../components/color-picker/colors.js';
+import { FontFamilyField } from '../../components/font-picker/font-picker.js';
+
+type StyleValues = Readonly<Partial<Record<StyleKey, JsonValue | undefined>>>;
+
+interface StyleTarget {
+  readonly keys: ReadonlySet<StyleKey>;
+  readonly values: StyleValues;
+  apply(key: StyleKey, value: JsonValue): void;
+}
+
+function useStyleTarget(): StyleTarget | undefined {
+  const editor = useEditor();
+  const selected = useSelectedElements();
+  const summary = useStyleSummary();
+  const tool = useActiveTool();
+  const toolDefaults = useEditorValue(
+    (current) =>
+      current.elements.definitionOf(tool) === undefined
+        ? undefined
+        : {
+            keys: current.styles.supportedKeys(tool),
+            values: current.styles.defaults({ tool }),
+          },
+    { events: ['tool.change', 'style.defaults.change'], equals: deepEqual },
+  );
+
+  if (selected.length > 0) {
+    const keys = new Set<StyleKey>();
+    const values: Partial<Record<StyleKey, JsonValue | undefined>> = {};
+
+    for (const [key, entry] of Object.entries(summary.keys) as [
+      StyleKey,
+      (typeof summary.keys)[StyleKey],
+    ][]) {
+      if (entry.state === 'unsupported') {
+        continue;
+      }
+
+      keys.add(key);
+      values[key] = entry.state === 'uniform' ? entry.value : undefined;
+    }
+
+    return {
+      keys,
+      values,
+      apply: (key, value) => {
+        editor.styles.apply(editor.selection.get(), { [key]: value });
+        stickToolDefaults(editor, key, value);
+      },
+    };
+  }
+
+  if (toolDefaults === undefined) {
+    return undefined;
+  }
+
+  return {
+    keys: new Set(toolDefaults.keys),
+    values: toolDefaults.values as unknown as StyleValues,
+    apply: (key, value) => stickToolDefaults(editor, key, value),
+  };
+}
+
+function stickToolDefaults(editor: AnyEditor, key: StyleKey, value: JsonValue): void {
+  for (const { id } of editor.tools.list()) {
+    if (
+      editor.elements.definitionOf(id) !== undefined &&
+      editor.styles.supportedKeys(id).includes(key)
+    ) {
+      editor.styles.setDefaults({ [key]: value }, { tool: id });
+    }
+  }
+}
+
+const TEXT_TOOL = 'core.text';
+
+const TEXT_KEYS = new Set<StyleKey>([
+  'fontFamily',
+  'fontSize',
+  'fontWeight',
+  'fontStyle',
+  'textAlign',
+  'verticalAlign',
+  'textColor',
+  'lineHeight',
+]);
+
+function asString(value: JsonValue | undefined): string | undefined {
+  return typeof value === 'string' ? value : undefined;
+}
+
+function sloppinessOf(value: JsonValue | undefined): number | undefined {
+  return typeof value === 'number' ? Math.min(2, Math.max(0, Math.round(value))) : undefined;
+}
+
+function asNumber(value: JsonValue | undefined): number | undefined {
+  return typeof value === 'number' ? value : undefined;
+}
+
+function OpacityField({ elements }: { readonly elements: readonly ElementRecord[] }): ReactNode {
+  const editor = useEditor();
+  const { t } = useUi();
+  const values = new Set(elements.map((element) => element.opacity));
+  // Every change commits right away, so the slider shows the elements' opacity directly.
+  const value = values.size === 1 ? Math.round((elements[0]?.opacity ?? 1) * 100) : undefined;
+
+  const commit = (next: number): void => {
+    const opacity = Math.max(0, Math.min(1, next / 100));
+    editor.transact(
+      (transaction) => {
+        for (const element of elements) {
+          transaction.elements.update(element.id, { opacity });
+        }
+      },
+      { label: 'Change opacity', mergeKey: 'ui.opacity' },
+    );
+  };
+
+  return (
+    <label className="nx-range">
+      <input
+        type="range"
+        min={0}
+        max={100}
+        step={10}
+        value={value ?? 100}
+        aria-label={t('properties.opacity')}
+        data-testid="opacity"
+        onChange={(event) => commit(Number(event.target.value))}
+      />
+      <span>{value === undefined ? t('properties.mixed') : `${value}%`}</span>
+    </label>
+  );
+}
+
+function ActionButton({
+  command,
+  icon,
+  label,
+  args,
+}: {
+  readonly command: string;
+  readonly icon: string;
+  readonly label: string;
+  readonly args?: unknown;
+}): ReactNode {
+  const state = useCommand(command, args);
+  return (
+    <IconButton
+      icon={icon}
+      label={label}
+      shortcut={state.shortcuts}
+      disabled={!state.enabled}
+      onClick={() => state.run(args)}
+      testId={`action-${command}${args === undefined ? '' : `-${JSON.stringify(args).replace(/\W+/g, '')}`}`}
+    />
+  );
+}
+
+function ElementActions({ count }: { readonly count: number }): ReactNode {
+  const { t } = useUi();
+  return (
+    <>
+      <Section title={t('properties.layers')}>
+        <div className="nx-row">
+          <ActionButton
+            command="core.sendToBack"
+            icon="sendToBack"
+            label={t('action.sendToBack')}
+          />
+          <ActionButton
+            command="core.sendBackward"
+            icon="sendBackward"
+            label={t('action.sendBackward')}
+          />
+          <ActionButton
+            command="core.bringForward"
+            icon="bringForward"
+            label={t('action.bringForward')}
+          />
+          <ActionButton
+            command="core.bringToFront"
+            icon="bringToFront"
+            label={t('action.bringToFront')}
+          />
+        </div>
+      </Section>
+      {count > 1 && (
+        <Section title={t('properties.align')}>
+          <div className="nx-row nx-wrap">
+            <ActionButton
+              command="core.align"
+              args={{ edge: 'left' }}
+              icon="alignLeft"
+              label={t('action.alignLeft')}
+            />
+            <ActionButton
+              command="core.align"
+              args={{ edge: 'center' }}
+              icon="alignCenter"
+              label={t('action.alignCenter')}
+            />
+            <ActionButton
+              command="core.align"
+              args={{ edge: 'right' }}
+              icon="alignRight"
+              label={t('action.alignRight')}
+            />
+            <ActionButton
+              command="core.align"
+              args={{ edge: 'top' }}
+              icon="alignTop"
+              label={t('action.alignTop')}
+            />
+            <ActionButton
+              command="core.align"
+              args={{ edge: 'middle' }}
+              icon="alignMiddle"
+              label={t('action.alignMiddle')}
+            />
+            <ActionButton
+              command="core.align"
+              args={{ edge: 'bottom' }}
+              icon="alignBottom"
+              label={t('action.alignBottom')}
+            />
+            {count > 2 && (
+              <>
+                <ActionButton
+                  command="core.distribute"
+                  args={{ axis: 'horizontal' }}
+                  icon="distributeHorizontal"
+                  label={t('action.distributeHorizontal')}
+                />
+                <ActionButton
+                  command="core.distribute"
+                  args={{ axis: 'vertical' }}
+                  icon="distributeVertical"
+                  label={t('action.distributeVertical')}
+                />
+              </>
+            )}
+          </div>
+        </Section>
+      )}
+      <Section title={t('properties.actions')}>
+        <div className="nx-row nx-wrap">
+          <ActionButton
+            command="core.duplicate"
+            icon="copy"
+            label={t('action.duplicate')}
+          />
+          <ActionButton
+            command="core.delete"
+            icon="delete"
+            label={t('action.delete')}
+          />
+          <ActionButton
+            command="core.group"
+            icon="group"
+            label={t('action.group')}
+          />
+          <ActionButton
+            command="core.ungroup"
+            icon="ungroup"
+            label={t('action.ungroup')}
+          />
+          <ActionButton
+            command="core.flipHorizontal"
+            icon="flipHorizontal"
+            label={t('action.flipHorizontal')}
+          />
+          <ActionButton
+            command="core.flipVertical"
+            icon="flipVertical"
+            label={t('action.flipVertical')}
+          />
+          <ActionButton
+            command="core.lock.toggle"
+            icon="lock"
+            label={t('action.lock')}
+          />
+          {count === 1 && (
+            <ActionButton
+              command={LINK_COMMAND}
+              icon="link"
+              label={t('link.edit')}
+            />
+          )}
+          <ActionButton
+            command="core.image.crop"
+            icon="crop"
+            label={t('action.crop')}
+          />
+        </div>
+      </Section>
+    </>
+  );
+}
+
+function CustomEditors({ elements }: { readonly elements: readonly ElementRecord[] }): ReactNode {
+  const editor = useEditor();
+  const { registry } = useUi();
+  const types = [...new Set(elements.map((element) => element.type))];
+  return types.map((type) => {
+    const Component = registry.propertyEditors.get(type);
+    return Component === undefined ? null : (
+      <div
+        key={type}
+        className="nx-custom-editor"
+        data-testid={`property-editor-${type}`}
+      >
+        <Component
+          editor={editor}
+          elements={elements.filter((element) => element.type === type)}
+        />
+      </div>
+    );
+  });
+}
+
+/**
+ * Styles of the selection (or of the active drawing tool's defaults), element actions and
+ * registered custom property editors. Mixed values show no selected option.
+ */
+export function PropertiesPanel(): ReactNode {
+  const editor = useEditor();
+  const { t } = useUi();
+  const selected = useSelectedElements();
+  const target = useStyleTarget();
+  const tool = useActiveTool();
+
+  if (target === undefined && selected.length === 0) {
+    return null;
+  }
+
+  const hasText =
+    selected.length === 0 ||
+    selected.some(
+      (element) =>
+        element.type === 'core.text' || (editor.text.layoutOf(element)?.text ?? '') !== '',
+    );
+  const has = (key: StyleKey) => target?.keys.has(key) === true && (!TEXT_KEYS.has(key) || hasText);
+  const value = (key: StyleKey) => target?.values[key];
+  const set = (key: StyleKey) => (next: JsonValue) => target?.apply(key, next);
+  const fillVisible = has('fillColor') && value('fillStyle') !== 'none';
+
+  return (
+    <Island
+      className="nx-properties"
+      label={t('properties.label')}
+      testId="properties-panel"
+    >
+      <div className="nx-scroll">
+        {selected.length > 1 && (
+          <p className="nx-caption">{t('properties.selected', { count: selected.length })}</p>
+        )}
+        {has('textColor') && (selected.length > 0 || tool === TEXT_TOOL) && (
+          <Section title={t('properties.textColor')}>
+            <ColorField
+              label={t('properties.textColor')}
+              value={asString(value('textColor'))}
+              palette={STROKE_COLORS}
+              onChange={set('textColor')}
+              testId="text-color"
+            />
+          </Section>
+        )}
+        {has('strokeColor') && (
+          <Section title={t('properties.stroke')}>
+            <ColorField
+              label={t('properties.stroke')}
+              value={asString(value('strokeColor'))}
+              palette={STROKE_COLORS}
+              onChange={set('strokeColor')}
+              testId="stroke-color"
+            />
+          </Section>
+        )}
+        {has('fillColor') && (
+          <Section title={t('properties.background')}>
+            <ColorField
+              label={t('properties.background')}
+              value={value('fillStyle') === 'none' ? 'transparent' : asString(value('fillColor'))}
+              palette={FILL_COLORS}
+              kind="background"
+              onChange={(color) => {
+                if (color === 'transparent') {
+                  target?.apply('fillStyle', 'none');
+                  return;
+                }
+
+                target?.apply('fillColor', color);
+
+                if (value('fillStyle') === 'none') {
+                  target?.apply('fillStyle', 'solid');
+                }
+              }}
+              testId="fill-color"
+            />
+          </Section>
+        )}
+        {fillVisible && has('fillStyle') && (
+          <Section title={t('properties.fill')}>
+            <Choice
+              label={t('properties.fill')}
+              value={asString(value('fillStyle'))}
+              options={[
+                { value: 'hachure', label: t('value.hachure') },
+                { value: 'cross-hatch', label: t('value.cross-hatch') },
+                { value: 'solid', label: t('value.solid') },
+              ]}
+              onChange={set('fillStyle')}
+              testId="fill-style"
+            />
+          </Section>
+        )}
+        {has('strokeWidth') && (
+          <Section title={t('properties.strokeWidth')}>
+            <Choice
+              label={t('properties.strokeWidth')}
+              value={asNumber(value('strokeWidth'))}
+              options={[
+                { value: 1, label: t('value.thin'), icon: 'strokeThin' },
+                { value: 2, label: t('value.medium'), icon: 'strokeMedium' },
+                { value: 4, label: t('value.bold'), icon: 'strokeBold' },
+              ]}
+              onChange={set('strokeWidth')}
+              testId="stroke-width"
+            />
+          </Section>
+        )}
+        {has('strokeStyle') && (
+          <Section title={t('properties.strokeStyle')}>
+            <Choice
+              label={t('properties.strokeStyle')}
+              value={asString(value('strokeStyle'))}
+              options={[
+                { value: 'solid', label: t('value.solid'), icon: 'strokeSolid' },
+                { value: 'dashed', label: t('value.dashed'), icon: 'strokeDashed' },
+                { value: 'dotted', label: t('value.dotted'), icon: 'strokeDotted' },
+              ]}
+              onChange={set('strokeStyle')}
+              testId="stroke-style"
+            />
+          </Section>
+        )}
+        {has('roughness') && (
+          <Section title={t('properties.sloppiness')}>
+            <Choice
+              label={t('properties.sloppiness')}
+              value={sloppinessOf(value('roughness'))}
+              options={[
+                { value: 0, label: t('value.architect'), icon: 'sloppinessArchitect' },
+                { value: 1, label: t('value.artist'), icon: 'sloppinessArtist' },
+                { value: 2, label: t('value.cartoonist'), icon: 'sloppinessCartoonist' },
+              ]}
+              onChange={set('roughness')}
+              testId="sloppiness"
+            />
+          </Section>
+        )}
+        {has('cornerRadius') && (
+          <Section title={t('properties.cornerRadius')}>
+            <Choice
+              label={t('properties.cornerRadius')}
+              value={
+                asNumber(value('cornerRadius')) === undefined
+                  ? undefined
+                  : (value('cornerRadius') as number) > 0
+                    ? 12
+                    : 0
+              }
+              options={[
+                { value: 0, label: t('value.sharp') },
+                { value: 12, label: t('value.round') },
+              ]}
+              onChange={set('cornerRadius')}
+              testId="corner-radius"
+            />
+          </Section>
+        )}
+        <LinearProperties />
+        {has('startArrowhead') && (
+          <Section title={t('properties.arrowheads')}>
+            {(['startArrowhead', 'endArrowhead'] as const).map((key) => (
+              <Choice
+                key={key}
+                label={t(`properties.${key}`)}
+                value={asString(value(key))}
+                options={[
+                  { value: 'none', label: t('value.none') },
+                  { value: 'arrow', label: t('value.arrow') },
+                  { value: 'triangle', label: t('value.triangle') },
+                  { value: 'bar', label: t('value.bar') },
+                  { value: 'circle', label: t('value.circle') },
+                ]}
+                onChange={set(key)}
+                testId={key}
+              />
+            ))}
+          </Section>
+        )}
+        {has('fontFamily') && (
+          <Section title={t('properties.fontFamily')}>
+            <FontFamilyField
+              value={asString(value('fontFamily'))}
+              onChange={set('fontFamily')}
+              testId="font-family"
+            />
+          </Section>
+        )}
+        {has('fontSize') && (
+          <Section title={t('properties.fontSize')}>
+            <Choice
+              label={t('properties.fontSize')}
+              value={asNumber(value('fontSize'))}
+              options={[
+                { value: 16, label: t('value.small'), glyph: 'S' },
+                { value: 20, label: t('value.medium'), glyph: 'M' },
+                { value: 28, label: t('value.large'), glyph: 'L' },
+                { value: 36, label: t('value.extraLarge'), glyph: 'XL' },
+              ]}
+              onChange={set('fontSize')}
+              testId="font-size"
+            />
+          </Section>
+        )}
+        {has('textAlign') && (
+          <Section title={t('properties.textAlign')}>
+            <Choice
+              label={t('properties.textAlign')}
+              value={asString(value('textAlign'))}
+              options={[
+                { value: 'left', label: t('value.left'), icon: 'textLeft' },
+                { value: 'center', label: t('value.center'), icon: 'textCenter' },
+                { value: 'right', label: t('value.right'), icon: 'textRight' },
+              ]}
+              onChange={set('textAlign')}
+              testId="text-align"
+            />
+          </Section>
+        )}
+        {selected.length > 0 && (
+          <>
+            <Section title={t('properties.opacity')}>
+              <OpacityField elements={selected} />
+            </Section>
+            <ElementActions count={selected.length} />
+            <CustomEditors elements={selected} />
+          </>
+        )}
+      </div>
+    </Island>
+  );
+}

@@ -1,0 +1,130 @@
+import { describe, expect, test } from 'bun:test';
+import { object } from 'valibot';
+import { PermissionDeniedError, ValidationError, defineElement } from '../src/index.js';
+import { idGenerator, setupEditor } from './helpers.js';
+
+describe('events.onAny', () => {
+  test('receives every event after specific listeners and stops on unsubscribe', () => {
+    const { editor } = setupEditor();
+    const order: string[] = [];
+    editor.events.on('selection.change', () => order.push('specific'));
+    const stop = editor.events.onAny((name) => order.push(`any:${name}`));
+    const id = editor.elements.create({ type: 'core.rectangle', x: 0, y: 0, w: 10, h: 10 });
+    editor.selection.set([id]);
+    expect(order).toContain('any:document.change');
+    expect(order.indexOf('specific')).toBeLessThan(order.indexOf('any:selection.change'));
+    expect(order).not.toContain('any:element.create');
+    stop();
+    const count = order.length;
+    editor.selection.clear();
+    expect(order.length).toBe(count + 1);
+  });
+
+  test('a throwing any-listener is reported, not propagated', () => {
+    const { editor } = setupEditor();
+    const errors: string[] = [];
+    editor.events.onError((event) => errors.push(event.context));
+    editor.events.onAny(() => {
+      throw new Error('boom');
+    });
+    editor.elements.create({ type: 'core.rectangle', x: 0, y: 0, w: 10, h: 10 });
+    expect(errors).toContain('any-event listener');
+  });
+});
+
+describe('elements.describe', () => {
+  test('uses name, definition hint, text and built-in labels', () => {
+    const token = defineElement({
+      type: 'example.token-piece',
+      version: 1,
+      schema: object({}),
+      defaults: () => ({}),
+      describe: () => ({ label: 'Token', icon: 'token' }),
+    });
+    const plain = defineElement({
+      type: 'example.counter-card',
+      version: 1,
+      schema: object({}),
+      defaults: () => ({}),
+    });
+    const { editor } = setupEditor({ elements: [token, plain] });
+    const rect = editor.elements.create({ type: 'core.rectangle', x: 0, y: 0, w: 10, h: 10 });
+    const named = editor.elements.create({
+      type: 'core.ellipse',
+      x: 0,
+      y: 0,
+      w: 10,
+      h: 10,
+      name: 'Moon',
+    });
+    const text = editor.text.create({ text: 'Hello\nworld', x: 0, y: 0 });
+    const custom = editor.elements.create({ type: 'example.token-piece', x: 0, y: 0, w: 1, h: 1 });
+    const derived = editor.elements.create({
+      type: 'example.counter-card',
+      x: 0,
+      y: 0,
+      w: 1,
+      h: 1,
+    });
+    expect(editor.elements.describe(rect)).toEqual({ label: 'Rectangle', icon: 'rectangle' });
+    expect(editor.elements.describe(named)?.label).toBe('Moon');
+    expect(editor.elements.describe(text)).toEqual({ label: 'Hello', icon: 'text' });
+    expect(editor.elements.describe(custom)).toEqual({ label: 'Token', icon: 'token' });
+    expect(editor.elements.describe(derived)).toEqual({ label: 'Counter card', icon: 'element' });
+    expect(editor.elements.describe('missing' as never)).toBeUndefined();
+  });
+});
+
+describe('UI commands', () => {
+  test('lock toggle locks and unlocks the selection in one undo step each', () => {
+    const { editor } = setupEditor();
+    const a = editor.elements.create({ type: 'core.rectangle', x: 0, y: 0, w: 10, h: 10 });
+    const b = editor.elements.create({ type: 'core.rectangle', x: 20, y: 0, w: 10, h: 10 });
+    editor.selection.set([a, b]);
+    expect(editor.commands.execute('core.lock.toggle')).toBe(true);
+    expect(editor.elements.get(a)?.locked && editor.elements.get(b)?.locked).toBe(true);
+    expect(editor.history.entries().at(-1)?.label).toBe('Lock');
+    editor.selection.set([a, b]);
+    editor.commands.execute('core.lock.toggle');
+    expect(editor.elements.get(a)?.locked).toBe(false);
+    editor.history.undo();
+    expect(editor.elements.get(a)?.locked).toBe(true);
+  });
+
+  test('zen toggle, labels and shortcuts', () => {
+    const { editor } = setupEditor();
+    editor.commands.execute('core.zen.toggle');
+    expect(editor.modes.presentation().zen).toBe(true);
+    editor.commands.execute('core.zen.toggle');
+    expect(editor.modes.presentation().zen).toBe(false);
+    expect(editor.commands.label('core.undo')).toBe('Undo');
+    expect(editor.commands.shortcutsFor('core.redo')).toEqual(['Mod+Shift+Z', 'Ctrl+Y']);
+    expect(editor.commands.shortcutsFor('core.zen.toggle')).toEqual(['Alt+Z']);
+    expect(editor.commands.shortcutsFor('example.none')).toEqual([]);
+  });
+});
+
+describe('document background', () => {
+  test('is validated, undoable, synced and needs core.manage-canvas', () => {
+    const { editor } = setupEditor();
+    const { editor: remote } = setupEditor({ idGenerator: idGenerator('remote') });
+    remote.document.load(editor.document.serialize());
+    editor.document.onChange((changeSet) => remote.sync.applyChanges(changeSet));
+    expect(editor.document.background()).toBeUndefined();
+    editor.document.setBackground('#123456');
+    expect(editor.document.background()).toBe('#123456');
+    expect(remote.document.background()).toBe('#123456');
+    expect(() => editor.document.setBackground('not a color')).toThrow(ValidationError);
+    editor.history.undo();
+    expect(editor.document.background()).toBeUndefined();
+
+    editor.grid.set({ type: 'square', size: 10 });
+    const stop = editor.modes.restrictions.add('test.no-canvas', ['core.manage-canvas']);
+    expect(() => editor.document.setBackground('#ffffff')).toThrow(PermissionDeniedError);
+    editor.grid.set({ size: 20 });
+    expect(editor.grid.get().size).toBe(20);
+    stop();
+    editor.modes.set('view');
+    expect(() => editor.document.setBackground('#ffffff')).toThrow(PermissionDeniedError);
+  });
+});

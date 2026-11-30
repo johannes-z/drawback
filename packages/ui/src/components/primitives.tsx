@@ -1,0 +1,565 @@
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react';
+import { createPortal } from 'react-dom';
+import { useUi } from '../stores/ui-context.js';
+import { Icon } from './icons.js';
+
+export function cx(...names: readonly (string | false | undefined | null)[]): string {
+  return names.filter(Boolean).join(' ');
+}
+
+export interface IconButtonProps {
+  readonly icon: string;
+  readonly label: string;
+  /** Shortcut(s) for the tooltip; several are joined ("R or 2"). Formatted for the platform. */
+  readonly shortcut?: string | readonly string[] | undefined;
+  readonly onClick?: () => void;
+  readonly pressed?: boolean;
+  readonly disabled?: boolean;
+  readonly danger?: boolean;
+  readonly testId?: string;
+  readonly className?: string;
+  readonly tabIndex?: number;
+  readonly children?: ReactNode;
+}
+
+/** Square icon button with an accessible label and a tooltip that shows the shortcut. */
+export function IconButton({
+  icon,
+  label,
+  shortcut,
+  onClick,
+  pressed,
+  disabled,
+  danger,
+  testId,
+  className,
+  tabIndex,
+  children,
+}: IconButtonProps): ReactNode {
+  const { t } = useUi();
+  const keys = (typeof shortcut === 'string' ? [shortcut] : (shortcut ?? []))
+    .map((key) => formatShortcut(key))
+    .filter((key): key is string => key !== undefined && key !== '');
+  const title =
+    keys.length === 0
+      ? label
+      : t('shortcut.hint', { label, shortcut: keys.join(t('shortcut.or')) });
+  return (
+    <button
+      type="button"
+      className={cx('nx-icon-button', danger && 'nx-danger', className)}
+      aria-label={label}
+      title={title}
+      aria-pressed={pressed}
+      disabled={disabled}
+      onClick={onClick}
+      data-testid={testId}
+      tabIndex={tabIndex}
+    >
+      <Icon name={icon} />
+      {children}
+    </button>
+  );
+}
+
+export function Island({
+  children,
+  className,
+  label,
+  testId,
+  role,
+}: {
+  readonly children?: ReactNode;
+  readonly className?: string;
+  readonly label?: string;
+  readonly testId?: string;
+  readonly role?: string;
+}): ReactNode {
+  return (
+    <div
+      className={cx('nx-island', className)}
+      aria-label={label}
+      role={role}
+      data-testid={testId}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** Formats `Mod+Shift+Z` for the platform (⌘⇧Z on macOS). */
+export function formatShortcut(shortcut: string | undefined): string | undefined {
+  if (shortcut === undefined) {
+    return undefined;
+  }
+
+  const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+  return shortcut
+    .split('+')
+    .map((part) =>
+      part === 'Mod'
+        ? mac
+          ? '⌘'
+          : 'Ctrl'
+        : part === 'Shift' && mac
+          ? '⇧'
+          : part === 'Alt' && mac
+            ? '⌥'
+            : part,
+    )
+    .join(mac ? '' : '+');
+}
+
+function focusables(root: HTMLElement): HTMLElement[] {
+  return [
+    ...root.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    ),
+  ];
+}
+
+/** Moves focus among items with the arrow keys (roving focus for toolbars and menus). */
+export function handleRovingKeys(
+  event: KeyboardEvent<HTMLElement>,
+  orientation: 'horizontal' | 'vertical',
+): void {
+  const root = event.currentTarget;
+  const field = event.target as HTMLElement;
+
+  // Arrow keys belong to text, number and select fields (menus can hold settings fields).
+  if (
+    field.tagName === 'SELECT' ||
+    field.tagName === 'TEXTAREA' ||
+    (field instanceof HTMLInputElement && !['checkbox', 'radio', 'button'].includes(field.type))
+  ) {
+    return;
+  }
+
+  const items = focusables(root);
+  const index = items.indexOf(document.activeElement as HTMLElement);
+  const next = orientation === 'horizontal' ? 'ArrowRight' : 'ArrowDown';
+  const previous = orientation === 'horizontal' ? 'ArrowLeft' : 'ArrowUp';
+  let target: number | undefined;
+
+  if (event.key === next) {
+    target = (index + 1) % items.length;
+  } else if (event.key === previous) {
+    // From the container itself (index -1), going back wraps to the last item.
+    target = index < 0 ? items.length - 1 : (index - 1 + items.length) % items.length;
+  } else if (event.key === 'Home') {
+    target = 0;
+  } else if (event.key === 'End') {
+    target = items.length - 1;
+  }
+
+  if (target !== undefined && items[target] !== undefined) {
+    event.preventDefault();
+    items[target]?.focus();
+  }
+}
+
+export function Portal({ children }: { readonly children: ReactNode }): ReactNode {
+  const { portalContainer } = useUi();
+  return portalContainer === null ? null : createPortal(children, portalContainer);
+}
+
+function useDismiss(
+  open: boolean,
+  refs: readonly RefObject<HTMLElement | null>[],
+  onClose: () => void,
+): void {
+  // Effect events read the latest refs and callback without re-subscribing on every render.
+  const onPointer = useEffectEvent((event: PointerEvent): void => {
+    const target = event.target as Node;
+    // Popovers opened from inside this one (a color picker in a menu) portal after it.
+    const nested = (target instanceof Element ? target : target.parentElement)?.closest(
+      '.nx-popover',
+    );
+    const own = refs[0]?.current;
+    const inChild =
+      nested != null &&
+      own != null &&
+      nested !== own &&
+      (own.compareDocumentPosition(nested) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+
+    if (!inChild && !refs.some((ref) => ref.current?.contains(target))) {
+      onClose();
+    }
+  });
+  const onKey = useEffectEvent((event: globalThis.KeyboardEvent): void => {
+    if (event.key === 'Escape') {
+      event.stopPropagation();
+      onClose();
+    }
+  });
+
+  useEffect(() => {
+    if (!open) {
+      return undefined;
+    }
+
+    const pointer = (event: PointerEvent): void => onPointer(event);
+    const key = (event: globalThis.KeyboardEvent): void => onKey(event);
+    document.addEventListener('pointerdown', pointer, true);
+    document.addEventListener('keydown', key, true);
+    return () => {
+      document.removeEventListener('pointerdown', pointer, true);
+      document.removeEventListener('keydown', key, true);
+    };
+  }, [open]);
+}
+
+export interface PopoverProps {
+  readonly open: boolean;
+  readonly onClose: () => void;
+  readonly anchor: RefObject<HTMLElement | null>;
+  readonly placement?: 'bottom-start' | 'bottom-end' | 'right-start' | 'top-start';
+  readonly label: string;
+  readonly role?: 'dialog' | 'menu';
+  readonly testId?: string;
+  readonly children: ReactNode;
+}
+
+/** Floating panel next to an anchor, portaled into the editor root. */
+export function Popover({
+  open,
+  onClose,
+  anchor,
+  placement = 'bottom-start',
+  label,
+  role = 'dialog',
+  testId,
+  children,
+}: PopoverProps): ReactNode {
+  const { portalContainer } = useUi();
+  const ref = useRef<HTMLDivElement>(null);
+  const [style, setStyle] = useState<CSSProperties>({ visibility: 'hidden' });
+  useDismiss(open, [ref, anchor], onClose);
+
+  useLayoutEffect(() => {
+    if (!open || anchor.current === null || portalContainer === null || ref.current === null) {
+      return;
+    }
+
+    const container = portalContainer.getBoundingClientRect();
+    const box = anchor.current.getBoundingClientRect();
+    const panel = ref.current.getBoundingClientRect();
+    let left =
+      placement === 'right-start'
+        ? box.right + 8
+        : placement === 'bottom-end'
+          ? box.right - panel.width
+          : box.left;
+    let top =
+      placement === 'right-start'
+        ? box.top
+        : placement === 'top-start'
+          ? box.top - panel.height - 8
+          : box.bottom + 8;
+    left = Math.max(container.left + 8, Math.min(left, container.right - panel.width - 8));
+    top = Math.max(container.top + 8, Math.min(top, container.bottom - panel.height - 8));
+    setStyle({ left: left - container.left, top: top - container.top });
+  }, [open, anchor, portalContainer, placement]);
+
+  // Focus once the panel is positioned: focusing it while still `visibility: hidden` is ignored.
+  const positioned = style.visibility !== 'hidden';
+
+  useEffect(() => {
+    if (open && positioned) {
+      // Content can mark its preferred first focus (e.g. the active color) with data-autofocus.
+      const preferred = ref.current?.querySelector<HTMLElement>('[data-autofocus]:not(:disabled)');
+      (preferred ?? focusables(ref.current ?? document.body)[0])?.focus();
+    }
+  }, [open, positioned]);
+
+  if (!open) {
+    return null;
+  }
+
+  return (
+    <Portal>
+      <div
+        ref={ref}
+        className="nx-popover nx-island"
+        role={role}
+        aria-label={label}
+        style={style}
+        data-testid={testId}
+        onKeyDown={role === 'menu' ? (event) => handleRovingKeys(event, 'vertical') : undefined}
+      >
+        {children}
+      </div>
+    </Portal>
+  );
+}
+
+export interface MenuEntry {
+  readonly id: string;
+  readonly label: string;
+  readonly icon?: string;
+  readonly shortcut?: string | undefined;
+  readonly disabled?: boolean;
+  readonly danger?: boolean;
+  readonly separatorBefore?: boolean;
+  /** Set for toggle items: shows a check mark while true. */
+  readonly checked?: boolean;
+  readonly onSelect: () => void;
+}
+
+export function MenuItems({
+  entries,
+  onDone,
+}: {
+  readonly entries: readonly MenuEntry[];
+  readonly onDone: () => void;
+}): ReactNode {
+  return entries.map((entry) => (
+    <div
+      key={entry.id}
+      className="nx-menu-group"
+    >
+      {entry.separatorBefore === true && (
+        <div
+          className="nx-separator"
+          role="separator"
+        />
+      )}
+      <button
+        type="button"
+        role={entry.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
+        {...(entry.checked === undefined ? {} : { 'aria-checked': entry.checked })}
+        className={cx('nx-menu-item', entry.danger && 'nx-danger')}
+        disabled={entry.disabled}
+        data-testid={`menu-item-${entry.id}`}
+        onClick={() => {
+          onDone();
+          entry.onSelect();
+        }}
+      >
+        {entry.checked === true ? (
+          <Icon name="check" />
+        ) : entry.icon === undefined ? (
+          <span className="nx-menu-icon" />
+        ) : (
+          <Icon name={entry.icon} />
+        )}
+        <span className="nx-menu-label">{entry.label}</span>
+        {entry.shortcut !== undefined && <kbd>{formatShortcut(entry.shortcut)}</kbd>}
+      </button>
+    </div>
+  ));
+}
+
+export interface DialogProps {
+  readonly open: boolean;
+  readonly onClose: () => void;
+  readonly title: string;
+  readonly testId?: string;
+  readonly wide?: boolean;
+  readonly children: ReactNode;
+}
+
+/** Modal dialog inside the editor: traps focus, closes on Escape, restores focus. */
+export function Dialog({ open, onClose, title, testId, wide, children }: DialogProps): ReactNode {
+  const { t } = useUi();
+  const ref = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const close = useEffectEvent(() => onClose());
+
+  useEffect(() => {
+    if (!open) {
+      return undefined;
+    }
+
+    const previous = document.activeElement as HTMLElement | null;
+    focusables(ref.current ?? document.body)[0]?.focus();
+    // Escape must close the dialog even when focus has left it: Safari does not focus buttons on
+    // click, and a download can blur the page. Keys inside the dialog are handled (and stopped)
+    // by `onKeyDown` below, so this only sees keys from outside.
+    const onDocumentKey = (event: globalThis.KeyboardEvent): void => {
+      if (
+        event.key === 'Escape' &&
+        !event.defaultPrevented &&
+        !(event.target instanceof Node && ref.current?.contains(event.target) === true)
+      ) {
+        close();
+      }
+    };
+    document.addEventListener('keydown', onDocumentKey);
+    return () => {
+      document.removeEventListener('keydown', onDocumentKey);
+      previous?.focus?.();
+    };
+  }, [open]);
+
+  if (!open) {
+    return null;
+  }
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
+    if (event.key === 'Escape') {
+      event.stopPropagation();
+      onClose();
+      return;
+    }
+
+    if (event.key !== 'Tab' || ref.current === null) {
+      return;
+    }
+
+    const items = focusables(ref.current);
+    const first = items[0];
+    const last = items.at(-1);
+
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last?.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first?.focus();
+    }
+  };
+
+  return (
+    <Portal>
+      <div
+        className="nx-dialog-backdrop"
+        onPointerDown={(event) => {
+          if (event.target === event.currentTarget) {
+            onClose();
+          }
+        }}
+      >
+        <div
+          ref={ref}
+          className={cx('nx-dialog nx-island', wide && 'nx-dialog-wide')}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={titleId}
+          data-testid={testId}
+          onKeyDown={onKeyDown}
+        >
+          <header className="nx-dialog-header">
+            <h2 id={titleId}>{title}</h2>
+            <IconButton
+              icon="close"
+              label={t('dialog.close')}
+              onClick={onClose}
+              testId="dialog-close"
+            />
+          </header>
+          <div className="nx-dialog-body">{children}</div>
+        </div>
+      </div>
+    </Portal>
+  );
+}
+
+export interface ChoiceOption<Value extends string | number> {
+  readonly value: Value;
+  /** Accessible name and tooltip. */
+  readonly label: string;
+  readonly icon?: string;
+  /** Short text shown in a square button instead of an icon (e.g. "S", "XL"). */
+  readonly glyph?: string;
+  readonly swatch?: string;
+}
+
+/** Row of toggle buttons for one value; `undefined` value shows no selection (mixed). */
+export function Choice<Value extends string | number>({
+  label,
+  value,
+  options,
+  onChange,
+  testId,
+  disabled,
+}: {
+  readonly label: string;
+  readonly value: Value | undefined;
+  readonly options: readonly ChoiceOption<Value>[];
+  readonly onChange: (value: Value) => void;
+  readonly testId?: string;
+  readonly disabled?: boolean | undefined;
+}): ReactNode {
+  return (
+    <div
+      className="nx-choice"
+      role="radiogroup"
+      aria-label={label}
+      data-testid={testId}
+      onKeyDown={(event) => handleRovingKeys(event, 'horizontal')}
+    >
+      {options.map((option) => (
+        <button
+          key={String(option.value)}
+          type="button"
+          role="radio"
+          aria-checked={value === option.value}
+          aria-label={option.label}
+          title={option.label}
+          disabled={disabled}
+          className={cx(
+            'nx-choice-option',
+            option.swatch !== undefined && 'nx-swatch-option',
+            (option.icon !== undefined || option.glyph !== undefined) && 'nx-choice-square',
+          )}
+          data-value={String(option.value)}
+          onClick={() => onChange(option.value)}
+        >
+          {option.swatch !== undefined ? (
+            <span
+              className={cx('nx-swatch', option.swatch === 'transparent' && 'nx-swatch-none')}
+              style={option.swatch === 'transparent' ? undefined : { background: option.swatch }}
+            />
+          ) : option.icon !== undefined ? (
+            <Icon name={option.icon} />
+          ) : option.glyph !== undefined ? (
+            <span
+              className="nx-choice-glyph"
+              aria-hidden
+            >
+              {option.glyph}
+            </span>
+          ) : (
+            <span className="nx-choice-text">{option.label}</span>
+          )}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function Section({
+  title,
+  children,
+}: {
+  readonly title: string;
+  readonly children: ReactNode;
+}): ReactNode {
+  const id = useId();
+  return (
+    <section
+      className="nx-section"
+      aria-labelledby={id}
+    >
+      <h3
+        id={id}
+        className="nx-section-title"
+      >
+        {title}
+      </h3>
+      {children}
+    </section>
+  );
+}

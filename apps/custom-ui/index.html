@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1"
+    />
+    <title>drawback — custom UI</title>
+    <style>
+      html,
+      body,
+      #root {
+        height: 100%;
+        margin: 0;
+      }
+
+      body {
+        font-family: Georgia, serif;
+        background: #f4f1ea;
+      }
+
+      .host-layout {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+      }
+
+      .host-toolbar {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        padding: 8px 12px;
+        background: #2b2a33;
+        color: #fff;
+      }
+
+      .host-toolbar button {
+        font:
+          13px Georgia,
+          serif;
+        padding: 4px 10px;
+        border: 1px solid #555;
+        border-radius: 3px;
+        background: #3b3a44;
+        color: #fff;
+        cursor: pointer;
+      }
+
+      .host-toolbar button[aria-pressed='true'] {
+        background: #d9480f;
+      }
+
+      .host-toolbar .spacer {
+        flex: 1;
+      }
+
+      .host-main {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+      }
+
+      .host-editor {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .host-sidebar {
+        width: 280px;
+        height: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 8px;
+        overflow: auto;
+        border-left: 1px solid #ccc;
+      }
+
+      .host-sidebar .nx-properties,
+      .host-sidebar .nx-layers {
+        width: auto;
+        max-height: none;
+      }
+
+      .host-sidebar .nx-layers {
+        height: 320px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script
+      type="module"
+      src="./src/main.tsx"
+    ></script>
+  </body>
+</html>

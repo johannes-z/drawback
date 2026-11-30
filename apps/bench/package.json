@@ -1,0 +1,16 @@
+{
+  "name": "@drawback/bench",
+  "version": "0.1.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bench": "bun src/run.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@drawback/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.56.1"
+  }
+}

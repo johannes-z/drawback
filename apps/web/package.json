@@ -1,0 +1,21 @@
+{
+  "name": "@drawback/web",
+  "version": "0.1.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun --cwd ../.. --hot apps/web/server.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@drawback/core": "workspace:*",
+    "@drawback/fonts": "workspace:*",
+    "@drawback/ui": "workspace:*",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19",
+    "@types/react-dom": "^19"
+  }
+}

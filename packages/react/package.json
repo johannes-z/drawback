@@ -1,0 +1,61 @@
+{
+  "name": "@drawback/react",
+  "version": "1.0.0",
+  "description": "React bindings for the API-first interactive canvas engine",
+  "keywords": [
+    "canvas",
+    "diagram",
+    "drawing",
+    "editor",
+    "infinite-canvas",
+    "whiteboard"
+  ],
+  "homepage": "https://github.com/johannes-z/drawback/tree/main/packages/react#readme",
+  "bugs": {
+    "url": "https://github.com/johannes-z/drawback/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/johannes-z/drawback.git",
+    "directory": "packages/react"
+  },
+  "files": [
+    "dist",
+    "src",
+    "README.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.mts",
+      "import": "./dist/index.mjs",
+      "default": "./dist/index.mjs"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown --config tsdown.config.ts",
+    "typecheck": "tsc --noEmit",
+    "api-report": "api-extractor run --config api-extractor.json --local"
+  },
+  "dependencies": {
+    "@drawback/canvas": "workspace:^",
+    "@drawback/core": "workspace:^"
+  },
+  "devDependencies": {
+    "@happy-dom/global-registrator": "^21.0.4",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "react": "^19",
+    "react-dom": "^19"
+  },
+  "peerDependencies": {
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  }
+}

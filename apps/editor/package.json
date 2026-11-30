@@ -1,0 +1,24 @@
+{
+  "name": "@drawback/editor",
+  "version": "0.1.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun --cwd ../.. --hot apps/editor/server.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@drawback/canvas": "workspace:*",
+    "@drawback/core": "workspace:*",
+    "@drawback/fonts": "workspace:*",
+    "@drawback/react": "workspace:*",
+    "@drawback/ui": "workspace:*",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "valibot": "^1.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19",
+    "@types/react-dom": "^19"
+  }
+}

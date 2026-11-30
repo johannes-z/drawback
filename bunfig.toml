@@ -1,0 +1,14 @@
+[fmt]
+printWidth = 100
+semi = true
+singleQuote = true
+singleAttributePerLine = true
+sortPackageJson = true
+ignorePatterns = ["dist/", "node_modules/", "temp/", "docs/architecture.md", "etc/*.api.md"]
+
+[serve.static]
+# Dev servers bundle workspace packages from source for HMR across packages/*.
+plugins = ["./scripts/source-plugin.ts"]
+
+[install]
+exact = false

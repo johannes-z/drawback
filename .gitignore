@@ -1,0 +1,35 @@
+# Dependencies
+node_modules/
+
+# Build output (packages and the static site)
+dist/
+*.tsbuildinfo
+*.tgz
+
+# Test, coverage and benchmark output
+coverage/
+playwright-report/
+test-results/
+blob-report/
+bench-results/
+
+# Scratch space for local tools
+temp/
+.cache/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+npm-debug.log*
+
+# Editors and OS files
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+.DS_Store
+Thumbs.db

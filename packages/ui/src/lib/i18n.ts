@@ -1,0 +1,348 @@
+export const en = {
+  'toolbar.label': 'Drawing tools',
+  'toolbar.lock': 'Keep selected tool active after drawing',
+  'toolbar.more': 'More tools',
+  'tool.core.select': 'Selection',
+  'tool.core.hand': 'Hand (panning)',
+  'tool.core.rectangle': 'Rectangle',
+  'tool.core.diamond': 'Diamond',
+  'tool.core.ellipse': 'Ellipse',
+  'tool.core.arrow': 'Arrow',
+  'tool.core.line': 'Line',
+  'tool.core.freedraw': 'Draw',
+  'tool.core.text': 'Text',
+  'tool.core.image': 'Insert image',
+  'tool.core.eraser': 'Eraser',
+  'tool.core.laser': 'Laser pointer',
+  'tool.core.frame': 'Frame tool',
+  'shortcut.hint': '{label} — {shortcut}',
+  /** Joins alternative shortcuts in tooltips: "R or 2". */
+  'shortcut.or': ' or ',
+  'history.undo': 'Undo',
+  'history.redo': 'Redo',
+  'zoom.in': 'Zoom in',
+  'zoom.out': 'Zoom out',
+  'zoom.reset': 'Reset zoom',
+  'zoom.fit': 'Zoom to fit',
+  'zoom.toSelection': 'Zoom to selection',
+  'zoom.menu': 'Zoom',
+  'zoom.level': '{percent}%',
+  'scroll.toContent': 'Scroll back to content',
+  'zen.enter': 'Zen mode',
+  'zen.exit': 'Exit zen mode',
+  'view.exit': 'Exit view mode',
+  'laser.label': 'Laser pointer',
+  'properties.label': 'Element properties',
+  'properties.stroke': 'Stroke',
+  'properties.background': 'Background',
+  'properties.fill': 'Fill',
+  'properties.strokeWidth': 'Stroke width',
+  'properties.strokeStyle': 'Stroke style',
+  'properties.sloppiness': 'Sloppiness',
+  'properties.arrowType': 'Arrow type',
+  'properties.polygon': 'Polygon',
+  'properties.cornerRadius': 'Edges',
+  'properties.opacity': 'Opacity',
+  'properties.arrowheads': 'Arrowheads',
+  'properties.startArrowhead': 'Start',
+  'properties.endArrowhead': 'End',
+  'properties.fontFamily': 'Font family',
+  'properties.fontSize': 'Font size',
+  'properties.textAlign': 'Text align',
+  'properties.textColor': 'Text color',
+  'properties.layers': 'Layers',
+  'properties.align': 'Align',
+  'properties.actions': 'Actions',
+  'properties.mixed': 'Mixed',
+  'properties.custom': 'Color',
+  'properties.selected': '{count, plural, one {# element} other {# elements}} selected',
+  'value.none': 'None',
+  'value.solid': 'Solid',
+  'value.hachure': 'Hatch',
+  'value.cross-hatch': 'Cross-hatch',
+  'value.dashed': 'Dashed',
+  'value.dotted': 'Dotted',
+  'value.thin': 'Thin',
+  'value.bold': 'Bold',
+  'value.extraBold': 'Extra bold',
+  'value.architect': 'Architect',
+  'value.artist': 'Artist',
+  'value.cartoonist': 'Cartoonist',
+  'value.sharp': 'Sharp',
+  'value.curved': 'Curved',
+  'value.elbow': 'Elbow',
+  'value.open': 'Open',
+  'value.closed': 'Closed',
+  'value.round': 'Round',
+  'value.small': 'Small',
+  'value.medium': 'Medium',
+  'value.large': 'Large',
+  'value.extraLarge': 'Extra large',
+  'value.left': 'Left',
+  'value.center': 'Center',
+  'value.right': 'Right',
+  'value.arrow': 'Arrow',
+  'value.triangle': 'Triangle',
+  'value.bar': 'Bar',
+  'value.circle': 'Circle',
+  'value.diamond': 'Diamond',
+  'font.core.sans': 'Normal',
+  'font.core.hand': 'Hand-drawn',
+  'font.core.mono': 'Code',
+  'font.more': 'More fonts',
+  'font.current': 'Font: {name}',
+  'font.search': 'Quick search',
+  'font.inScene': 'In this scene',
+  'font.available': 'Available fonts',
+  'font.none': 'No fonts found',
+  'action.bringToFront': 'Bring to front',
+  'action.bringForward': 'Bring forward',
+  'action.sendBackward': 'Send backward',
+  'action.sendToBack': 'Send to back',
+  'action.alignLeft': 'Align left',
+  'action.alignCenter': 'Center horizontally',
+  'action.alignRight': 'Align right',
+  'action.alignTop': 'Align top',
+  'action.alignMiddle': 'Center vertically',
+  'action.alignBottom': 'Align bottom',
+  'action.distributeHorizontal': 'Distribute horizontally',
+  'action.distributeVertical': 'Distribute vertically',
+  'action.group': 'Group selection',
+  'action.ungroup': 'Ungroup',
+  'action.flipHorizontal': 'Flip horizontal',
+  'action.flipVertical': 'Flip vertical',
+  'action.lock': 'Lock or unlock',
+  'action.duplicate': 'Duplicate',
+  'action.delete': 'Delete',
+  'action.crop': 'Crop image',
+  'action.copy': 'Copy',
+  'action.cut': 'Cut',
+  'action.paste': 'Paste',
+  'action.selectAll': 'Select all',
+  'action.copyStyles': 'Copy styles',
+  'action.pasteStyles': 'Paste styles',
+  'action.copyAsPng': 'Copy to clipboard as PNG',
+  'action.copyAsSvg': 'Copy to clipboard as SVG',
+  'action.copyElementLink': 'Copy link to object',
+  'color.open': '{label}: more colors',
+  'color.colors': 'Colors',
+  'color.shades': 'Shades',
+  'color.shade': 'Shade {index}',
+  'color.noShades': 'No shades available for this color',
+  'color.hex': 'Hex code',
+  'color.picker': 'Pick a color from the screen',
+  'color.name.transparent': 'Transparent',
+  'color.name.white': 'White',
+  'color.name.black': 'Black',
+  'color.name.gray': 'Gray',
+  'color.name.bronze': 'Bronze',
+  'color.name.cyan': 'Cyan',
+  'color.name.blue': 'Blue',
+  'color.name.violet': 'Violet',
+  'color.name.grape': 'Grape',
+  'color.name.pink': 'Pink',
+  'color.name.green': 'Green',
+  'color.name.teal': 'Teal',
+  'color.name.yellow': 'Yellow',
+  'color.name.orange': 'Orange',
+  'color.name.red': 'Red',
+  'action.canvasProperties': 'Canvas properties',
+  'view.mode': 'View mode',
+  'bindings.toggle': 'Arrow binding',
+  'snapping.midpoints': 'Snap to midpoints',
+  'canvas.label': 'Canvas',
+  'canvas.background': 'Canvas background',
+  'canvas.backgroundReset': 'Use theme background',
+  'grid.label': 'Grid',
+  'grid.type': 'Grid type',
+  'grid.type.none': 'None',
+  'grid.type.square': 'Square',
+  'grid.type.dot': 'Dots',
+  'grid.type.hex-pointy': 'Hex (pointy)',
+  'grid.type.hex-flat': 'Hex (flat)',
+  'grid.size': 'Cell size',
+  'grid.color': 'Grid color',
+  'grid.majorEvery': 'Major lines every',
+  'grid.visible': 'Show grid',
+  'grid.toggle': 'Toggle grid',
+  'snapping.label': 'Snapping',
+  'snapping.enabled': 'Snap to objects',
+  'snapping.grid': 'Snap to grid',
+  'theme.label': 'Theme',
+  'theme.light': 'Light',
+  'theme.dark': 'Dark',
+  'theme.system': 'System',
+  'language.label': 'Language',
+  'layers.label': 'Layers and objects',
+  'layers.toggle': 'Layers',
+  'layers.search': 'Search',
+  'layers.add': 'Add layer',
+  'layers.newName': 'Layer {number}',
+  'layers.show': 'Show',
+  'layers.hide': 'Hide',
+  'layers.lock': 'Lock',
+  'layers.unlock': 'Unlock',
+  'layers.expand': 'Expand',
+  'layers.collapse': 'Collapse',
+  'layers.rename': 'Rename',
+  'layers.delete': 'Delete layer',
+  'layers.group': 'Group',
+  'layers.empty': 'Nothing here yet',
+  'layers.noMatches': 'No matches',
+  'layers.setActive': 'Draw on this layer',
+  'menu.label': 'Main menu',
+  'menu.open': 'Open…',
+  'menu.save': 'Save to file',
+  'menu.exportImage': 'Export image…',
+  'menu.exportBundle': 'Save with images',
+  'menu.reset': 'Reset the canvas',
+  'menu.resetConfirm': 'This will clear the whole canvas. Continue?',
+  'menu.shortcuts': 'Keyboard shortcuts',
+  'menu.canvas': 'Canvas settings',
+  'link.edit': 'Edit link…',
+  'link.label': 'Link',
+  'link.placeholder': 'Type or paste your link here',
+  'link.change': 'Edit link',
+  'link.save': 'Save',
+  'link.remove': 'Remove link',
+  'link.invalid': 'This link cannot be used here.',
+  'contextMenu.label': 'Context menu',
+  'export.title': 'Export image',
+  'export.format': 'Format',
+  'export.selectionOnly': 'Only selected',
+  'export.background': 'Background',
+  'export.grid': 'Include grid',
+  'export.scale': 'Scale',
+  'export.padding': 'Padding',
+  'export.download': 'Download',
+  'export.warnings': '{count, plural, one {# warning} other {# warnings}}',
+  'shortcuts.title': 'Keyboard shortcuts',
+  'shortcuts.search': 'Search shortcuts',
+  'shortcuts.tools': 'Tools',
+  'shortcuts.commands': 'Editor',
+  'dialog.close': 'Close',
+  'minimap.label': 'Minimap',
+  'minimap.toggle': 'Toggle minimap',
+  'error.import': 'Could not open the file: {message}',
+} as const;
+
+export type MessageKey = keyof typeof en;
+
+export interface LanguageInfo {
+  readonly locale: string;
+  /** Name in the language itself, for the language picker. */
+  readonly name: string;
+  /** Loads the catalog on first use (English is built in and has none). */
+  readonly load?: () => Promise<Messages>;
+}
+
+/**
+ * Built-in languages, offered in the main menu's language picker under their own names.
+ * Catalogs other than English are separate chunks, loaded when a locale first needs them.
+ */
+export const LANGUAGES: readonly LanguageInfo[] = [
+  { locale: 'en', name: 'English' },
+  {
+    locale: 'de',
+    name: 'Deutsch',
+    load: () => import('./locales/de.js').then((module) => module.de),
+  },
+];
+
+const loadedCatalogs = new Map<string, Messages>();
+const pendingCatalogs = new Map<string, Promise<Messages | undefined>>();
+
+function languageOf(locale: string): LanguageInfo | undefined {
+  const base = locale.toLowerCase().split('-')[0];
+  return LANGUAGES.find((entry) => entry.locale === base);
+}
+
+/**
+ * Built-in catalog for a locale (`de-AT` falls back to `de`) once it has loaded, else
+ * `undefined` (always for English). See {@link loadMessages}.
+ */
+export function builtinMessages(locale: string): Messages | undefined {
+  const language = languageOf(locale);
+  return language === undefined ? undefined : loadedCatalogs.get(language.locale);
+}
+
+/** Whether `locale` has a built-in catalog that is not loaded yet. */
+export function needsMessages(locale: string): boolean {
+  const language = languageOf(locale);
+  return language?.load !== undefined && !loadedCatalogs.has(language.locale);
+}
+
+/**
+ * Loads the built-in catalog for `locale` (once; later calls share the result). Await it
+ * before mounting to render a non-English editor without first showing English.
+ */
+export function loadMessages(locale: string): Promise<Messages | undefined> {
+  const language = languageOf(locale);
+
+  if (language?.load === undefined) {
+    return Promise.resolve(undefined);
+  }
+
+  const cached = loadedCatalogs.get(language.locale);
+
+  if (cached !== undefined) {
+    return Promise.resolve(cached);
+  }
+
+  let pending = pendingCatalogs.get(language.locale);
+
+  if (pending === undefined) {
+    pending = language.load().then(
+      (messages) => {
+        loadedCatalogs.set(language.locale, messages);
+        pendingCatalogs.delete(language.locale);
+        return messages;
+      },
+      (error: unknown) => {
+        pendingCatalogs.delete(language.locale);
+        throw error;
+      },
+    );
+    pendingCatalogs.set(language.locale, pending);
+  }
+
+  return pending;
+}
+export type Messages = { readonly [Key in MessageKey]?: string } & {
+  readonly [key: string]: string | undefined;
+};
+export type TranslateValues = Readonly<Record<string, string | number>>;
+export type Translate = (key: MessageKey | (string & {}), values?: TranslateValues) => string;
+
+const PLURAL = /\{(\w+),\s*plural,\s*((?:[^{}]*\{[^{}]*\})+)\s*\}/g;
+const BRANCH = /(=\d+|zero|one|two|few|many|other)\s*\{([^{}]*)\}/g;
+
+/**
+ * Translator over a message catalog: `{name}` interpolation and
+ * `{count, plural, one {…} other {…}}` with `#` for the number (`Intl.PluralRules`).
+ */
+export function createTranslator(messages: Messages = {}, locale = 'en'): Translate {
+  const rules = new Intl.PluralRules(locale);
+  const numbers = new Intl.NumberFormat(locale);
+  return (key, values = {}) => {
+    const template = messages[key] ?? (en as Record<string, string>)[key] ?? key;
+    const pluralized = template.replace(PLURAL, (_match, name: string, body: string) => {
+      const count = Number(values[name] ?? 0);
+      const branches = new Map<string, string>();
+
+      for (const branch of body.matchAll(BRANCH)) {
+        branches.set(branch[1] as string, branch[2] as string);
+      }
+
+      const chosen =
+        branches.get(`=${count}`) ??
+        branches.get(rules.select(count)) ??
+        branches.get('other') ??
+        '';
+      return chosen.replaceAll('#', numbers.format(count));
+    });
+    return pluralized.replace(/\{(\w+)\}/g, (match, name: string) =>
+      values[name] === undefined ? match : String(values[name]),
+    );
+  };
+}

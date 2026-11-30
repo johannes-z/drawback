@@ -1,0 +1,46 @@
+{
+  "name": "drawback-workspace",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "type": "module",
+  "scripts": {
+    "dev": "bun --hot apps/web/server.ts",
+    "build": "bun --filter @drawback/core build && bun --filter @drawback/canvas build && bun --filter @drawback/fonts build && bun --filter @drawback/react build && bun --filter @drawback/ui build",
+    "test": "bun test packages",
+    "test:browser": "playwright test",
+    "typecheck": "tsc --noEmit && bun --filter @drawback/core typecheck && bun --filter @drawback/core typecheck:test && bun --filter @drawback/canvas typecheck && bun --filter @drawback/fonts typecheck && bun --filter @drawback/react typecheck && bun --filter @drawback/ui typecheck && bun --filter @drawback/playground typecheck && bun --filter @drawback/bench typecheck && bun --filter @drawback/multiplayer typecheck && bun --filter @drawback/editor typecheck && bun --filter @drawback/custom-ui typecheck && bun --filter @drawback/web typecheck",
+    "lint": "oxlint --deny-warnings .",
+    "format": "bun fmt",
+    "format:check": "bun fmt --check",
+    "licenses": "bun scripts/check-licenses.ts",
+    "boundaries": "bun scripts/check-public-boundaries.ts",
+    "changeset": "changeset",
+    "version-packages": "changeset version && bun install",
+    "api-report": "bun --filter @drawback/core api-report && bun --filter @drawback/canvas api-report && bun --filter @drawback/react api-report && bun --filter @drawback/ui api-report",
+    "api-report:check": "api-extractor run --config packages/core/api-extractor.json && api-extractor run --config packages/core/api-extractor-geometry.json && api-extractor run --config packages/core/api-extractor-grid.json && api-extractor run --config packages/canvas/api-extractor.json && api-extractor run --config packages/react/api-extractor.json && api-extractor run --config packages/ui/api-extractor.json",
+    "bench": "bun --filter @drawback/bench bench",
+    "check": "bun run format:check && bun run lint && bun run licenses && bun run boundaries && bun run structure && bun run typecheck && bun run test && bun run build && bun run api-report:check",
+    "dev:editor": "bun --hot apps/editor/server.ts",
+    "dev:playground": "bun --hot apps/playground/server.ts",
+    "dev:multiplayer": "bun --hot apps/multiplayer/server.ts",
+    "dev:custom-ui": "bun --hot apps/custom-ui/server.ts",
+    "build:site": "bun scripts/build-site.ts",
+    "preview:site": "bun scripts/build-site.ts && bunx serve apps/web/dist",
+    "structure": "bun scripts/check-structure.ts",
+    "release": "bun run build && bun scripts/publish.ts",
+    "release:dry": "bun run build && bun scripts/publish.ts --dry-run"
+  },
+  "devDependencies": {
+    "@changesets/cli": "^2.28.1",
+    "@microsoft/api-extractor": "^7.52.0",
+    "@playwright/test": "^1.56.1",
+    "@types/bun": "^1.4.4",
+    "oxlint": "^1.0.0",
+    "tsdown": "^0.23.7",
+    "typescript": "^7.0.2"
+  },
+  "packageManager": "bun@1.4.5"
+}

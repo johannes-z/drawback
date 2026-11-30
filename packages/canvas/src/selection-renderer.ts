@@ -1,0 +1,128 @@
+import {
+  expandOrientedBox,
+  type Box,
+  type OrientedBox,
+  type SelectionHandle,
+  type ViewportState,
+} from '@drawback/core';
+
+export interface SelectionRenderModel {
+  readonly outline: OrientedBox | undefined;
+  readonly outlines: readonly OrientedBox[];
+  readonly handles: readonly SelectionHandle[];
+  readonly marquee: Box | undefined;
+  readonly handleSize: number;
+  /** Screen pixels between the shapes and their selection outline (`selection.options().padding`). */
+  readonly padding: number;
+  readonly interacting: boolean;
+  readonly viewport: ViewportState;
+}
+
+export interface SelectionRenderer {
+  draw(context: CanvasRenderingContext2D, model: SelectionRenderModel): void;
+}
+
+/** Excalidraw's selection lavender. */
+const SELECTION_COLOR = '#6965db';
+const MARQUEE_FILL = 'rgb(105 101 219 / 8%)';
+const MIDPOINT_FILL = 'rgb(105 101 219 / 35%)';
+/** Drawn knobs are a little smaller than their hit area (`handleSize`). */
+const KNOB_RATIO = 0.8;
+
+function traceBox(context: CanvasRenderingContext2D, box: OrientedBox): void {
+  const [first, ...rest] = box.corners;
+  context.beginPath();
+  context.moveTo(first.x, first.y);
+
+  for (const corner of rest) {
+    context.lineTo(corner.x, corner.y);
+  }
+
+  context.closePath();
+}
+
+/**
+ * Excalidraw-style selection: a thin outline a few pixels outside the shapes, small rounded
+ * corner knobs and a round rotation knob. Sides resize along their whole length, so they get no
+ * knob. With several shapes, each gets a solid outline inside a dashed group box.
+ */
+export const defaultSelectionRenderer: SelectionRenderer = Object.freeze({
+  draw(context: CanvasRenderingContext2D, model: SelectionRenderModel): void {
+    const zoom = model.viewport.zoom;
+    const pixel = 1 / zoom;
+    const padding = model.padding * pixel;
+    context.save();
+    context.lineWidth = pixel;
+    context.strokeStyle = SELECTION_COLOR;
+
+    if (model.marquee !== undefined) {
+      const box = model.marquee;
+      context.fillStyle = MARQUEE_FILL;
+      context.fillRect(box.minX, box.minY, box.maxX - box.minX, box.maxY - box.minY);
+      context.strokeRect(box.minX, box.minY, box.maxX - box.minX, box.maxY - box.minY);
+    }
+
+    const multiple = model.outlines.length > 1;
+
+    if (multiple) {
+      context.setLineDash([]);
+
+      for (const outline of model.outlines) {
+        traceBox(context, expandOrientedBox(outline, padding));
+        context.stroke();
+      }
+    }
+
+    if (model.outline !== undefined) {
+      context.setLineDash(multiple ? [4 * pixel, 3 * pixel] : []);
+      traceBox(context, expandOrientedBox(model.outline, padding));
+      context.stroke();
+      context.setLineDash([]);
+    }
+
+    if (!model.interacting) {
+      const size = model.handleSize * KNOB_RATIO * pixel;
+
+      for (const handle of model.handles) {
+        // Side resize handles cover their whole side; there is nothing to draw.
+        if (handle.span !== undefined) {
+          continue;
+        }
+
+        context.beginPath();
+
+        if (handle.kind === 'point' || handle.kind === 'midpoint') {
+          const radius = handle.kind === 'point' ? size / 2 + pixel : size / 3;
+          context.arc(handle.position.x, handle.position.y, radius, 0, Math.PI * 2);
+          context.fillStyle =
+            handle.selected === true
+              ? SELECTION_COLOR
+              : handle.kind === 'midpoint'
+                ? MIDPOINT_FILL
+                : '#ffffff';
+          context.fill();
+          context.stroke();
+          continue;
+        }
+
+        if (handle.kind === 'rotate') {
+          context.arc(handle.position.x, handle.position.y, size / 2, 0, Math.PI * 2);
+        } else if (handle.kind === 'custom') {
+          context.arc(handle.position.x, handle.position.y, size / 2, 0, Math.PI * 2);
+        } else {
+          context.save();
+          context.translate(handle.position.x, handle.position.y);
+          context.rotate(model.outline?.rotation ?? 0);
+          context.roundRect(-size / 2, -size / 2, size, size, 2 * pixel);
+          context.restore();
+        }
+
+        context.fillStyle = handle.kind === 'custom' ? SELECTION_COLOR : '#ffffff';
+        context.fill();
+        context.stroke();
+      }
+    }
+
+    context.restore();
+  },
+});

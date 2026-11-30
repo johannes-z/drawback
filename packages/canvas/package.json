@@ -1,0 +1,51 @@
+{
+  "name": "@drawback/canvas",
+  "version": "1.0.0",
+  "description": "Browser Canvas 2D view for the API-first interactive canvas engine",
+  "keywords": [
+    "canvas",
+    "diagram",
+    "drawing",
+    "editor",
+    "infinite-canvas",
+    "whiteboard"
+  ],
+  "homepage": "https://github.com/johannes-z/drawback/tree/main/packages/canvas#readme",
+  "bugs": {
+    "url": "https://github.com/johannes-z/drawback/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/johannes-z/drawback.git",
+    "directory": "packages/canvas"
+  },
+  "files": [
+    "dist",
+    "src",
+    "README.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.mts",
+      "import": "./dist/index.mjs",
+      "default": "./dist/index.mjs"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown --config tsdown.config.ts",
+    "typecheck": "tsc --noEmit",
+    "api-report": "api-extractor run --config api-extractor.json --local"
+  },
+  "dependencies": {
+    "@drawback/core": "workspace:^",
+    "perfect-freehand": "^1.2.3",
+    "roughjs": "^4.6.6"
+  }
+}

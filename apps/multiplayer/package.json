@@ -1,0 +1,15 @@
+{
+  "name": "@drawback/multiplayer",
+  "version": "0.1.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun --cwd ../.. --hot apps/multiplayer/server.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@drawback/canvas": "workspace:*",
+    "@drawback/core": "workspace:*",
+    "@drawback/fonts": "workspace:*"
+  }
+}

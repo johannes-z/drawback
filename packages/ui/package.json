@@ -1,0 +1,71 @@
+{
+  "name": "@drawback/ui",
+  "version": "1.0.0",
+  "description": "Default React editor UI for the API-first interactive canvas engine",
+  "keywords": [
+    "canvas",
+    "diagram",
+    "drawing",
+    "editor",
+    "infinite-canvas",
+    "whiteboard"
+  ],
+  "homepage": "https://github.com/johannes-z/drawback/tree/main/packages/ui#readme",
+  "bugs": {
+    "url": "https://github.com/johannes-z/drawback/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/johannes-z/drawback.git",
+    "directory": "packages/ui"
+  },
+  "files": [
+    "dist",
+    "src",
+    "README.md"
+  ],
+  "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.mts",
+      "import": "./dist/index.mjs",
+      "default": "./dist/index.mjs"
+    },
+    "./locales/de": {
+      "source": "./src/lib/locales/de.ts",
+      "types": "./dist/locales/de.d.mts",
+      "import": "./dist/locales/de.mjs",
+      "default": "./dist/locales/de.mjs"
+    },
+    "./styles.css": "./src/styles.css"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown --config tsdown.config.ts",
+    "typecheck": "tsc --noEmit",
+    "api-report": "api-extractor run --config api-extractor.json --local"
+  },
+  "dependencies": {
+    "@drawback/canvas": "workspace:^",
+    "@drawback/core": "workspace:^",
+    "@drawback/react": "workspace:^",
+    "lucide-react": "^1.84.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "react": "^19",
+    "react-dom": "^19"
+  },
+  "peerDependencies": {
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  }
+}

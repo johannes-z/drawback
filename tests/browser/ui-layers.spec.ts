@@ -1,0 +1,144 @@
+import { expect, test, type Page } from './fixtures.js';
+import { createElement, editorA, elementOf, openEditor, select } from './ui-helpers.js';
+
+test.beforeEach(async ({ page }) => {
+  await openEditor(page);
+});
+
+const panel = (page: Page) => editorA(page).getByTestId('layers-panel');
+const row = (page: Page, kind: string, id: string) =>
+  panel(page).getByTestId(`layer-row-${kind}-${id}`);
+
+test('tree shows layers, groups and elements and syncs selection both ways', async ({ page }) => {
+  const a = await createElement(page, { type: 'core.rectangle', x: 100, y: 100, w: 80, h: 60 });
+  const b = await createElement(page, {
+    type: 'core.ellipse',
+    x: 250,
+    y: 100,
+    w: 80,
+    h: 60,
+    name: 'Moon',
+  });
+  const c = await createElement(page, { type: 'core.rectangle', x: 400, y: 100, w: 80, h: 60 });
+  const group = await page.evaluate(
+    (ids) => window.__defaultEditor!.editor.groups.group(ids as never),
+    [a, c],
+  );
+  await expect(row(page, 'layer', 'layer-main')).toBeVisible();
+  await expect(row(page, 'element', b)).toContainText('Moon');
+  await expect(row(page, 'group', group)).toBeVisible();
+  await expect(row(page, 'element', a)).toHaveCount(0);
+  await row(page, 'group', group).locator('.nx-tree-toggle').click();
+  await expect(row(page, 'element', a)).toBeVisible();
+
+  await row(page, 'element', b).click();
+  expect(await page.evaluate(() => window.__defaultEditor!.editor.selection.get())).toEqual([b]);
+  await row(page, 'element', a).click({ modifiers: ['ControlOrMeta'] });
+  expect(await page.evaluate(() => window.__defaultEditor!.editor.selection.get())).toEqual([b, a]);
+  await select(page, [c]);
+  await expect(row(page, 'element', c)).toHaveAttribute('aria-selected', 'true');
+  await expect(row(page, 'element', b)).toHaveAttribute('aria-selected', 'false');
+});
+
+test('rename, visibility and lock toggles', async ({ page }) => {
+  const id = await createElement(page, { type: 'core.rectangle', x: 100, y: 100, w: 80, h: 60 });
+  await row(page, 'element', id).dblclick();
+  await panel(page).getByTestId('layer-rename').fill('Door');
+  await page.keyboard.press('Enter');
+  expect((await elementOf(page, id))?.name).toBe('Door');
+  await expect(row(page, 'element', id)).toContainText('Door');
+
+  await row(page, 'layer', 'layer-main').focus();
+  await page.keyboard.press('F2');
+  await panel(page).getByTestId('layer-rename').fill('Map');
+  await page.keyboard.press('Enter');
+  expect(
+    await page.evaluate(
+      () => window.__defaultEditor!.editor.layers.get('layer-main' as never)?.name,
+    ),
+  ).toBe('Map');
+
+  await panel(page).getByTestId(`layer-visibility-${id}`).click();
+  expect((await elementOf(page, id))?.hidden).toBe(true);
+  await panel(page).getByTestId(`layer-lock-${id}`).click();
+  expect((await elementOf(page, id))?.locked).toBe(true);
+  await panel(page).getByTestId('layer-lock-layer-main').click();
+  expect(
+    await page.evaluate(
+      () => window.__defaultEditor!.editor.layers.get('layer-main' as never)?.locked,
+    ),
+  ).toBe(true);
+});
+
+test('drag and drop reorders elements and moves them between layers', async ({ page }) => {
+  const bottom = await createElement(page, {
+    type: 'core.rectangle',
+    x: 100,
+    y: 100,
+    w: 80,
+    h: 60,
+  });
+  const top = await createElement(page, { type: 'core.ellipse', x: 150, y: 120, w: 80, h: 60 });
+  const order = () =>
+    page.evaluate(() =>
+      window.__defaultEditor!.editor.elements.inRenderOrder().map((element) => element.id),
+    );
+  expect(await order()).toEqual([bottom, top]);
+  const target = await row(page, 'element', top).boundingBox();
+  await row(page, 'element', bottom).dragTo(row(page, 'element', top), {
+    targetPosition: { x: 40, y: 3 },
+  });
+  void target;
+  expect(await order()).toEqual([top, bottom]);
+
+  await panel(page).getByTestId('layers-add').click();
+  const added = await page.evaluate(() => window.__defaultEditor!.editor.layers.active());
+  await row(page, 'element', top).dragTo(row(page, 'layer', added));
+  expect((await elementOf(page, top))?.layerId).toBe(added);
+});
+
+test('search filters rows and large documents stay virtualized', async ({ page }) => {
+  await page.evaluate(() => {
+    const editor = window.__defaultEditor!.editor;
+    editor.elements.createMany(
+      Array.from({ length: 10_000 }, (_, index) => ({
+        type: 'core.rectangle',
+        x: (index % 100) * 30,
+        y: Math.floor(index / 100) * 30,
+        w: 20,
+        h: 20,
+        name: `Box ${index}`,
+      })),
+    );
+  });
+  const rendered = await panel(page).locator('[role="treeitem"]').count();
+  expect(rendered).toBeLessThan(80);
+  const started = Date.now();
+  await panel(page)
+    .getByTestId('layers-tree')
+    .evaluate((tree) => {
+      tree.scrollTop = tree.scrollHeight;
+      tree.dispatchEvent(new Event('scroll'));
+    });
+  await expect(panel(page).getByText('Box 0', { exact: true })).toBeVisible();
+  expect(Date.now() - started).toBeLessThan(2_000);
+
+  await panel(page).getByTestId('layers-search').fill('Box 9999');
+  await expect(panel(page).locator('[role="treeitem"]')).toHaveCount(2);
+  await panel(page).getByTestId('layers-search').fill('nothing matches this');
+  await expect(panel(page).getByText('No matches')).toBeVisible();
+});
+
+test('hide and lock are disabled where the permission is missing', async ({ page }) => {
+  const id = await createElement(page, { type: 'core.rectangle', x: 100, y: 100, w: 80, h: 60 });
+  await page.evaluate(() =>
+    window.__defaultEditor!.editor.permissions.setResolver((target, computed) =>
+      target.kind === 'layer' ? computed.without('core.lock') : computed,
+    ),
+  );
+  await expect(panel(page).getByTestId('layer-visibility-layer-main')).toBeDisabled();
+  await expect(panel(page).getByTestId('layer-lock-layer-main')).toBeDisabled();
+  await expect(panel(page).getByTestId(`layer-lock-${id}`)).toBeEnabled();
+  await page.evaluate(() => window.__defaultEditor!.editor.permissions.setResolver(undefined));
+  await expect(panel(page).getByTestId('layer-lock-layer-main')).toBeEnabled();
+});

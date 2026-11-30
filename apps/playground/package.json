@@ -1,0 +1,16 @@
+{
+  "name": "@drawback/playground",
+  "version": "0.1.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun --cwd ../.. --hot apps/playground/server.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@drawback/canvas": "workspace:*",
+    "@drawback/core": "workspace:*",
+    "@drawback/fonts": "workspace:*",
+    "valibot": "^1.0.0"
+  }
+}
