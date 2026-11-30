@@ -1,5 +1,53 @@
 # @drawback/fonts
 
+## 2.0.0
+
+### Major Changes
+
+- 28c8556: Width-matched default fonts and a font picker.
+
+  - `core.hand` is now Architects Daughter and `core.mono` is Inconsolata. Both match Inter's average width, so switching fonts keeps a text's size. Hosts that pass `files` to `registerDefaultFonts` must map the new files (`DEFAULT_FONT_FILES`).
+  - `extraFonts()` / `registerExtraFonts()` add Caveat (now `fonts.caveat`), Lora and Shantell Sans.
+  - `FontDescriptor` takes an optional `label` and `category`, and `fonts.used()` lists the document's fonts.
+  - Text properties: text color comes first. Font family is a radio group of hand-drawn, normal and code plus a searchable `FontPicker` for every registered font, and font size uses S/M/L/XL buttons (`ChoiceOption.glyph`).
+
+### Minor Changes
+
+- 28c8556: Performance pass, plugins and decoupling (ADR 0016).
+
+  - `definePlugin` and `editor.plugins` (`install`, `uninstall`, `list`, `has`; `createEditor({ plugins })`; `plugin.change` event) package element types, tools, commands, key bindings, capabilities, fonts, link schemes, commit and paste hooks, plus `canvas` and `ui` facets that views and the default UI install automatically. `<UiPlugins />` for custom layouts.
+  - Much faster group, selection, duplicate, copy and layer operations; cached geometry, bounds and resolved styles; memoized whole-document queries; level-of-detail drawing (`mountCanvas({ detailThreshold })`).
+  - `useCommand` re-checks after `COMMAND_EVENTS` only (exported); new `command.change` event.
+  - `toError` is exported from core; `@drawback/fonts/assets` exports every font file URL as `fontFiles`.
+  - The JSON value limit is 10,000,000 (documents with up to 100,000 records load again).
+  - Values returned by `elements.query`, `elements.inRenderOrder` and `resolveStyle` are frozen.
+
+### Patch Changes
+
+- dc7b93f: chore: validate npm trusted publishing
+- 28c8556: Publishing and React cleanups.
+
+  - The packages now ship `src/` too, so `@drawback/ui/styles.css` and the `source` export condition resolve from the published packages. Internal dependencies are `^` ranges, and the manifests link to the repository.
+  - `@drawback/react` and `@drawback/ui` need React 19.2 or later (`useEffectEvent`).
+  - Effects follow "You might not need an effect": no state copied from props (color hex field, opacity slider, font picker), no ref writes during render, and popovers no longer re-subscribe their document listeners on every render.
+  - Hover colors on active controls are mixed from `--nx-color-primary`, so themed hosts get matching shades.
+  - Remote cursor names are semibold.
+
+- Updated dependencies [28c8556]
+- Updated dependencies [28c8556]
+- Updated dependencies [28c8556]
+- Updated dependencies [dc7b93f]
+- Updated dependencies [28c8556]
+- Updated dependencies [28c8556]
+- Updated dependencies [28c8556]
+- Updated dependencies [28c8556]
+- Updated dependencies [28c8556]
+- Updated dependencies [28c8556]
+- Updated dependencies [28c8556]
+- Updated dependencies [28c8556]
+- Updated dependencies [28c8556]
+  - @drawback/core@2.0.0
+
 ## 1.0.0
 
 ### Major Changes
