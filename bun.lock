@@ -96,16 +96,16 @@
     },
     "packages/canvas": {
       "name": "@drawback/canvas",
-      "version": "1.0.0",
+      "version": "2.0.0",
       "dependencies": {
-        "@drawback/core": "workspace:*",
+        "@drawback/core": "workspace:^",
         "perfect-freehand": "^1.2.3",
         "roughjs": "^4.6.6",
       },
     },
     "packages/core": {
       "name": "@drawback/core",
-      "version": "1.0.0",
+      "version": "2.0.0",
       "dependencies": {
         "fractional-indexing": "^4.0.0",
         "rbush": "^4.0.1",
@@ -118,20 +118,20 @@
     },
     "packages/fonts": {
       "name": "@drawback/fonts",
-      "version": "1.0.0",
+      "version": "2.0.0",
       "devDependencies": {
         "@drawback/core": "workspace:*",
       },
       "peerDependencies": {
-        "@drawback/core": "workspace:*",
+        "@drawback/core": "workspace:^",
       },
     },
     "packages/react": {
       "name": "@drawback/react",
-      "version": "1.0.0",
+      "version": "2.0.0",
       "dependencies": {
-        "@drawback/canvas": "workspace:*",
-        "@drawback/core": "workspace:*",
+        "@drawback/canvas": "workspace:^",
+        "@drawback/core": "workspace:^",
       },
       "devDependencies": {
         "@happy-dom/global-registrator": "^21.0.4",
@@ -141,17 +141,17 @@
         "react-dom": "^19",
       },
       "peerDependencies": {
-        "react": "^19.0.0",
-        "react-dom": "^19.0.0",
+        "react": "^19.2.0",
+        "react-dom": "^19.2.0",
       },
     },
     "packages/ui": {
       "name": "@drawback/ui",
-      "version": "1.0.0",
+      "version": "2.0.0",
       "dependencies": {
-        "@drawback/canvas": "workspace:*",
-        "@drawback/core": "workspace:*",
-        "@drawback/react": "workspace:*",
+        "@drawback/canvas": "workspace:^",
+        "@drawback/core": "workspace:^",
+        "@drawback/react": "workspace:^",
         "lucide-react": "^1.84.0",
       },
       "devDependencies": {
@@ -161,8 +161,8 @@
         "react-dom": "^19",
       },
       "peerDependencies": {
-        "react": "^19.0.0",
-        "react-dom": "^19.0.0",
+        "react": "^19.2.0",
+        "react-dom": "^19.2.0",
       },
     },
   },
