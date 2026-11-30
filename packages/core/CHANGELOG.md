@@ -1,8 +1,8 @@
 # @drawback/core
 
-## 2.0.0
+## 1.0.1
 
-### Minor Changes
+### Patch Changes
 
 - 28c8556: Context menu aligned with Excalidraw's, and object snapping is off by default.
 
@@ -91,8 +91,6 @@
   - `extraFonts()` / `registerExtraFonts()` add Caveat (now `fonts.caveat`), Lora and Shantell Sans.
   - `FontDescriptor` takes an optional `label` and `category`, and `fonts.used()` lists the document's fonts.
   - Text properties: text color comes first. Font family is a radio group of hand-drawn, normal and code plus a searchable `FontPicker` for every registered font, and font size uses S/M/L/XL buttons (`ChoiceOption.glyph`).
-
-### Patch Changes
 
 - 28c8556: Internal restructuring (ADR 0015) with no API changes: commit derivations run as an ordered pipeline in which each step sees the changes of the steps before it, controllers declare the editor API they use, large modules are split, and private members are `#private`.
 - dc7b93f: chore: validate npm trusted publishing

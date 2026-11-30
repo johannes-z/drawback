@@ -4,6 +4,12 @@ on:
   pull_request:
   push:
 
+# A newer push to the same branch or pull request cancels the run it replaces. Release waits
+# for CI on main, so a cancelled main run just hands the release to the newer commit.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   verify:
     runs-on: ubuntu-latest

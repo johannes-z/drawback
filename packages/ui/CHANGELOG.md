@@ -1,8 +1,8 @@
 # @drawback/ui
 
-## 2.0.0
+## 1.0.1
 
-### Major Changes
+### Patch Changes
 
 - 28c8556: UI polish and on-demand locales.
 
@@ -11,8 +11,6 @@
   - The layers panel disables hide and lock where `core.lock` is denied, and it re-renders on permission changes.
   - Remote cursor names are small neutral text above and right of the pointer.
   - The grid's major-line step accepts 1 (no major lines, like Excalidraw's grid step 1), and minor lines are always dashed.
-
-### Minor Changes
 
 - 28c8556: Excalidraw-style color controls for stroke, background, text color and the canvas background.
 
@@ -95,8 +93,6 @@
   - `extraFonts()` / `registerExtraFonts()` add Caveat (now `fonts.caveat`), Lora and Shantell Sans.
   - `FontDescriptor` takes an optional `label` and `category`, and `fonts.used()` lists the document's fonts.
   - Text properties: text color comes first. Font family is a radio group of hand-drawn, normal and code plus a searchable `FontPicker` for every registered font, and font size uses S/M/L/XL buttons (`ChoiceOption.glyph`).
-
-### Patch Changes
 
 - dc7b93f: chore: validate npm trusted publishing
 - 28c8556: Publishing and React cleanups.

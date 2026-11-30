@@ -1,8 +1,8 @@
 # @drawback/canvas
 
-## 2.0.0
+## 1.0.1
 
-### Minor Changes
+### Patch Changes
 
 - 28c8556: Excalidraw look and feel (M13, ADR 0013).
 
@@ -68,8 +68,6 @@
   - The layers panel disables hide and lock where `core.lock` is denied, and it re-renders on permission changes.
   - Remote cursor names are small neutral text above and right of the pointer.
   - The grid's major-line step accepts 1 (no major lines, like Excalidraw's grid step 1), and minor lines are always dashed.
-
-### Patch Changes
 
 - dc7b93f: chore: validate npm trusted publishing
 - 28c8556: Publishing and React cleanups.

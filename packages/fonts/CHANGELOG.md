@@ -1,8 +1,8 @@
 # @drawback/fonts
 
-## 2.0.0
+## 1.0.1
 
-### Major Changes
+### Patch Changes
 
 - 28c8556: Width-matched default fonts and a font picker.
 
@@ -10,8 +10,6 @@
   - `extraFonts()` / `registerExtraFonts()` add Caveat (now `fonts.caveat`), Lora and Shantell Sans.
   - `FontDescriptor` takes an optional `label` and `category`, and `fonts.used()` lists the document's fonts.
   - Text properties: text color comes first. Font family is a radio group of hand-drawn, normal and code plus a searchable `FontPicker` for every registered font, and font size uses S/M/L/XL buttons (`ChoiceOption.glyph`).
-
-### Minor Changes
 
 - 28c8556: Performance pass, plugins and decoupling (ADR 0016).
 
@@ -21,8 +19,6 @@
   - `toError` is exported from core; `@drawback/fonts/assets` exports every font file URL as `fontFiles`.
   - The JSON value limit is 10,000,000 (documents with up to 100,000 records load again).
   - Values returned by `elements.query`, `elements.inRenderOrder` and `resolveStyle` are frozen.
-
-### Patch Changes
 
 - dc7b93f: chore: validate npm trusted publishing
 - 28c8556: Publishing and React cleanups.

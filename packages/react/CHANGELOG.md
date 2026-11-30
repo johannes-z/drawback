@@ -1,8 +1,8 @@
 # @drawback/react
 
-## 2.0.0
+## 1.0.1
 
-### Minor Changes
+### Patch Changes
 
 - 28c8556: Performance pass, plugins and decoupling (ADR 0016).
 
@@ -20,8 +20,6 @@
   - Effects follow "You might not need an effect": no state copied from props (color hex field, opacity slider, font picker), no ref writes during render, and popovers no longer re-subscribe their document listeners on every render.
   - Hover colors on active controls are mixed from `--nx-color-primary`, so themed hosts get matching shades.
   - Remote cursor names are semibold.
-
-### Patch Changes
 
 - dc7b93f: chore: validate npm trusted publishing
 - Updated dependencies [28c8556]

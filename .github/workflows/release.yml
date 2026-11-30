@@ -3,11 +3,18 @@ name: Release
 # With pending changesets on main, opens (or updates) a "chore: release" pull request that bumps
 # the versions and writes the changelogs. Merging that pull request publishes the new versions
 # to npm, tags them and creates GitHub releases.
+#
+# Runs only after CI passed on a push to main, and only for the commit that is still main's
+# tip: npm versions cannot be overwritten, so nothing is published from an unverified commit.
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
 
-concurrency: ${{ github.workflow }}-${{ github.ref }}
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -16,19 +23,34 @@ permissions:
 
 jobs:
   release:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
+        with:
+          ref: main
+      # A newer commit landed after the one CI verified: its own CI run will release it.
+      - id: current
+        run: |
+          if [ "$(git rev-parse HEAD)" = "${{ github.event.workflow_run.head_sha }}" ]; then
+            echo "verified=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "main moved past ${{ github.event.workflow_run.head_sha }}; skipping."
+          fi
+      - if: steps.current.outputs.verified == 'true'
+        uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
       # npm 11.5+ (Node 24) publishes with provenance and supports trusted publishing.
-      - uses: actions/setup-node@v4
+      - if: steps.current.outputs.verified == 'true'
+        uses: actions/setup-node@v4
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
-      - run: bun install --frozen-lockfile
-      - uses: changesets/action@v1
+      - if: steps.current.outputs.verified == 'true'
+        run: bun install --frozen-lockfile
+      - if: steps.current.outputs.verified == 'true'
+        uses: changesets/action@v1
         with:
           version: bun run version-packages
           publish: bun run release
@@ -36,6 +58,9 @@ jobs:
           title: 'chore: release'
           createGithubReleases: true
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Pushes made with the default GITHUB_TOKEN start no workflows, so CI would never run
+          # on the release pull request and a required CI check would block it. A RELEASE_TOKEN
+          # secret (fine-grained token: contents + pull requests read/write) avoids that.
+          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
           # Not needed once npm trusted publishing is configured for each package.
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
