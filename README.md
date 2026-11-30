@@ -48,7 +48,7 @@ You need [Bun](https://bun.sh).
 ```sh
 bun install
 bun run dev          # http://localhost:3005
-bun run check        # format, lint, types, tests, build, API reports
+bun run check        # format, lint, types, build, tests, API reports
 bun run test:browser # Playwright
 ```
 
