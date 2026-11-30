@@ -1,5 +1,16 @@
 # @drawback/ui
 
+## 1.0.2
+
+### Patch Changes
+
+- dbc62ef: Dragging an arrow end onto a shape no longer leaves the shape's binding anchors on screen after the drag. "Copy link to object" shows a short "Link copied" confirmation (`toast.linkCopied`); `CanvasCommands` now renders it.
+- dbc62ef: New sloppiness icons (a clean stroke, a stroke with a second pass, a wobbly double stroke) and edge icons (a dotted square with a sharp or rounded solid corner). The shape "Edges" control now shows icons instead of text, like the line edges control.
+- Updated dependencies [dbc62ef]
+  - @drawback/core@1.0.2
+  - @drawback/canvas@1.0.2
+  - @drawback/react@1.0.2
+
 ## 1.0.1
 
 ### Patch Changes
