@@ -1,5 +1,11 @@
 # @drawback/core
 
+## 1.0.2
+
+### Patch Changes
+
+- dbc62ef: Dragging an arrow end onto a shape no longer leaves the shape's binding anchors on screen after the drag. "Copy link to object" shows a short "Link copied" confirmation (`toast.linkCopied`); `CanvasCommands` now renders it.
+
 ## 1.0.1
 
 ### Patch Changes
