@@ -81,12 +81,19 @@ export function EditorView({
   const background = options?.background;
   const defaultBackground = options?.defaultBackground;
   const grid = options?.grid;
+  const theme = options?.theme;
   const onContextMenu = options?.onContextMenu;
 
   useEffect(() => {
-    const live: CanvasLiveOptions = { background, defaultBackground, grid, onContextMenu };
+    const live: CanvasLiveOptions = {
+      background,
+      defaultBackground,
+      grid,
+      theme,
+      onContextMenu,
+    };
     viewRef.current?.setOptions(live);
-  }, [background, defaultBackground, grid, onContextMenu]);
+  }, [background, defaultBackground, grid, theme, onContextMenu]);
 
   return (
     <div

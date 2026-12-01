@@ -47,6 +47,6 @@ An unregistered or newer-version element retains its original JSON record, inclu
 
 - `{ kind: 'settings', id: 'document', grid?, data? }` is an optional singleton; any other id is rejected. `data` keys must be namespaced.
 - `grid`: `{ type: 'none' | 'square' | 'dot' | 'hex-pointy' | 'hex-flat', size (1–100,000), origin { x, y }, rotation (radians), visible, color, opacity (0–1), lineWidth (0.5–8 screen px), majorEvery? (2–100), majorColor? }`; namespaced extension keys are allowed. Documents without a settings record have no grid.
-- `background?` (M11): a CSS color shared by everyone viewing the document. Views use it unless they force their own background (`mountCanvas({ background })`); without it they use their `defaultBackground` (the default UI passes the theme color).
+- `background?` (M11): a CSS color shared by everyone viewing the document. Views use it unless they force their own background (`mountCanvas({ background })`); without it they use their `defaultBackground`.
 
 The document format is separate from application persistence and transport formats. The host remains responsible for authorization and server-side filtering.

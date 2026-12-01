@@ -632,6 +632,19 @@
     color: rgb(255 255 255 / 75%);
   }
 
+  /* Swatches show colors as the dark canvas does (same filter as the scene). */
+  .db-editor[data-theme='dark'] .db-swatch:not(.db-swatch-mixed) {
+    filter: invert(93%) hue-rotate(180deg);
+  }
+
+  .db-editor[data-theme='dark'] .db-color-cell .db-color-key {
+    color: rgb(255 255 255 / 75%);
+  }
+
+  .db-editor[data-theme='dark'] .db-color-cell.db-on-dark .db-color-key {
+    color: rgb(0 0 0 / 45%);
+  }
+
   .db-editor .db-color-no-shades {
     margin: 0 0 6px;
     padding: 8px 0;

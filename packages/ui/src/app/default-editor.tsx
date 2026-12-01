@@ -90,8 +90,6 @@ export interface DefaultEditorProps {
   readonly onMount?: (view: CanvasView) => void;
 }
 
-const THEME_BACKGROUND = { light: '#ffffff', dark: '#121212' } as const;
-
 function Layout({
   components = {},
   slots = {},
@@ -141,7 +139,8 @@ function Layout({
       ...canvas,
       // The link editor popover stands in for the badge on the selected element.
       linkBadges: canvas?.linkBadges ?? (linkEditorShown ? 'unselected' : true),
-      defaultBackground: canvas?.defaultBackground ?? THEME_BACKGROUND[theme],
+      // Dark mode inverts the scene canvases, so the white default background shows as #121212.
+      theme: canvas?.theme ?? theme,
       ...(contextMenuEnabled ? { onContextMenu } : {}),
     }),
     [canvas, theme, onContextMenu, contextMenuEnabled, linkEditorShown],

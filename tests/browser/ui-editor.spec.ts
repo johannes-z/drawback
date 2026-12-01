@@ -288,7 +288,12 @@ test.describe('themes and instances', () => {
     await page.getByTestId('theme').locator('[data-value="dark"]').click();
     await page.keyboard.press('Escape');
     await expect(root).toHaveAttribute('data-theme', 'dark');
-    expect(await scenePixel(page, 600, 500)).toEqual([18, 18, 18]);
+    // Dark mode filters the view (like Excalidraw); the canvas itself still draws white.
+    expect(await scenePixel(page, 600, 500)).toEqual([255, 255, 255]);
+    await expect(editorA(page).getByTestId('canvas-scene')).toHaveCSS(
+      'filter',
+      'invert(0.93) hue-rotate(180deg)',
+    );
     const leak = await page.evaluate(() => {
       const probe = document.createElement('button');
       probe.className = 'db-icon-button';

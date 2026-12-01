@@ -113,6 +113,7 @@ export function drawImageElement(
     if (renderContext.editor.images.cropping()?.id === element.id && props.crop !== undefined) {
       context.save();
       context.globalAlpha *= 0.35;
+      context.filter = renderContext.imageFilter;
       context.drawImage(
         image.source,
         0,
@@ -130,6 +131,7 @@ export function drawImageElement(
     context.save();
     context.clip(renderContext.geometry.path);
     context.imageSmoothingQuality = 'high';
+    context.filter = renderContext.imageFilter;
     context.drawImage(
       image.source,
       sourceRect.x * s,

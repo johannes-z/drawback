@@ -104,6 +104,7 @@ export interface CanvasLiveOptions {
     // (undocumented)
     readonly grid?: boolean | undefined;
     readonly onContextMenu?: ((info: CanvasContextMenuInfo) => void) | undefined;
+    readonly theme?: 'light' | 'dark' | undefined;
 }
 
 // @public
@@ -632,6 +633,7 @@ export interface RenderContext {
         readonly shape: Shape;
         readonly path: Path2D;
     };
+    readonly imageFilter: string;
     readonly paint: PaintResources;
     // (undocumented)
     readonly pixelRatio: number;

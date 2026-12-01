@@ -57,6 +57,8 @@ export function createTextEditor<Definitions extends readonly ElementDefinition[
   editor: Editor<Definitions>,
   layer: HTMLElement,
   focusReturn: HTMLElement,
+  /** CSS filter matching the scene canvases, so the text looks as it will once drawn. */
+  filter: () => string,
 ): TextEditorView {
   const document = layer.ownerDocument;
   let textarea: HTMLTextAreaElement | undefined;
@@ -213,6 +215,7 @@ export function createTextEditor<Definitions extends readonly ElementDefinition[
     element.style.lineHeight = `${lineHeight}px`;
     element.style.color = text.color;
     element.style.caretColor = text.color;
+    element.style.filter = filter();
     element.style.textAlign = text.align;
     element.style.whiteSpace = auto || text.placement === 'path' ? 'pre' : 'pre-wrap';
     element.style.overflowWrap = 'anywhere';

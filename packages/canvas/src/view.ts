@@ -17,6 +17,8 @@ import { ValidationError } from '@drawback/core';
 import {
   builtinRenderers,
   createPath2D,
+  DARK_MODE_FILTER,
+  DARK_MODE_IMAGE_FILTER,
   makeRenderContext,
   type CanvasRenderer,
   type CanvasStats,
@@ -98,11 +100,13 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
     background: string | undefined;
     defaultBackground: string | undefined;
     grid: boolean | undefined;
+    theme: 'light' | 'dark' | undefined;
     onContextMenu: MountCanvasOptions['onContextMenu'];
   } = {
     background: options.background,
     defaultBackground: options.defaultBackground,
     grid: options.grid,
+    theme: options.theme,
     onContextMenu: options.onContextMenu,
   };
 
@@ -165,6 +169,8 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
   }
 
   const bands: SceneBand[] = [{ canvas: sceneCanvas, context: sceneContext }];
+  const sceneFilter = (): string => (live.theme === 'dark' ? DARK_MODE_FILTER : '');
+  sceneCanvas.style.filter = sceneFilter();
 
   const renderEditor = createRenderEditor(editor);
   const imageCache = createImageCache(
@@ -285,6 +291,7 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
       pixelRatio,
       paint,
       renderAssets,
+      live.theme === 'dark' ? DARK_MODE_IMAGE_FILTER : 'none',
     );
   };
 
@@ -361,6 +368,7 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
 
     canvas.dataset.testid = 'canvas-scene-band';
     setCanvasStyle(canvas, 1);
+    canvas.style.filter = sceneFilter();
     canvas.width = sceneCanvas.width;
     canvas.height = sceneCanvas.height;
     canvas.style.width = sceneCanvas.style.width;
@@ -923,7 +931,7 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
   if (picker !== undefined) {
     editor.assets.configure({ pickFiles: picker });
   }
-  const textEditor = createTextEditor(editor, htmlLayer, root);
+  const textEditor = createTextEditor(editor, htmlLayer, root, sceneFilter);
   const frameNameEditor = createFrameNameEditor(editor, htmlLayer, root);
   void editor.fonts.load(options.fonts?.preload ?? []);
   const unsubscribe = [
@@ -1050,6 +1058,16 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
 
       if ('grid' in next) {
         live.grid = next.grid;
+      }
+
+      if ('theme' in next) {
+        live.theme = next.theme;
+
+        for (const band of bands) {
+          band.canvas.style.filter = sceneFilter();
+        }
+
+        textEditor.sync();
       }
 
       if ('onContextMenu' in next) {

@@ -39,7 +39,7 @@ Override custom properties on `.db-editor` or on a wrapper:
 
 ## Canvas background
 
-The canvas uses, in order: a forced view `background`, the document's shared background (`editor.document.setBackground(color)`, needs `core.manage-canvas`), then the view's `defaultBackground`. The default UI passes white or `#121212` as `defaultBackground`, so the canvas follows the theme until someone sets a document background. Element colors are not inverted in dark mode.
+The canvas uses, in order: a forced view `background`, the document's shared background (`editor.document.setBackground(color)`, needs `core.manage-canvas`), then the view's `defaultBackground`. Dark mode works like Excalidraw's: the view sets `theme: 'dark'` and the scene canvases are shown through `invert(93%) hue-rotate(180deg)`, so the white default background reads as `#121212`, black strokes read as light and documents keep their real colors. Images are drawn with `renderContext.imageFilter`, which cancels the filter; custom renderers apply it to anything that must keep its colors. Exports are never filtered.
 
 ## Narrow containers
 

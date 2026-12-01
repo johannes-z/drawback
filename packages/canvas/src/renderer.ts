@@ -94,6 +94,11 @@ export interface RenderContext {
   /** The local user is editing this element's text; renderers should not draw it. */
   readonly editingText: boolean;
   readonly assets: RenderAssets;
+  /**
+   * Canvas `filter` to draw images with so they keep their colors under the view's theme
+   * (`'none'` in light mode and exports).
+   */
+  readonly imageFilter: string;
 }
 
 export interface HtmlViewHandle<Record extends ElementRecord = ElementRecord> {
@@ -172,6 +177,14 @@ export interface CanvasContextMenuInfo {
   readonly elementId?: ElementId;
 }
 
+/** CSS filter on the scene canvases in dark mode: inverts lightness, keeps hues. */
+export const DARK_MODE_FILTER = 'invert(93%) hue-rotate(180deg)';
+/**
+ * Canvas filter that cancels {@link DARK_MODE_FILTER}, for pixels that must keep their colors
+ * (images, photos): `contrast(1/0.86)` undoes the 93% inversion's compression.
+ */
+export const DARK_MODE_IMAGE_FILTER = 'invert(100%) contrast(1.1628) hue-rotate(180deg)';
+
 /** View options that can change after mounting. */
 export interface CanvasLiveOptions {
   /** Forced background; `'transparent'` needs a transparent view, else it shows white. */
@@ -179,6 +192,11 @@ export interface CanvasLiveOptions {
   /** Background used when neither `background` nor the document sets one (default white). */
   readonly defaultBackground?: string | undefined;
   readonly grid?: boolean | undefined;
+  /**
+   * `'dark'` shows the scene through {@link DARK_MODE_FILTER} (like Excalidraw), so documents
+   * keep their colors and only the view is inverted. Default `'light'`.
+   */
+  readonly theme?: 'light' | 'dark' | undefined;
   /** Called on right-click/long-press menus; the native menu is suppressed while set. */
   readonly onContextMenu?: ((info: CanvasContextMenuInfo) => void) | undefined;
 }
@@ -424,6 +442,7 @@ export function makeRenderContext(
   pixelRatio: number,
   paint: PaintResources,
   assets: RenderAssets = NO_ASSETS,
+  imageFilter = 'none',
 ): RenderContext {
   return {
     zoom,
@@ -437,6 +456,7 @@ export function makeRenderContext(
     text: editor.text.layoutOf(element),
     editingText: editor.text.editing()?.elementId === element.id,
     assets,
+    imageFilter,
   };
 }
 
