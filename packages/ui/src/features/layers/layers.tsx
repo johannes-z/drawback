@@ -1,4 +1,4 @@
-import { toError } from '@drawback/core';
+import { orderKeysBetween, toError } from '@drawback/core';
 import type { AnyEditor, EditorEventName, ElementId, LayerId } from '@drawback/core';
 import { useCanvasView, useEditor, useEditorValue, useSelection } from '@drawback/react';
 import {
@@ -15,10 +15,24 @@ import {
 } from 'react';
 import { useUi } from '../../stores/ui-context.js';
 import { Icon } from '../../components/icons.js';
-import { buildLayerRows, editorTreeSource, visibleRange, type TreeRow } from './layers-tree.js';
+import {
+  activeGuide,
+  buildLayerRows,
+  editorTreeSource,
+  stickyRows,
+  visibleRange,
+  type TreeRow,
+} from './layers-tree.js';
 import { IconButton, Island, cx } from '../../components/primitives.js';
 
 const ROW_HEIGHT = 30;
+const ROW_GAP = 1;
+const ROW_STRIDE = ROW_HEIGHT + ROW_GAP;
+const ROW_PADDING = 4;
+const INDENT = 14;
+const TOGGLE_SIZE = 16;
+const TREE_PADDING = 6;
+const END_KEY = 'end';
 const TREE_EVENTS = [
   'document.change',
   'document.load',
@@ -30,6 +44,12 @@ const TREE_EVENTS = [
 ] as const;
 
 type DropZone = 'above' | 'below' | 'inside';
+
+interface DropTarget {
+  readonly key: string;
+  readonly row: TreeRow;
+  readonly zone: DropZone;
+}
 
 interface DragState {
   readonly kind: 'layer' | 'elements';
@@ -137,19 +157,28 @@ function dropElements(
     return;
   }
 
+  // Editor reads inside a transaction see the committed document, so the target layer and order
+  // keys are computed up front and written in one transaction.
+  const wanted = new Set<ElementId>(ids);
+  const all = { includeHidden: true, includeRestricted: true } as const;
+  const moving = editor.elements.inRenderOrder(all).filter((element) => wanted.has(element.id));
+  const siblings = editor.elements
+    .inRenderOrder({ ...all, layerId: anchorRecord.layerId })
+    .filter((element) => !wanted.has(element.id));
+  const index = siblings.findIndex((element) => element.id === anchor);
+  const lower = zone === 'below' ? siblings[index - 1] : siblings[index];
+  const upper = zone === 'below' ? siblings[index] : siblings[index + 1];
+  const keys = orderKeysBetween(lower?.order ?? null, upper?.order ?? null, moving.length);
+
   editor.transact(
-    () => {
-      const moving = ids.filter((id) => editor.elements.get(id)?.layerId !== anchorRecord.layerId);
+    (transaction) => {
+      moving.forEach((element, position) => {
+        const order = keys[position];
 
-      if (moving.length > 0) {
-        editor.layers.moveElements(moving, anchorRecord.layerId);
-      }
-
-      const ordered = zone === 'below' ? ids : [...ids].reverse();
-
-      for (const id of ordered) {
-        editor.order.place(id, zone === 'below' ? { before: anchor } : { after: anchor });
-      }
+        if (order !== undefined) {
+          transaction.elements.update(element.id, { layerId: anchorRecord.layerId, order });
+        }
+      });
     },
     { label: 'Reorder' },
   );
@@ -167,6 +196,17 @@ function dropLayer(editor: AnyEditor, id: LayerId, target: TreeRow, zone: DropZo
   } else {
     editor.layers.move(id, { parentId: target.record.parentId ?? null, before: target.record.id });
   }
+}
+
+/** A small label next to the cursor instead of the browser's snapshot of the whole row. */
+function setDragBadge(event: DragEvent<HTMLElement>, label: string): void {
+  const host = event.currentTarget.closest('.nx-layers') ?? event.currentTarget.ownerDocument.body;
+  const badge = event.currentTarget.ownerDocument.createElement('div');
+  badge.className = 'nx-drag-badge';
+  badge.textContent = label;
+  host.appendChild(badge);
+  event.dataTransfer.setDragImage(badge, -12, -8);
+  setTimeout(() => badge.remove(), 0);
 }
 
 function Thumbnail({ id }: { readonly id: ElementId }): ReactNode {
@@ -246,11 +286,26 @@ export function LayersPanel({ thumbnails = false, onClose }: LayersPanelProps): 
   const drag = useRef<DragState | undefined>(undefined);
   const anchor = useRef<ElementId | undefined>(undefined);
   const listRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
   const rows = useMemo(
     () => buildLayerRows(editorTreeSource(editor), { expanded, collapsed, query }),
     [editor, revision, expanded, collapsed, query],
   );
-  const range = visibleRange(scroll.top, scroll.height, ROW_HEIGHT, rows.length);
+  const range = visibleRange(scroll.top, scroll.height, ROW_STRIDE, rows.length);
+  const sticky = useMemo(
+    () => stickyRows(rows, scroll.top, ROW_STRIDE, TREE_PADDING),
+    [rows, scroll.top],
+  );
+  const guide = useMemo(() => {
+    const anchorIndex = rows.findIndex((row) => {
+      const ids = rowIds(row);
+      return row.kind !== 'layer' && ids.length > 0 && ids.every((id) => selected.has(id));
+    });
+    return activeGuide(
+      rows,
+      anchorIndex >= 0 ? anchorIndex : rows.findIndex((row) => row.kind === 'layer' && row.active),
+    );
+  }, [rows, selected]);
 
   useEffect(() => {
     const list = listRef.current;
@@ -388,10 +443,7 @@ export function LayersPanel({ thumbnails = false, onClose }: LayersPanelProps): 
     }
   };
 
-  const zoneOf = (event: DragEvent<HTMLDivElement>, row: TreeRow): DropZone => {
-    const rect = event.currentTarget.getBoundingClientRect();
-    const ratio = (event.clientY - rect.top) / rect.height;
-
+  const zoneOf = (row: TreeRow, ratio: number): DropZone => {
     if (row.kind === 'layer' && drag.current?.kind === 'layer') {
       return ratio < 0.25 ? 'above' : ratio > 0.75 ? 'below' : 'inside';
     }
@@ -405,6 +457,253 @@ export function LayersPanel({ thumbnails = false, onClose }: LayersPanelProps): 
 
   const canDrop = (row: TreeRow): boolean =>
     drag.current !== undefined && (drag.current.kind === 'elements' || row.kind === 'layer');
+
+  /**
+   * The drop target under the pointer, from its offset in the list: the gap between two rows
+   * counts as the lower part of the row above, so moving across rows or their children never
+   * clears the indicator. Pinned layer rows take drops themselves, and the empty space below
+   * the rows moves a layer to the bottom of the root.
+   */
+  const dropTargetAt = (event: DragEvent<HTMLDivElement>): DropTarget | undefined => {
+    const list = listRef.current;
+    const content = contentRef.current;
+
+    if (drag.current === undefined || list === null || content === null || rows.length === 0) {
+      return undefined;
+    }
+
+    const viewportY = event.clientY - list.getBoundingClientRect().top;
+    const pinned = sticky.find(
+      (entry) => viewportY >= entry.top && viewportY < entry.top + ROW_STRIDE,
+    );
+    const pinnedRow = pinned === undefined ? undefined : rows[pinned.index];
+
+    if (pinned !== undefined && pinnedRow !== undefined) {
+      return canDrop(pinnedRow)
+        ? {
+            key: pinnedRow.key,
+            row: pinnedRow,
+            zone: zoneOf(pinnedRow, (viewportY - pinned.top) / ROW_HEIGHT),
+          }
+        : undefined;
+    }
+
+    const offset = event.clientY - content.getBoundingClientRect().top - TREE_PADDING;
+    const index = Math.max(0, Math.floor(offset / ROW_STRIDE));
+    const row = rows[index];
+
+    if (row !== undefined) {
+      const ratio = offset < 0 ? 0 : (offset % ROW_STRIDE) / ROW_HEIGHT;
+      return canDrop(row) ? { key: row.key, row, zone: zoneOf(row, ratio) } : undefined;
+    }
+
+    if (drag.current.kind === 'layer') {
+      const root = [...rows].reverse().find((entry) => entry.kind === 'layer' && entry.depth === 0);
+      return root === undefined ? undefined : { key: END_KEY, row: root, zone: 'below' };
+    }
+
+    const last = rows[rows.length - 1];
+    return last === undefined || !canDrop(last)
+      ? undefined
+      : { key: last.key, row: last, zone: zoneOf(last, 1) };
+  };
+
+  const showDrop = (target: DropTarget | undefined) =>
+    setDrop((current) =>
+      target === undefined
+        ? undefined
+        : current?.key === target.key && current.zone === target.zone
+          ? current
+          : { key: target.key, zone: target.zone },
+    );
+
+  const renderRow = (row: TreeRow, index: number, top: number, pinned = false): ReactNode => {
+    const ids = rowIds(row);
+    const lockable = canLock(editor, row);
+    const isSelected =
+      row.kind === 'layer' ? row.active : ids.length > 0 && ids.every((id) => selected.has(id));
+    const reorderable =
+      row.kind === 'layer'
+        ? editor.permissions.can('core.manage-layers', { layer: row.record.id })
+        : ids.every((id) => editor.permissions.can('core.reorder', id));
+    const name = rowName(row, t);
+    return (
+      <div
+        key={row.key}
+        {...(pinned
+          ? { 'aria-hidden': true, tabIndex: -1, 'data-testid': `layer-pinned-${row.record.id}` }
+          : {
+              role: 'treeitem',
+              'aria-level': row.depth + 1,
+              'aria-selected': isSelected,
+              'aria-expanded': row.expandable ? row.expanded : undefined,
+              tabIndex: index === 0 ? 0 : -1,
+              'data-row-index': index,
+              'data-testid': `layer-row-${row.kind}-${row.record.id}`,
+            })}
+        className={cx(
+          'nx-row-item',
+          `nx-row-${row.kind}`,
+          isSelected && 'nx-selected',
+          isHiddenRow(row) && 'nx-dimmed',
+          drop?.key === row.key && `nx-drop-${drop.zone}`,
+        )}
+        style={{
+          position: 'absolute',
+          top,
+          height: ROW_HEIGHT,
+          left: 0,
+          right: 0,
+          paddingInlineStart: ROW_PADDING + row.depth * INDENT,
+          ['--nx-row-indent' as string]: `${ROW_PADDING + row.depth * INDENT}px`,
+        }}
+        title={
+          reorderable
+            ? undefined
+            : editor.permissions.explain(
+                row.kind === 'layer' ? 'core.manage-layers' : 'core.reorder',
+                row.kind === 'layer' ? { layer: row.record.id } : ids[0],
+              ).reason
+        }
+        draggable={reorderable && editing !== row.key}
+        onClick={(event) => {
+          select(row, event);
+
+          if (pinned && listRef.current !== null) {
+            listRef.current.scrollTop = TREE_PADDING + (index - row.depth) * ROW_STRIDE;
+          }
+        }}
+        onDoubleClick={() => setEditing(row.key)}
+        onKeyDown={(event) => onRowKeyDown(row, event)}
+        onContextMenu={(event) => {
+          event.preventDefault();
+
+          if (row.kind !== 'layer' && !isSelected) {
+            editor.selection.set(ids);
+          }
+
+          openContextMenu({
+            clientX: event.clientX,
+            clientY: event.clientY,
+            ...(row.kind === 'element' ? { elementId: row.record.id } : {}),
+          });
+        }}
+        onDragStart={(event) => {
+          const dragging =
+            row.kind === 'layer'
+              ? { kind: 'layer' as const, ids: [row.record.id] }
+              : {
+                  kind: 'elements' as const,
+                  ids: isSelected ? editor.selection.get() : ids,
+                };
+          drag.current = dragging;
+          event.dataTransfer.effectAllowed = 'move';
+          const own: readonly string[] = row.kind === 'layer' ? [row.record.id] : ids;
+          setDragBadge(
+            event,
+            dragging.ids.length === own.length && dragging.ids.every((id) => own.includes(id))
+              ? name
+              : t('layers.dragCount', { count: dragging.ids.length }),
+          );
+          event.dataTransfer.setData('application/x-drawback-layers', dragging.ids.join(','));
+        }}
+        onDragEnd={() => {
+          drag.current = undefined;
+          setDrop(undefined);
+        }}
+      >
+        {Array.from({ length: row.depth }, (_, level) => (
+          <span
+            key={level}
+            aria-hidden="true"
+            className={cx(
+              'nx-tree-guide',
+              guide !== undefined &&
+                guide.level === level &&
+                index >= guide.start &&
+                index < guide.end &&
+                'nx-active',
+            )}
+            style={{ insetInlineStart: ROW_PADDING + level * INDENT + TOGGLE_SIZE / 2 }}
+          />
+        ))}
+        {row.expandable ? (
+          <button
+            type="button"
+            className="nx-tree-toggle"
+            tabIndex={-1}
+            aria-label={row.expanded ? t('layers.collapse') : t('layers.expand')}
+            onClick={(event) => {
+              event.stopPropagation();
+              toggleExpanded(row);
+            }}
+          >
+            <Icon name={row.expanded ? 'collapse' : 'expand'} />
+          </button>
+        ) : (
+          <span className="nx-tree-toggle" />
+        )}
+        {row.kind === 'element' && thumbnails ? (
+          <Thumbnail id={row.record.id} />
+        ) : (
+          <Icon
+            name={row.kind === 'layer' ? 'layers' : row.kind === 'group' ? 'group' : row.icon}
+          />
+        )}
+        {editing === row.key ? (
+          <input
+            className="nx-rename"
+            defaultValue={name}
+            aria-label={t('layers.rename')}
+            autoFocus
+            data-testid="layer-rename"
+            onClick={(event) => event.stopPropagation()}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                rename(editor, row, event.currentTarget.value);
+                setEditing(undefined);
+              } else if (event.key === 'Escape') {
+                event.stopPropagation();
+                setEditing(undefined);
+              }
+            }}
+            onBlur={(event) => {
+              rename(editor, row, event.currentTarget.value);
+              setEditing(undefined);
+            }}
+          />
+        ) : (
+          <span className="nx-row-name">{name}</span>
+        )}
+        <span
+          className="nx-row-actions"
+          onClick={(event) => event.stopPropagation()}
+          onDoubleClick={(event) => event.stopPropagation()}
+        >
+          {row.kind !== 'group' && (
+            <IconButton
+              icon={isHiddenRow(row) ? 'eyeOff' : 'eye'}
+              label={isHiddenRow(row) ? t('layers.show') : t('layers.hide')}
+              disabled={!lockable}
+              onClick={() => toggleVisible(editor, row)}
+              className="nx-row-action"
+              tabIndex={-1}
+              testId={`layer-visibility-${row.record.id}`}
+            />
+          )}
+          <IconButton
+            icon={isLocked(row) ? 'lock' : 'unlock'}
+            label={isLocked(row) ? t('layers.unlock') : t('layers.lock')}
+            disabled={!lockable}
+            onClick={() => toggleLocked(editor, row)}
+            className={cx('nx-row-action', isLocked(row) && 'nx-on')}
+            tabIndex={-1}
+            testId={`layer-lock-${row.record.id}`}
+          />
+        </span>
+      </div>
+    );
+  };
 
   const addLayer = (): void => {
     const id = editor.layers.create({
@@ -463,205 +762,95 @@ export function LayersPanel({ thumbnails = false, onClose }: LayersPanelProps): 
             height: event.currentTarget.clientHeight,
           })
         }
+        onDragOver={(event) => {
+          const target = dropTargetAt(event);
+          showDrop(target);
+
+          if (target !== undefined) {
+            event.preventDefault();
+          }
+        }}
+        onDragLeave={(event) => {
+          const rect = event.currentTarget.getBoundingClientRect();
+          const inside =
+            event.clientX > rect.left &&
+            event.clientX < rect.right &&
+            event.clientY > rect.top &&
+            event.clientY < rect.bottom;
+
+          if (!inside) {
+            showDrop(undefined);
+          }
+        }}
+        onDrop={(event) => {
+          event.preventDefault();
+          const dragging = drag.current;
+          const target = dropTargetAt(event);
+          drag.current = undefined;
+          showDrop(undefined);
+
+          if (dragging === undefined || target === undefined) {
+            return;
+          }
+
+          try {
+            if (dragging.kind === 'layer') {
+              dropLayer(editor, dragging.ids[0] as LayerId, target.row, target.zone);
+            } else {
+              dropElements(editor, dragging.ids as ElementId[], target.row, target.zone);
+            }
+          } catch (error) {
+            editor.events.reportError(toError(error), 'layers panel drop');
+          }
+        }}
       >
         {rows.length === 0 && (
           <p className="nx-caption">{query === '' ? t('layers.empty') : t('layers.noMatches')}</p>
         )}
-        <div style={{ height: rows.length * ROW_HEIGHT, position: 'relative' }}>
-          {rows.slice(range.start, range.end).map((row, offset) => {
-            const index = range.start + offset;
-            const ids = rowIds(row);
-            const lockable = canLock(editor, row);
-            const isSelected =
-              row.kind === 'layer'
-                ? row.active
-                : ids.length > 0 && ids.every((id) => selected.has(id));
-            const reorderable =
-              row.kind === 'layer'
-                ? editor.permissions.can('core.manage-layers', { layer: row.record.id })
-                : ids.every((id) => editor.permissions.can('core.reorder', id));
-            const name = rowName(row, t);
-            return (
-              <div
-                key={row.key}
-                role="treeitem"
-                aria-level={row.depth + 1}
-                aria-selected={isSelected}
-                aria-expanded={row.expandable ? row.expanded : undefined}
-                tabIndex={index === 0 ? 0 : -1}
-                data-row-index={index}
-                data-testid={`layer-row-${row.kind}-${row.record.id}`}
-                className={cx(
-                  'nx-row-item',
-                  `nx-row-${row.kind}`,
-                  isSelected && 'nx-selected',
-                  isHiddenRow(row) && 'nx-dimmed',
-                  drop?.key === row.key && `nx-drop-${drop.zone}`,
-                )}
-                style={{
-                  position: 'absolute',
-                  top: index * ROW_HEIGHT,
-                  height: ROW_HEIGHT,
-                  left: 0,
-                  right: 0,
-                  paddingInlineStart: 4 + row.depth * 14,
-                }}
-                title={
-                  reorderable
-                    ? undefined
-                    : editor.permissions.explain(
-                        row.kind === 'layer' ? 'core.manage-layers' : 'core.reorder',
-                        row.kind === 'layer' ? { layer: row.record.id } : ids[0],
-                      ).reason
-                }
-                draggable={reorderable && editing !== row.key}
-                onClick={(event) => select(row, event)}
-                onDoubleClick={() => setEditing(row.key)}
-                onKeyDown={(event) => onRowKeyDown(row, event)}
-                onContextMenu={(event) => {
-                  event.preventDefault();
-
-                  if (row.kind !== 'layer' && !isSelected) {
-                    editor.selection.set(ids);
-                  }
-
-                  openContextMenu({
-                    clientX: event.clientX,
-                    clientY: event.clientY,
-                    ...(row.kind === 'element' ? { elementId: row.record.id } : {}),
-                  });
-                }}
-                onDragStart={(event) => {
-                  const dragging =
-                    row.kind === 'layer'
-                      ? { kind: 'layer' as const, ids: [row.record.id] }
-                      : {
-                          kind: 'elements' as const,
-                          ids: isSelected ? editor.selection.get() : ids,
-                        };
-                  drag.current = dragging;
-                  event.dataTransfer.effectAllowed = 'move';
-                  event.dataTransfer.setData(
-                    'application/x-drawback-layers',
-                    dragging.ids.join(','),
-                  );
-                }}
-                onDragOver={(event) => {
-                  if (!canDrop(row)) {
-                    return;
-                  }
-
-                  event.preventDefault();
-                  setDrop({ key: row.key, zone: zoneOf(event, row) });
-                }}
-                onDragLeave={() =>
-                  setDrop((current) => (current?.key === row.key ? undefined : current))
-                }
-                onDrop={(event) => {
-                  event.preventDefault();
-                  const dragging = drag.current;
-                  const zone = zoneOf(event, row);
-                  drag.current = undefined;
-                  setDrop(undefined);
-
-                  if (dragging === undefined) {
-                    return;
-                  }
-
-                  try {
-                    if (dragging.kind === 'layer') {
-                      dropLayer(editor, dragging.ids[0] as LayerId, row, zone);
-                    } else {
-                      dropElements(editor, dragging.ids as ElementId[], row, zone);
-                    }
-                  } catch (error) {
-                    editor.events.reportError(toError(error), 'layers panel drop');
-                  }
-                }}
-                onDragEnd={() => {
-                  drag.current = undefined;
-                  setDrop(undefined);
-                }}
-              >
-                {row.expandable ? (
-                  <button
-                    type="button"
-                    className="nx-tree-toggle"
-                    tabIndex={-1}
-                    aria-label={row.expanded ? t('layers.collapse') : t('layers.expand')}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      toggleExpanded(row);
-                    }}
-                  >
-                    <Icon name={row.expanded ? 'collapse' : 'expand'} />
-                  </button>
-                ) : (
-                  <span className="nx-tree-toggle" />
-                )}
-                {row.kind === 'element' && thumbnails ? (
-                  <Thumbnail id={row.record.id} />
-                ) : (
-                  <Icon
-                    name={
-                      row.kind === 'layer' ? 'layers' : row.kind === 'group' ? 'group' : row.icon
-                    }
-                  />
-                )}
-                {editing === row.key ? (
-                  <input
-                    className="nx-rename"
-                    defaultValue={name}
-                    aria-label={t('layers.rename')}
-                    autoFocus
-                    data-testid="layer-rename"
-                    onClick={(event) => event.stopPropagation()}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter') {
-                        rename(editor, row, event.currentTarget.value);
-                        setEditing(undefined);
-                      } else if (event.key === 'Escape') {
-                        event.stopPropagation();
-                        setEditing(undefined);
-                      }
-                    }}
-                    onBlur={(event) => {
-                      rename(editor, row, event.currentTarget.value);
-                      setEditing(undefined);
-                    }}
-                  />
-                ) : (
-                  <span className="nx-row-name">{name}</span>
-                )}
-                <span
-                  className="nx-row-actions"
-                  onClick={(event) => event.stopPropagation()}
-                  onDoubleClick={(event) => event.stopPropagation()}
-                >
-                  {row.kind !== 'group' && (
-                    <IconButton
-                      icon={isHiddenRow(row) ? 'eyeOff' : 'eye'}
-                      label={isHiddenRow(row) ? t('layers.show') : t('layers.hide')}
-                      disabled={!lockable}
-                      onClick={() => toggleVisible(editor, row)}
-                      className="nx-row-action"
-                      tabIndex={-1}
-                      testId={`layer-visibility-${row.record.id}`}
-                    />
+        {sticky.length > 0 && (
+          <div className="nx-tree-pinned">
+            {sticky.map((entry, position) => {
+              const row = rows[entry.index];
+              return row === undefined ? null : (
+                <div
+                  key={row.key}
+                  className={cx(
+                    'nx-pinned-row',
+                    position === sticky.length - 1 && 'nx-pinned-last',
                   )}
-                  <IconButton
-                    icon={isLocked(row) ? 'lock' : 'unlock'}
-                    label={isLocked(row) ? t('layers.unlock') : t('layers.lock')}
-                    disabled={!lockable}
-                    onClick={() => toggleLocked(editor, row)}
-                    className={cx('nx-row-action', isLocked(row) && 'nx-on')}
-                    tabIndex={-1}
-                    testId={`layer-lock-${row.record.id}`}
-                  />
-                </span>
-              </div>
-            );
-          })}
+                  style={{ top: entry.top, height: ROW_STRIDE, zIndex: sticky.length - position }}
+                >
+                  {renderRow(row, entry.index, 0, true)}
+                </div>
+              );
+            })}
+          </div>
+        )}
+        <div
+          ref={contentRef}
+          style={{
+            height: rows.length === 0 ? 0 : rows.length * ROW_STRIDE - ROW_GAP + 2 * TREE_PADDING,
+            position: 'relative',
+          }}
+        >
+          {rows
+            .slice(range.start, range.end)
+            .map((row, offset) =>
+              renderRow(
+                row,
+                range.start + offset,
+                TREE_PADDING + (range.start + offset) * ROW_STRIDE,
+              ),
+            )}
+          {drop?.key === END_KEY && (
+            <div
+              className="nx-drop-end nx-drop-below"
+              style={{
+                top: TREE_PADDING + rows.length * ROW_STRIDE - ROW_GAP,
+                ['--nx-row-indent' as string]: `${ROW_PADDING}px`,
+              }}
+            />
+          )}
         </div>
       </div>
     </Island>

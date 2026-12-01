@@ -190,6 +190,7 @@ export const en = {
   'layers.group': 'Group',
   'layers.empty': 'Nothing here yet',
   'layers.noMatches': 'No matches',
+  'layers.dragCount': '{count, plural, one {# element} other {# elements}}',
   'layers.setActive': 'Draw on this layer',
   'menu.label': 'Main menu',
   'menu.open': 'Open…',

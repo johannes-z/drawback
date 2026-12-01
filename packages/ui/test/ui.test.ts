@@ -2,8 +2,10 @@ import { describe, expect, test } from 'bun:test';
 import { createEditor } from '@drawback/core';
 import { createTranslator } from '../src/lib/i18n.js';
 import {
+  activeGuide,
   buildLayerRows,
   editorTreeSource,
+  stickyRows,
   visibleRange,
 } from '../src/features/layers/layers-tree.js';
 import { byOrder, createUiRegistry } from '../src/lib/registry.js';
@@ -99,6 +101,61 @@ describe('layers tree', () => {
         query: 'zzz',
       }),
     ).toEqual([]);
+  });
+
+  test('the active guide spans the siblings of the anchor, or the children of an expanded one', () => {
+    const { editor, base, top } = setup();
+    const rows = buildLayerRows(editorTreeSource(editor), {
+      expanded: new Set(),
+      collapsed: new Set(),
+    });
+    const topIndex = rows.findIndex((row) => row.record.id === top);
+    const baseIndex = rows.findIndex((row) => row.record.id === base);
+    expect(activeGuide(rows, topIndex)).toEqual({ level: 0, start: topIndex + 1, end: baseIndex });
+    expect(activeGuide(rows, topIndex + 1)).toEqual({
+      level: 0,
+      start: topIndex + 1,
+      end: baseIndex,
+    });
+    expect(activeGuide(rows, -1)).toBeUndefined();
+    const collapsedTop = buildLayerRows(editorTreeSource(editor), {
+      expanded: new Set(),
+      collapsed: new Set([`layer:${top}`]),
+    });
+    expect(activeGuide(collapsedTop, 0)).toBeUndefined();
+  });
+
+  test('expanded layers stay pinned while their contents scroll past', () => {
+    const editor = createEditor();
+    const outer = editor.layers.list()[0]!.id;
+    const inner = editor.layers.create({ name: 'Inner', parentId: outer });
+    for (let index = 0; index < 5; index += 1) {
+      editor.elements.create({ type: 'core.rectangle', x: 0, y: 0, w: 1, h: 1, layerId: inner });
+    }
+    editor.elements.create({ type: 'core.rectangle', x: 0, y: 0, w: 1, h: 1, layerId: outer });
+    const rows = buildLayerRows(editorTreeSource(editor), {
+      expanded: new Set(),
+      collapsed: new Set(),
+    });
+    expect(rows.map((row) => row.depth)).toEqual([0, 1, 2, 2, 2, 2, 2, 1]);
+
+    expect(stickyRows(rows, 0, 10)).toEqual([]);
+    expect(stickyRows(rows, 5, 10)).toEqual([
+      { index: 0, top: 0 },
+      { index: 1, top: 10 },
+    ]);
+    expect(stickyRows(rows, 25, 10)).toEqual([
+      { index: 0, top: 0 },
+      { index: 1, top: 10 },
+    ]);
+    expect(stickyRows(rows, 45, 10)).toEqual([
+      { index: 0, top: 0 },
+      { index: 1, top: 5 },
+    ]);
+    expect(stickyRows(rows, 52, 10)).toEqual([{ index: 0, top: 0 }]);
+    expect(stickyRows(rows, 64, 10)).toEqual([{ index: 0, top: -4 }]);
+    expect(stickyRows(rows, 75, 10)).toEqual([]);
+    expect(stickyRows(rows, 4, 10, 6)).toEqual([]);
   });
 
   test('visible range windows rows with overscan', () => {

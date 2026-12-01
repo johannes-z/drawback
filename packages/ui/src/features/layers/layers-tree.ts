@@ -195,6 +195,105 @@ export function buildLayerRows(source: LayerTreeSource, options: BuildOptions): 
   return rows;
 }
 
+export interface ActiveGuide {
+  /** Depth of the row whose children the guide connects. */
+  readonly level: number;
+  readonly start: number;
+  readonly end: number;
+}
+
+/**
+ * The indent guide to emphasize for the row at `anchor`: its own children when it is expanded,
+ * otherwise its siblings under the parent row. `end` is exclusive.
+ */
+export function activeGuide(rows: readonly TreeRow[], anchor: number): ActiveGuide | undefined {
+  const row = rows[anchor];
+
+  if (row === undefined) {
+    return undefined;
+  }
+
+  let parent = anchor;
+
+  if (!row.expandable || !row.expanded) {
+    do {
+      parent -= 1;
+    } while (parent >= 0 && (rows[parent]?.depth ?? 0) >= row.depth);
+  }
+
+  const level = rows[parent]?.depth;
+
+  if (level === undefined) {
+    return undefined;
+  }
+
+  let end = parent + 1;
+
+  while (end < rows.length && (rows[end]?.depth ?? 0) > level) {
+    end += 1;
+  }
+
+  return end > parent + 1 ? { level, start: parent + 1, end } : undefined;
+}
+
+export interface StickyRow {
+  readonly index: number;
+  /** Offset from the top of the viewport; pushed up by the layer's last row so it never covers it. */
+  readonly top: number;
+}
+
+/**
+ * Expanded layer rows pinned to the top of the viewport while their contents scroll past,
+ * outermost first. `padding` is the space above the first row.
+ */
+export function stickyRows(
+  rows: readonly TreeRow[],
+  scrollTop: number,
+  rowStride: number,
+  padding = 0,
+): StickyRow[] {
+  const content = scrollTop - padding;
+  const result: StickyRow[] = [];
+
+  while (content > 0) {
+    const depth = result.length;
+    const probe = Math.floor((content + depth * rowStride) / rowStride);
+    let index = Math.min(probe, rows.length - 1);
+
+    while (index >= 0 && (rows[index]?.depth ?? 0) > depth) {
+      index -= 1;
+    }
+
+    const row = rows[index];
+
+    if (
+      row === undefined ||
+      row.kind !== 'layer' ||
+      row.depth !== depth ||
+      !row.expanded ||
+      index * rowStride >= content + depth * rowStride
+    ) {
+      break;
+    }
+
+    let end = index + 1;
+
+    while (end < rows.length && (rows[end]?.depth ?? 0) > depth) {
+      end += 1;
+    }
+
+    const top = Math.min(depth * rowStride, (end - 2) * rowStride - content);
+
+    if (end === index + 1 || probe >= end || top + rowStride <= depth * rowStride) {
+      break;
+    }
+
+    result.push({ index, top });
+  }
+
+  return result;
+}
+
 /** Index range of rows to render for a scroll position (inclusive start, exclusive end). */
 export function visibleRange(
   scrollTop: number,

@@ -97,6 +97,141 @@ test('drag and drop reorders elements and moves them between layers', async ({ p
   expect((await elementOf(page, top))?.layerId).toBe(added);
 });
 
+test('the drop indicator stays on across row gaps and row contents', async ({ page }) => {
+  const box = { type: 'core.rectangle', y: 100, w: 60, h: 40 };
+  const dragged = await createElement(page, { ...box, x: 100 });
+  const middle = await createElement(page, { ...box, x: 200 });
+  const top = await createElement(page, { ...box, x: 300 });
+  const transfer = await page.evaluateHandle(() => new DataTransfer());
+  await row(page, 'element', dragged).dispatchEvent('dragstart', { dataTransfer: transfer });
+  const topBox = (await row(page, 'element', top).boundingBox())!;
+  const middleBox = (await row(page, 'element', middle).boundingBox())!;
+  const dragOver = (y: number, target: ReturnType<typeof row>) =>
+    target.dispatchEvent('dragover', {
+      dataTransfer: transfer,
+      clientX: topBox.x + 40,
+      clientY: y,
+      bubbles: true,
+    });
+
+  await dragOver(topBox.y + topBox.height + 0.5, row(page, 'element', middle));
+  await expect(row(page, 'element', top)).toHaveClass(/nx-drop-below/);
+  await expect(row(page, 'element', middle)).not.toHaveClass(/nx-drop-/);
+  const leave = (x: number, y: number) =>
+    row(page, 'element', top).locator('.nx-row-name').dispatchEvent('dragleave', {
+      dataTransfer: transfer,
+      clientX: x,
+      clientY: y,
+      bubbles: true,
+    });
+  await leave(topBox.x + 40, topBox.y + topBox.height + 0.5);
+  await expect(row(page, 'element', top)).toHaveClass(/nx-drop-below/);
+  await dragOver(middleBox.y + 3, row(page, 'element', middle).locator('.nx-row-name'));
+  await expect(row(page, 'element', middle)).toHaveClass(/nx-drop-above/);
+  await leave(topBox.x - 50, middleBox.y + 3);
+  await expect(panel(page).locator('[class*="nx-drop-"]')).toHaveCount(0);
+  await dragOver(middleBox.y + 3, row(page, 'element', middle));
+  await row(page, 'element', dragged).dispatchEvent('dragend', { dataTransfer: transfer });
+  await expect(panel(page).locator('[class*="nx-drop-"]')).toHaveCount(0);
+});
+
+test('dropping elements next to an element of another layer moves them there', async ({ page }) => {
+  const box = { type: 'core.rectangle', y: 100, w: 60, h: 40 };
+  const first = await createElement(page, { ...box, x: 100 });
+  const second = await createElement(page, { ...box, x: 200 });
+  const other = await page.evaluate(() => {
+    const editor = window.__defaultEditor!.editor;
+    return editor.layers.create({ name: 'Other' });
+  });
+  const anchor = await createElement(page, { ...box, x: 300, layerId: other });
+  await select(page, [first, second]);
+  await row(page, 'element', second).dragTo(row(page, 'element', anchor), {
+    targetPosition: { x: 40, y: 3 },
+  });
+  const order = await page.evaluate(
+    (layerId) =>
+      window
+        .__defaultEditor!.editor.elements.inRenderOrder({ layerId: layerId as never })
+        .map((element) => element.id),
+    other,
+  );
+  expect(order).toEqual([anchor, first, second]);
+});
+
+test('dropping a nested layer below the rows moves it to the root', async ({ page }) => {
+  const nested = await page.evaluate(() =>
+    window.__defaultEditor!.editor.layers.create({
+      name: 'Nested',
+      parentId: 'layer-main' as never,
+    }),
+  );
+  const transfer = await page.evaluateHandle(() => new DataTransfer());
+  const tree = panel(page).getByTestId('layers-tree');
+  const treeBox = (await tree.boundingBox())!;
+  await row(page, 'layer', nested).dispatchEvent('dragstart', { dataTransfer: transfer });
+  const below = {
+    dataTransfer: transfer,
+    clientX: treeBox.x + 60,
+    clientY: treeBox.y + treeBox.height - 10,
+    bubbles: true,
+  };
+  await tree.dispatchEvent('dragover', below);
+  await expect(panel(page).locator('.nx-drop-end')).toHaveCount(1);
+  await tree.dispatchEvent('drop', below);
+  const layers = await page.evaluate(() =>
+    window
+      .__defaultEditor!.editor.layers.list()
+      .map((layer) => `${layer.id}:${layer.parentId ?? 'root'}`),
+  );
+  expect(layers).toContain(`${nested}:root`);
+  await expect(panel(page).locator('.nx-drop-end')).toHaveCount(0);
+});
+
+test('the space above the first row drops above it', async ({ page }) => {
+  const other = await page.evaluate(() =>
+    window.__defaultEditor!.editor.layers.create({ name: 'Other' }),
+  );
+  const transfer = await page.evaluateHandle(() => new DataTransfer());
+  await row(page, 'layer', 'layer-main').dispatchEvent('dragstart', { dataTransfer: transfer });
+  const first = (await row(page, 'layer', other).boundingBox())!;
+  await panel(page)
+    .getByTestId('layers-tree')
+    .dispatchEvent('dragover', {
+      dataTransfer: transfer,
+      clientX: first.x + 60,
+      clientY: first.y - 3,
+      bubbles: true,
+    });
+  await expect(row(page, 'layer', other)).toHaveClass(/nx-drop-above/);
+});
+
+test('expanded layers stay pinned while their contents scroll past', async ({ page }) => {
+  await page.evaluate(() => {
+    window.__defaultEditor!.editor.elements.createMany(
+      Array.from({ length: 60 }, (_, index) => ({
+        type: 'core.rectangle',
+        x: index * 30,
+        y: 0,
+        w: 20,
+        h: 20,
+      })),
+    );
+  });
+  await expect(panel(page).getByTestId('layer-pinned-layer-main')).toHaveCount(0);
+  await panel(page)
+    .getByTestId('layers-tree')
+    .evaluate((tree) => {
+      tree.scrollTop = 400;
+      tree.dispatchEvent(new Event('scroll'));
+    });
+  const pinned = panel(page).getByTestId('layer-pinned-layer-main');
+  await expect(pinned).toBeVisible();
+  const treeBox = (await panel(page).getByTestId('layers-tree').boundingBox())!;
+  expect(Math.abs((await pinned.boundingBox())!.y - treeBox.y)).toBeLessThan(2);
+  await pinned.click();
+  await expect(pinned).toHaveCount(0);
+});
+
 test('search filters rows and large documents stay virtualized', async ({ page }) => {
   await page.evaluate(() => {
     const editor = window.__defaultEditor!.editor;

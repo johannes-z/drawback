@@ -510,6 +510,7 @@ export const en: {
     readonly 'layers.group': 'Group';
     readonly 'layers.empty': 'Nothing here yet';
     readonly 'layers.noMatches': 'No matches';
+    readonly 'layers.dragCount': '{count, plural, one {# element} other {# elements}}';
     readonly 'layers.setActive': 'Draw on this layer';
     readonly 'menu.label': 'Main menu';
     readonly 'menu.open': 'Open…';
