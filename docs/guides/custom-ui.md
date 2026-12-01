@@ -18,7 +18,7 @@ Hosts can skip `<DefaultEditor>` and build their own layout from hooks and selec
       <ContextMenu />
     </EditorRoot>
     <aside
-      className="nx-editor"
+      className="db-editor"
       data-theme="light"
     >
       <PropertiesPanel />
@@ -30,8 +30,8 @@ Hosts can skip `<DefaultEditor>` and build their own layout from hooks and selec
 ```
 
 - `UiProvider` supplies strings, the registry, hidden controls, theme and panel state. Stock components need it; your own components only need `EditorProvider`.
-- `EditorRoot` renders the `.nx-editor` scope with the theme and gives menus and dialogs a portal target (pass its element as `portalContainer`).
-- Stock components placed outside the canvas need an ancestor with the `.nx-editor` class for their styles.
+- `EditorRoot` renders the `.db-editor` scope with the theme and gives menus and dialogs a portal target (pass its element as `portalContainer`).
+- Stock components placed outside the canvas need an ancestor with the `.db-editor` class for their styles.
 - `useContextMenuForCanvas()` returns the `onContextMenu` callback that selects the element under the pointer and opens `ContextMenu`.
 
 ## Feature checklist

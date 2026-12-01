@@ -1,41 +1,41 @@
 # Theming
 
-`@drawback/ui/styles.css` puts every rule in `@layer drawback` under the `.nx-editor` root, so unlayered host styles win and nothing applies outside the editor.
+`@drawback/ui/styles.css` puts every rule in `@layer drawback` under the `.db-editor` root, so unlayered host styles win and nothing applies outside the editor.
 
 ```tsx
 <DefaultEditor editor={editor} theme="dark" />               // 'light' | 'dark' | 'system'
 <DefaultEditor editor={editor} theme={theme} onThemeChange={setTheme} />  // controlled
 ```
 
-`system` follows `prefers-color-scheme`. The resolved theme is set as `data-theme` on `.nx-editor`.
+`system` follows `prefers-color-scheme`. The resolved theme is set as `data-theme` on `.db-editor`.
 
 ## Tokens
 
-Override custom properties on `.nx-editor` or on a wrapper:
+Override custom properties on `.db-editor` or on a wrapper:
 
 ```css
-.my-board .nx-editor {
-  --nx-color-primary: #d9480f;
-  --nx-radius: 4px;
-  --nx-font-ui: 'Inter', sans-serif;
+.my-board .db-editor {
+  --db-color-primary: #d9480f;
+  --db-radius: 4px;
+  --db-font-ui: 'Inter', sans-serif;
 }
 
-.my-board .nx-editor[data-theme='dark'] {
-  --nx-color-surface: #1b1b1f;
+.my-board .db-editor[data-theme='dark'] {
+  --db-color-surface: #1b1b1f;
 }
 ```
 
 | Token                                                          | Use                               |
 | -------------------------------------------------------------- | --------------------------------- |
-| `--nx-color-surface`, `-surface-muted`, `-surface-hover`       | Islands, controls, hover          |
-| `--nx-color-text`, `--nx-color-text-muted`                     | Text                              |
-| `--nx-color-primary`, `-primary-soft`, `--nx-color-on-primary` | Active tools, selection, buttons  |
-| `--nx-color-primary-hover`, `-primary-soft-hover`              | Hover on active controls          |
-| `--nx-color-border`, `--nx-color-danger`, `--nx-color-focus`   | Borders, destructive items, focus |
-| `--nx-color-backdrop`, `--nx-shadow-island`                    | Dialog backdrop, island shadow    |
-| `--nx-radius`, `--nx-radius-small`                             | Corners                           |
-| `--nx-font-ui`, `--nx-font-size`, `--nx-space-1…4`             | Typography and spacing            |
-| `--nx-button-size`, `--nx-panel-width`                         | Control and panel sizes           |
+| `--db-color-surface`, `-surface-muted`, `-surface-hover`       | Islands, controls, hover          |
+| `--db-color-text`, `--db-color-text-muted`                     | Text                              |
+| `--db-color-primary`, `-primary-soft`, `--db-color-on-primary` | Active tools, selection, buttons  |
+| `--db-color-primary-hover`, `-primary-soft-hover`              | Hover on active controls          |
+| `--db-color-border`, `--db-color-danger`, `--db-color-focus`   | Borders, destructive items, focus |
+| `--db-color-backdrop`, `--db-shadow-island`                    | Dialog backdrop, island shadow    |
+| `--db-radius`, `--db-radius-small`                             | Corners                           |
+| `--db-font-ui`, `--db-font-size`, `--db-space-1…4`             | Typography and spacing            |
+| `--db-button-size`, `--db-panel-width`                         | Control and panel sizes           |
 
 ## Canvas background
 

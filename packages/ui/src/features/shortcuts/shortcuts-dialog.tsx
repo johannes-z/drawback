@@ -83,7 +83,7 @@ export function ShortcutsDialog(): ReactNode {
       testId="shortcuts-dialog"
       wide
     >
-      <label className="nx-search">
+      <label className="db-search">
         <input
           type="search"
           placeholder={t('shortcuts.search')}
@@ -93,15 +93,15 @@ export function ShortcutsDialog(): ReactNode {
           onChange={(event) => setQuery(event.target.value)}
         />
       </label>
-      <div className="nx-shortcuts">
+      <div className="db-shortcuts">
         {sections.map((section) => (
           <section key={section.title}>
-            <h3 className="nx-section-title">{section.title}</h3>
+            <h3 className="db-section-title">{section.title}</h3>
             <dl>
               {section.entries.map((entry) => (
                 <div
                   key={entry.id}
-                  className="nx-shortcut-row"
+                  className="db-shortcut-row"
                 >
                   <dt>{entry.label}</dt>
                   <dd>

@@ -162,7 +162,7 @@ export function CanvasCommands(): ReactNode {
   return notice === undefined ? null : (
     <Portal>
       <div
-        className="nx-toast nx-toast-info"
+        className="db-toast db-toast-info"
         role="status"
         data-testid="ui-notice"
       >

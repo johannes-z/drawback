@@ -150,10 +150,10 @@ test('element menu groups link actions and copies a link to the object', async (
 
   await page.mouse.click(origin.x + 360, origin.y + 240, { button: 'right' });
   await expect(menu.getByTestId('menu-item-ui.copyElementLink')).toBeVisible();
-  const rows = await menu.locator('.nx-menu-group').evaluateAll((groups) =>
+  const rows = await menu.locator('.db-menu-group').evaluateAll((groups) =>
     groups.map((group) => ({
       id: group.querySelector('[data-testid^="menu-item-"]')?.getAttribute('data-testid'),
-      separated: group.querySelector('.nx-separator') !== null,
+      separated: group.querySelector('.db-separator') !== null,
     })),
   );
   const at = (id: string) => rows.findIndex((row) => row.id === `menu-item-${id}`);
@@ -357,7 +357,7 @@ test('separators keep their height when the context menu scrolls', async ({ page
   await expect(menu).toBeVisible();
   const [overflowing, heights] = await menu.evaluate((element) => [
     element.scrollHeight > element.clientHeight,
-    [...element.querySelectorAll('.nx-separator')].map(
+    [...element.querySelectorAll('.db-separator')].map(
       (separator) => separator.getBoundingClientRect().height,
     ),
   ]);

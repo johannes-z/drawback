@@ -58,7 +58,7 @@ export function IconButton({
   return (
     <button
       type="button"
-      className={cx('nx-icon-button', danger && 'nx-danger', className)}
+      className={cx('db-icon-button', danger && 'db-danger', className)}
       aria-label={label}
       title={title}
       aria-pressed={pressed}
@@ -88,7 +88,7 @@ export function Island({
 }): ReactNode {
   return (
     <div
-      className={cx('nx-island', className)}
+      className={cx('db-island', className)}
       aria-label={label}
       role={role}
       data-testid={testId}
@@ -184,7 +184,7 @@ function useDismiss(
     const target = event.target as Node;
     // Popovers opened from inside this one (a color picker in a menu) portal after it.
     const nested = (target instanceof Element ? target : target.parentElement)?.closest(
-      '.nx-popover',
+      '.db-popover',
     );
     const own = refs[0]?.current;
     const inChild =
@@ -291,7 +291,7 @@ export function Popover({
     <Portal>
       <div
         ref={ref}
-        className="nx-popover nx-island"
+        className="db-popover db-island"
         role={role}
         aria-label={label}
         style={style}
@@ -327,11 +327,11 @@ export function MenuItems({
   return entries.map((entry) => (
     <div
       key={entry.id}
-      className="nx-menu-group"
+      className="db-menu-group"
     >
       {entry.separatorBefore === true && (
         <div
-          className="nx-separator"
+          className="db-separator"
           role="separator"
         />
       )}
@@ -339,7 +339,7 @@ export function MenuItems({
         type="button"
         role={entry.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
         {...(entry.checked === undefined ? {} : { 'aria-checked': entry.checked })}
-        className={cx('nx-menu-item', entry.danger && 'nx-danger')}
+        className={cx('db-menu-item', entry.danger && 'db-danger')}
         disabled={entry.disabled}
         data-testid={`menu-item-${entry.id}`}
         onClick={() => {
@@ -350,11 +350,11 @@ export function MenuItems({
         {entry.checked === true ? (
           <Icon name="check" />
         ) : entry.icon === undefined ? (
-          <span className="nx-menu-icon" />
+          <span className="db-menu-icon" />
         ) : (
           <Icon name={entry.icon} />
         )}
-        <span className="nx-menu-label">{entry.label}</span>
+        <span className="db-menu-label">{entry.label}</span>
         {entry.shortcut !== undefined && <kbd>{formatShortcut(entry.shortcut)}</kbd>}
       </button>
     </div>
@@ -434,7 +434,7 @@ export function Dialog({ open, onClose, title, testId, wide, children }: DialogP
   return (
     <Portal>
       <div
-        className="nx-dialog-backdrop"
+        className="db-dialog-backdrop"
         onPointerDown={(event) => {
           if (event.target === event.currentTarget) {
             onClose();
@@ -443,14 +443,14 @@ export function Dialog({ open, onClose, title, testId, wide, children }: DialogP
       >
         <div
           ref={ref}
-          className={cx('nx-dialog nx-island', wide && 'nx-dialog-wide')}
+          className={cx('db-dialog db-island', wide && 'db-dialog-wide')}
           role="dialog"
           aria-modal="true"
           aria-labelledby={titleId}
           data-testid={testId}
           onKeyDown={onKeyDown}
         >
-          <header className="nx-dialog-header">
+          <header className="db-dialog-header">
             <h2 id={titleId}>{title}</h2>
             <IconButton
               icon="close"
@@ -459,7 +459,7 @@ export function Dialog({ open, onClose, title, testId, wide, children }: DialogP
               testId="dialog-close"
             />
           </header>
-          <div className="nx-dialog-body">{children}</div>
+          <div className="db-dialog-body">{children}</div>
         </div>
       </div>
     </Portal>
@@ -494,7 +494,7 @@ export function Choice<Value extends string | number>({
 }): ReactNode {
   return (
     <div
-      className="nx-choice"
+      className="db-choice"
       role="radiogroup"
       aria-label={label}
       data-testid={testId}
@@ -510,29 +510,29 @@ export function Choice<Value extends string | number>({
           title={option.label}
           disabled={disabled}
           className={cx(
-            'nx-choice-option',
-            option.swatch !== undefined && 'nx-swatch-option',
-            (option.icon !== undefined || option.glyph !== undefined) && 'nx-choice-square',
+            'db-choice-option',
+            option.swatch !== undefined && 'db-swatch-option',
+            (option.icon !== undefined || option.glyph !== undefined) && 'db-choice-square',
           )}
           data-value={String(option.value)}
           onClick={() => onChange(option.value)}
         >
           {option.swatch !== undefined ? (
             <span
-              className={cx('nx-swatch', option.swatch === 'transparent' && 'nx-swatch-none')}
+              className={cx('db-swatch', option.swatch === 'transparent' && 'db-swatch-none')}
               style={option.swatch === 'transparent' ? undefined : { background: option.swatch }}
             />
           ) : option.icon !== undefined ? (
             <Icon name={option.icon} />
           ) : option.glyph !== undefined ? (
             <span
-              className="nx-choice-glyph"
+              className="db-choice-glyph"
               aria-hidden
             >
               {option.glyph}
             </span>
           ) : (
-            <span className="nx-choice-text">{option.label}</span>
+            <span className="db-choice-text">{option.label}</span>
           )}
         </button>
       ))}
@@ -550,12 +550,12 @@ export function Section({
   const id = useId();
   return (
     <section
-      className="nx-section"
+      className="db-section"
       aria-labelledby={id}
     >
       <h3
         id={id}
-        className="nx-section-title"
+        className="db-section-title"
       >
         {title}
       </h3>

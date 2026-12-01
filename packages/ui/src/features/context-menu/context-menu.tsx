@@ -309,7 +309,7 @@ export function ContextMenu(): ReactNode {
     <Portal>
       <div
         ref={ref}
-        className="nx-popover nx-island nx-context-menu"
+        className="db-popover db-island db-context-menu"
         role="menu"
         tabIndex={-1}
         aria-label={t('contextMenu.label')}

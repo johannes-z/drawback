@@ -200,9 +200,9 @@ function dropLayer(editor: AnyEditor, id: LayerId, target: TreeRow, zone: DropZo
 
 /** A small label next to the cursor instead of the browser's snapshot of the whole row. */
 function setDragBadge(event: DragEvent<HTMLElement>, label: string): void {
-  const host = event.currentTarget.closest('.nx-layers') ?? event.currentTarget.ownerDocument.body;
+  const host = event.currentTarget.closest('.db-layers') ?? event.currentTarget.ownerDocument.body;
   const badge = event.currentTarget.ownerDocument.createElement('div');
-  badge.className = 'nx-drag-badge';
+  badge.className = 'db-drag-badge';
   badge.textContent = label;
   host.appendChild(badge);
   event.dataTransfer.setDragImage(badge, -12, -8);
@@ -243,10 +243,10 @@ function Thumbnail({ id }: { readonly id: ElementId }): ReactNode {
   }, [view, id, revision]);
 
   return url === undefined ? (
-    <span className="nx-thumb" />
+    <span className="db-thumb" />
   ) : (
     <img
-      className="nx-thumb"
+      className="db-thumb"
       src={url}
       alt=""
     />
@@ -542,11 +542,11 @@ export function LayersPanel({ thumbnails = false, onClose }: LayersPanelProps): 
               'data-testid': `layer-row-${row.kind}-${row.record.id}`,
             })}
         className={cx(
-          'nx-row-item',
-          `nx-row-${row.kind}`,
-          isSelected && 'nx-selected',
-          isHiddenRow(row) && 'nx-dimmed',
-          drop?.key === row.key && `nx-drop-${drop.zone}`,
+          'db-row-item',
+          `db-row-${row.kind}`,
+          isSelected && 'db-selected',
+          isHiddenRow(row) && 'db-dimmed',
+          drop?.key === row.key && `db-drop-${drop.zone}`,
         )}
         style={{
           position: 'absolute',
@@ -555,7 +555,7 @@ export function LayersPanel({ thumbnails = false, onClose }: LayersPanelProps): 
           left: 0,
           right: 0,
           paddingInlineStart: ROW_PADDING + row.depth * INDENT,
-          ['--nx-row-indent' as string]: `${ROW_PADDING + row.depth * INDENT}px`,
+          ['--db-row-indent' as string]: `${ROW_PADDING + row.depth * INDENT}px`,
         }}
         title={
           reorderable
@@ -617,12 +617,12 @@ export function LayersPanel({ thumbnails = false, onClose }: LayersPanelProps): 
             key={level}
             aria-hidden="true"
             className={cx(
-              'nx-tree-guide',
+              'db-tree-guide',
               guide !== undefined &&
                 guide.level === level &&
                 index >= guide.start &&
                 index < guide.end &&
-                'nx-active',
+                'db-active',
             )}
             style={{ insetInlineStart: ROW_PADDING + level * INDENT + TOGGLE_SIZE / 2 }}
           />
@@ -630,7 +630,7 @@ export function LayersPanel({ thumbnails = false, onClose }: LayersPanelProps): 
         {row.expandable ? (
           <button
             type="button"
-            className="nx-tree-toggle"
+            className="db-tree-toggle"
             tabIndex={-1}
             aria-label={row.expanded ? t('layers.collapse') : t('layers.expand')}
             onClick={(event) => {
@@ -641,7 +641,7 @@ export function LayersPanel({ thumbnails = false, onClose }: LayersPanelProps): 
             <Icon name={row.expanded ? 'collapse' : 'expand'} />
           </button>
         ) : (
-          <span className="nx-tree-toggle" />
+          <span className="db-tree-toggle" />
         )}
         {row.kind === 'element' && thumbnails ? (
           <Thumbnail id={row.record.id} />
@@ -652,7 +652,7 @@ export function LayersPanel({ thumbnails = false, onClose }: LayersPanelProps): 
         )}
         {editing === row.key ? (
           <input
-            className="nx-rename"
+            className="db-rename"
             defaultValue={name}
             aria-label={t('layers.rename')}
             autoFocus
@@ -673,10 +673,10 @@ export function LayersPanel({ thumbnails = false, onClose }: LayersPanelProps): 
             }}
           />
         ) : (
-          <span className="nx-row-name">{name}</span>
+          <span className="db-row-name">{name}</span>
         )}
         <span
-          className="nx-row-actions"
+          className="db-row-actions"
           onClick={(event) => event.stopPropagation()}
           onDoubleClick={(event) => event.stopPropagation()}
         >
@@ -686,7 +686,7 @@ export function LayersPanel({ thumbnails = false, onClose }: LayersPanelProps): 
               label={isHiddenRow(row) ? t('layers.show') : t('layers.hide')}
               disabled={!lockable}
               onClick={() => toggleVisible(editor, row)}
-              className="nx-row-action"
+              className="db-row-action"
               tabIndex={-1}
               testId={`layer-visibility-${row.record.id}`}
             />
@@ -696,7 +696,7 @@ export function LayersPanel({ thumbnails = false, onClose }: LayersPanelProps): 
             label={isLocked(row) ? t('layers.unlock') : t('layers.lock')}
             disabled={!lockable}
             onClick={() => toggleLocked(editor, row)}
-            className={cx('nx-row-action', isLocked(row) && 'nx-on')}
+            className={cx('db-row-action', isLocked(row) && 'db-on')}
             tabIndex={-1}
             testId={`layer-lock-${row.record.id}`}
           />
@@ -714,11 +714,11 @@ export function LayersPanel({ thumbnails = false, onClose }: LayersPanelProps): 
 
   return (
     <Island
-      className="nx-layers"
+      className="db-layers"
       label={t('layers.label')}
       testId="layers-panel"
     >
-      <header className="nx-panel-header">
+      <header className="db-panel-header">
         <h2>{t('layers.label')}</h2>
         {!isHidden('layers:add') && (
           <IconButton
@@ -738,7 +738,7 @@ export function LayersPanel({ thumbnails = false, onClose }: LayersPanelProps): 
           />
         )}
       </header>
-      <label className="nx-search">
+      <label className="db-search">
         <Icon name="search" />
         <input
           type="search"
@@ -751,7 +751,7 @@ export function LayersPanel({ thumbnails = false, onClose }: LayersPanelProps): 
       </label>
       <div
         ref={listRef}
-        className="nx-tree"
+        className="db-tree"
         role="tree"
         aria-label={t('layers.label')}
         aria-multiselectable="true"
@@ -805,18 +805,18 @@ export function LayersPanel({ thumbnails = false, onClose }: LayersPanelProps): 
         }}
       >
         {rows.length === 0 && (
-          <p className="nx-caption">{query === '' ? t('layers.empty') : t('layers.noMatches')}</p>
+          <p className="db-caption">{query === '' ? t('layers.empty') : t('layers.noMatches')}</p>
         )}
         {sticky.length > 0 && (
-          <div className="nx-tree-pinned">
+          <div className="db-tree-pinned">
             {sticky.map((entry, position) => {
               const row = rows[entry.index];
               return row === undefined ? null : (
                 <div
                   key={row.key}
                   className={cx(
-                    'nx-pinned-row',
-                    position === sticky.length - 1 && 'nx-pinned-last',
+                    'db-pinned-row',
+                    position === sticky.length - 1 && 'db-pinned-last',
                   )}
                   style={{ top: entry.top, height: ROW_STRIDE, zIndex: sticky.length - position }}
                 >
@@ -844,10 +844,10 @@ export function LayersPanel({ thumbnails = false, onClose }: LayersPanelProps): 
             )}
           {drop?.key === END_KEY && (
             <div
-              className="nx-drop-end nx-drop-below"
+              className="db-drop-end db-drop-below"
               style={{
                 top: TREE_PADDING + rows.length * ROW_STRIDE - ROW_GAP,
-                ['--nx-row-indent' as string]: `${ROW_PADDING}px`,
+                ['--db-row-indent' as string]: `${ROW_PADDING}px`,
               }}
             />
           )}

@@ -55,7 +55,7 @@ export function Minimap({ width = 200, height = 140, renderers }: MinimapProps):
 
   return (
     <Island
-      className="nx-minimap"
+      className="db-minimap"
       label={t('minimap.label')}
       testId="minimap-island"
     >

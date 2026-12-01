@@ -90,7 +90,7 @@ Tool buttons use the catalog key `tool.<id>`, then the tool's own `label`. Built
 
 ## Using components alone
 
-Every component works inside an `EditorProvider` and a `UiProvider`. `EditorRoot` supplies the `.nx-editor` scope, theme and portal target. See [custom UI](./custom-ui.md).
+Every component works inside an `EditorProvider` and a `UiProvider`. `EditorRoot` supplies the `.db-editor` scope, theme and portal target. See [custom UI](./custom-ui.md).
 
 ## Layers panel
 

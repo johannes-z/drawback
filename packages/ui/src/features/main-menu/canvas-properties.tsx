@@ -25,7 +25,7 @@ export function CanvasPropertiesPanel(): ReactNode {
   const type = grid.config.type;
   return (
     <div
-      className="nx-canvas-properties"
+      className="db-canvas-properties"
       data-testid="canvas-properties"
     >
       <Section title={t('canvas.background')}>
@@ -41,7 +41,7 @@ export function CanvasPropertiesPanel(): ReactNode {
         {background !== undefined && (
           <button
             type="button"
-            className="nx-link"
+            className="db-link"
             disabled={!canCanvas}
             onClick={() => editor.document.setBackground(undefined)}
           >
@@ -49,7 +49,7 @@ export function CanvasPropertiesPanel(): ReactNode {
           </button>
         )}
       </Section>
-      <div className="nx-menu-row">
+      <div className="db-menu-row">
         <span>{t('grid.label')}</span>
         <Choice
           label={t('grid.type')}
@@ -68,7 +68,7 @@ export function CanvasPropertiesPanel(): ReactNode {
       </div>
       {type !== 'none' && (
         <>
-          <label className="nx-field">
+          <label className="db-field">
             <span>{t('grid.size')}</span>
             <input
               type="number"
@@ -87,7 +87,7 @@ export function CanvasPropertiesPanel(): ReactNode {
             />
           </label>
           {(type === 'square' || type === 'dot') && (
-            <label className="nx-field">
+            <label className="db-field">
               <span>{t('grid.majorEvery')}</span>
               <input
                 type="number"

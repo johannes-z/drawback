@@ -17,7 +17,7 @@ test.describe('toolbar', () => {
   test('tooltips list every shortcut; the hint shows the first', async ({ page }) => {
     const rectangle = editorA(page).getByTestId('tool-core.rectangle');
     await expect(rectangle).toHaveAttribute('title', 'Rectangle — R or 2');
-    await expect(rectangle.locator('.nx-tool-key')).toHaveText('R');
+    await expect(rectangle.locator('.db-tool-key')).toHaveText('R');
     // A single shortcut stays as it was.
     await expect(editorA(page).getByTestId('tool-core.hand')).toHaveAttribute(
       'title',
@@ -282,7 +282,7 @@ test.describe('navigation', () => {
 
 test.describe('themes and instances', () => {
   test('theme switch, canvas background and token scoping', async ({ page }) => {
-    const root = editorA(page).getByTestId('nx-editor');
+    const root = editorA(page).getByTestId('db-editor');
     await expect(root).toHaveAttribute('data-theme', 'light');
     await editorA(page).getByTestId('main-menu').click();
     await page.getByTestId('theme').locator('[data-value="dark"]').click();
@@ -291,7 +291,7 @@ test.describe('themes and instances', () => {
     expect(await scenePixel(page, 600, 500)).toEqual([18, 18, 18]);
     const leak = await page.evaluate(() => {
       const probe = document.createElement('button');
-      probe.className = 'nx-icon-button';
+      probe.className = 'db-icon-button';
       document.body.append(probe);
       const style = getComputedStyle(probe);
       const result = { radius: style.borderRadius, background: style.backgroundColor };
@@ -306,8 +306,8 @@ test.describe('themes and instances', () => {
   test('two editors on one page stay independent', async ({ page }) => {
     await editorA(page).getByTestId('toggle-second').click();
     const second = page.getByTestId('editor-b');
-    await expect(second.getByTestId('nx-editor')).toHaveAttribute('data-theme', 'dark');
-    await expect(editorA(page).getByTestId('nx-editor')).toHaveAttribute('data-theme', 'light');
+    await expect(second.getByTestId('db-editor')).toHaveAttribute('data-theme', 'dark');
+    await expect(editorA(page).getByTestId('db-editor')).toHaveAttribute('data-theme', 'light');
     await second.getByTestId('tool-core.ellipse').click();
     await expect(second.getByTestId('tool-core.ellipse')).toHaveAttribute('aria-pressed', 'true');
     await expect(editorA(page).getByTestId('tool-core.ellipse')).toHaveAttribute(

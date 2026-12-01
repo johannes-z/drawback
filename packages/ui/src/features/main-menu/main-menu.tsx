@@ -109,7 +109,7 @@ export function MainMenu({ items, fileName = 'canvas' }: MainMenuProps): ReactNo
     <>
       <span
         ref={anchor}
-        className="nx-anchor"
+        className="db-anchor"
       >
         <IconButton
           icon="menu"
@@ -150,13 +150,13 @@ export function MainMenu({ items, fileName = 'canvas' }: MainMenuProps): ReactNo
         {items}
         {(!isHidden('menu:theme') || !isHidden('menu:language') || !isHidden('menu:canvas')) && (
           <div
-            className="nx-separator"
+            className="db-separator"
             role="separator"
           />
         )}
-        <div className="nx-menu-settings">
+        <div className="db-menu-settings">
           {!isHidden('menu:theme') && (
-            <div className="nx-menu-row">
+            <div className="db-menu-row">
               <span>{t('theme.label')}</span>
               <Choice<ThemeSetting>
                 label={t('theme.label')}
@@ -172,7 +172,7 @@ export function MainMenu({ items, fileName = 'canvas' }: MainMenuProps): ReactNo
             </div>
           )}
           {!isHidden('menu:language') && (
-            <label className="nx-field">
+            <label className="db-field">
               <span>{t('language.label')}</span>
               <select
                 value={LANGUAGES.find((entry) => locale.startsWith(entry.locale))?.locale ?? locale}
@@ -197,7 +197,7 @@ export function MainMenu({ items, fileName = 'canvas' }: MainMenuProps): ReactNo
       {error !== undefined && (
         <Portal>
           <div
-            className="nx-toast"
+            className="db-toast"
             role="alert"
             data-testid="ui-error"
           >

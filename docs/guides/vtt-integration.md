@@ -96,7 +96,7 @@ Projection must run inside `onChange` (or right after `applyChanges`, which retu
 - One editor per recently shown scene, kept in a small MRU cache; only the shown one is mounted (`<DefaultEditor key={sceneId}>`), so history and viewport survive tab switches.
 - Local change sets (`local-user`, `local-api`, `plugin`, `history` origins) go to the server; server change sets are applied with origin `remote`. Previews, presence (cursor, laser) and pings use their own events. On every (re)join the client asks for `board:resync` and loads the snapshot with `{ keepHistory: true }`.
 - `tools.setAvailable` hides drawing tools without Draw and the image tool for players; `clipboard.onBeforePaste` drops tokens and images from players' pastes.
-- `<DefaultEditor>` gets the token renderer, a ping overlay renderer, Fluent-mapped `--nx-*` tokens, `hidden: ['menu:open', 'menu:save', …, 'layers:add']`, an owner property editor and a "Copy element link" context item through the UI registry.
+- `<DefaultEditor>` gets the token renderer, a ping overlay renderer, Fluent-mapped `--db-*` tokens, `hidden: ['menu:open', 'menu:save', …, 'layers:add']`, an owner property editor and a "Copy element link" context item through the UI registry.
 - `links.registerScheme('fumble', …)` opens scenes, notes, audio and characters; an `https` handler routes same-origin element links to the scene and `viewport.centerOn(elementId)`.
 
 ## Measured cost

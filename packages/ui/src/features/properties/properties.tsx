@@ -134,7 +134,7 @@ function OpacityField({ elements }: { readonly elements: readonly ElementRecord[
   };
 
   return (
-    <label className="nx-range">
+    <label className="db-range">
       <input
         type="range"
         min={0}
@@ -179,7 +179,7 @@ function ElementActions({ count }: { readonly count: number }): ReactNode {
   return (
     <>
       <Section title={t('properties.layers')}>
-        <div className="nx-row">
+        <div className="db-row">
           <ActionButton
             command="core.sendToBack"
             icon="sendToBack"
@@ -204,7 +204,7 @@ function ElementActions({ count }: { readonly count: number }): ReactNode {
       </Section>
       {count > 1 && (
         <Section title={t('properties.align')}>
-          <div className="nx-row nx-wrap">
+          <div className="db-row db-wrap">
             <ActionButton
               command="core.align"
               args={{ edge: 'left' }}
@@ -261,7 +261,7 @@ function ElementActions({ count }: { readonly count: number }): ReactNode {
         </Section>
       )}
       <Section title={t('properties.actions')}>
-        <div className="nx-row nx-wrap">
+        <div className="db-row db-wrap">
           <ActionButton
             command="core.duplicate"
             icon="copy"
@@ -324,7 +324,7 @@ function CustomEditors({ elements }: { readonly elements: readonly ElementRecord
     return Component === undefined ? null : (
       <div
         key={type}
-        className="nx-custom-editor"
+        className="db-custom-editor"
         data-testid={`property-editor-${type}`}
       >
         <Component
@@ -364,13 +364,13 @@ export function PropertiesPanel(): ReactNode {
 
   return (
     <Island
-      className="nx-properties"
+      className="db-properties"
       label={t('properties.label')}
       testId="properties-panel"
     >
-      <div className="nx-scroll">
+      <div className="db-scroll">
         {selected.length > 1 && (
-          <p className="nx-caption">{t('properties.selected', { count: selected.length })}</p>
+          <p className="db-caption">{t('properties.selected', { count: selected.length })}</p>
         )}
         {has('textColor') && (selected.length > 0 || tool === TEXT_TOOL) && (
           <Section title={t('properties.textColor')}>

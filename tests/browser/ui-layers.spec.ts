@@ -28,7 +28,7 @@ test('tree shows layers, groups and elements and syncs selection both ways', asy
   await expect(row(page, 'element', b)).toContainText('Moon');
   await expect(row(page, 'group', group)).toBeVisible();
   await expect(row(page, 'element', a)).toHaveCount(0);
-  await row(page, 'group', group).locator('.nx-tree-toggle').click();
+  await row(page, 'group', group).locator('.db-tree-toggle').click();
   await expect(row(page, 'element', a)).toBeVisible();
 
   await row(page, 'element', b).click();
@@ -115,24 +115,24 @@ test('the drop indicator stays on across row gaps and row contents', async ({ pa
     });
 
   await dragOver(topBox.y + topBox.height + 0.5, row(page, 'element', middle));
-  await expect(row(page, 'element', top)).toHaveClass(/nx-drop-below/);
-  await expect(row(page, 'element', middle)).not.toHaveClass(/nx-drop-/);
+  await expect(row(page, 'element', top)).toHaveClass(/db-drop-below/);
+  await expect(row(page, 'element', middle)).not.toHaveClass(/db-drop-/);
   const leave = (x: number, y: number) =>
-    row(page, 'element', top).locator('.nx-row-name').dispatchEvent('dragleave', {
+    row(page, 'element', top).locator('.db-row-name').dispatchEvent('dragleave', {
       dataTransfer: transfer,
       clientX: x,
       clientY: y,
       bubbles: true,
     });
   await leave(topBox.x + 40, topBox.y + topBox.height + 0.5);
-  await expect(row(page, 'element', top)).toHaveClass(/nx-drop-below/);
-  await dragOver(middleBox.y + 3, row(page, 'element', middle).locator('.nx-row-name'));
-  await expect(row(page, 'element', middle)).toHaveClass(/nx-drop-above/);
+  await expect(row(page, 'element', top)).toHaveClass(/db-drop-below/);
+  await dragOver(middleBox.y + 3, row(page, 'element', middle).locator('.db-row-name'));
+  await expect(row(page, 'element', middle)).toHaveClass(/db-drop-above/);
   await leave(topBox.x - 50, middleBox.y + 3);
-  await expect(panel(page).locator('[class*="nx-drop-"]')).toHaveCount(0);
+  await expect(panel(page).locator('[class*="db-drop-"]')).toHaveCount(0);
   await dragOver(middleBox.y + 3, row(page, 'element', middle));
   await row(page, 'element', dragged).dispatchEvent('dragend', { dataTransfer: transfer });
-  await expect(panel(page).locator('[class*="nx-drop-"]')).toHaveCount(0);
+  await expect(panel(page).locator('[class*="db-drop-"]')).toHaveCount(0);
 });
 
 test('dropping elements next to an element of another layer moves them there', async ({ page }) => {
@@ -176,7 +176,7 @@ test('dropping a nested layer below the rows moves it to the root', async ({ pag
     bubbles: true,
   };
   await tree.dispatchEvent('dragover', below);
-  await expect(panel(page).locator('.nx-drop-end')).toHaveCount(1);
+  await expect(panel(page).locator('.db-drop-end')).toHaveCount(1);
   await tree.dispatchEvent('drop', below);
   const layers = await page.evaluate(() =>
     window
@@ -184,7 +184,7 @@ test('dropping a nested layer below the rows moves it to the root', async ({ pag
       .map((layer) => `${layer.id}:${layer.parentId ?? 'root'}`),
   );
   expect(layers).toContain(`${nested}:root`);
-  await expect(panel(page).locator('.nx-drop-end')).toHaveCount(0);
+  await expect(panel(page).locator('.db-drop-end')).toHaveCount(0);
 });
 
 test('the space above the first row drops above it', async ({ page }) => {
@@ -202,7 +202,7 @@ test('the space above the first row drops above it', async ({ page }) => {
       clientY: first.y - 3,
       bubbles: true,
     });
-  await expect(row(page, 'layer', other)).toHaveClass(/nx-drop-above/);
+  await expect(row(page, 'layer', other)).toHaveClass(/db-drop-above/);
 });
 
 test('expanded layers stay pinned while their contents scroll past', async ({ page }) => {

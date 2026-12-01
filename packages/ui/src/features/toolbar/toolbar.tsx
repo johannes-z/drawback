@@ -56,7 +56,7 @@ function ToolOverflow({ tools }: { readonly tools: readonly ToolInfo[] }): React
     <>
       <span
         ref={anchor}
-        className="nx-anchor"
+        className="db-anchor"
       >
         <IconButton
           icon="more"
@@ -64,7 +64,7 @@ function ToolOverflow({ tools }: { readonly tools: readonly ToolInfo[] }): React
           pressed={open || tools.some((tool) => tool.id === active)}
           onClick={() => setOpen(!open)}
           testId="tool-overflow"
-          className="nx-tool"
+          className="db-tool"
         />
       </span>
       <Popover
@@ -121,10 +121,10 @@ export function ToolButton({
       pressed={active === id}
       onClick={() => editor.tools.activate(id)}
       testId={`tool-${id}`}
-      className="nx-tool"
+      className="db-tool"
     >
       {/* Shortcut hints are a deliberate choice (unlike Excalidraw); keep them. See CLAUDE.md. */}
-      {showShortcut && shortcut !== undefined && <span className="nx-tool-key">{shortcut}</span>}
+      {showShortcut && shortcut !== undefined && <span className="db-tool-key">{shortcut}</span>}
     </IconButton>
   );
 }
@@ -179,18 +179,18 @@ export function Toolbar({ start, end }: ToolbarProps): ReactNode {
   let previousOrder = 0;
   return (
     <Island
-      className="nx-toolbar"
+      className="db-toolbar"
       label={t('toolbar.label')}
       role="toolbar"
       testId="toolbar"
     >
       <div
-        className="nx-toolbar-items"
+        className="db-toolbar-items"
         onKeyDown={(event) => handleRovingKeys(event, 'horizontal')}
       >
         {start}
         {!isHidden('toolLock') && <ToolLockButton />}
-        <div className="nx-separator nx-vertical" />
+        <div className="db-separator db-vertical" />
         {entries.map((entry) => {
           const breakBefore = [...GROUP_BREAKS].some(
             (limit) => previousOrder < limit && entry.order >= limit,
@@ -198,7 +198,7 @@ export function Toolbar({ start, end }: ToolbarProps): ReactNode {
           previousOrder = entry.order;
           return (
             <Fragment key={entry.id}>
-              {breakBefore && <div className={cx('nx-separator', 'nx-vertical')} />}
+              {breakBefore && <div className={cx('db-separator', 'db-vertical')} />}
               {entry.render()}
             </Fragment>
           );
@@ -206,7 +206,7 @@ export function Toolbar({ start, end }: ToolbarProps): ReactNode {
         {end}
         {overflow.length > 0 && (
           <>
-            <div className="nx-separator nx-vertical" />
+            <div className="db-separator db-vertical" />
             <ToolOverflow tools={overflow} />
           </>
         )}

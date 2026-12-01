@@ -2,7 +2,7 @@
 
 ## Deliberate UI decisions (keep them)
 
-- **Toolbar shortcut hints stay visible.** Each tool button shows its shortcut key (H, V, R, D, O, …) in the bottom-right corner (`.nx-tool-key`, rendered by `ToolButton` in `packages/ui/src/features/toolbar/toolbar.tsx`, `showShortcut` defaults to `true`). This differs from Excalidraw, whose toolbar shows no hints. Keep them anyway, even when aligning other UI with Excalidraw: the project owner prefers them. They are only hidden in the compact (mobile) layout, which is intended. Hosts can still pass `showShortcut={false}` per button.
+- **Toolbar shortcut hints stay visible.** Each tool button shows its shortcut key (H, V, R, D, O, …) in the bottom-right corner (`.db-tool-key`, rendered by `ToolButton` in `packages/ui/src/features/toolbar/toolbar.tsx`, `showShortcut` defaults to `true`). This differs from Excalidraw, whose toolbar shows no hints. Keep them anyway, even when aligning other UI with Excalidraw: the project owner prefers them. They are only hidden in the compact (mobile) layout, which is intended. Hosts can still pass `showShortcut={false}` per button.
 
 ## Project structure
 
