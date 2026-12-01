@@ -102,6 +102,21 @@ const TEXT_KEYS = new Set<StyleKey>([
   'lineHeight',
 ]);
 
+/** Style keys with their own section when there is no selection (text color only for the text tool). */
+const TOOL_PANEL_KEYS: readonly StyleKey[] = [
+  'strokeColor',
+  'fillColor',
+  'fillStyle',
+  'strokeWidth',
+  'strokeStyle',
+  'roughness',
+  'cornerRadius',
+  'startArrowhead',
+  'fontFamily',
+  'fontSize',
+  'textAlign',
+];
+
 function asString(value: JsonValue | undefined): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
@@ -344,7 +359,12 @@ export function PropertiesPanel(): ReactNode {
   const target = useStyleTarget();
   const tool = useActiveTool();
 
-  if (target === undefined && selected.length === 0) {
+  // Without a selection only tool defaults show; skip the panel when none of them has a section.
+  if (
+    selected.length === 0 &&
+    !(tool === TEXT_TOOL && target?.keys.has('textColor') === true) &&
+    !TOOL_PANEL_KEYS.some((key) => target?.keys.has(key) === true)
+  ) {
     return null;
   }
 
@@ -450,9 +470,21 @@ export function PropertiesPanel(): ReactNode {
               label={t('properties.strokeStyle')}
               value={asString(value('strokeStyle'))}
               options={[
-                { value: 'solid', label: t('value.solid'), icon: 'strokeSolid' },
-                { value: 'dashed', label: t('value.dashed'), icon: 'strokeDashed' },
-                { value: 'dotted', label: t('value.dotted'), icon: 'strokeDotted' },
+                {
+                  value: 'solid',
+                  label: t('value.solid'),
+                  icon: 'strokeSolid',
+                },
+                {
+                  value: 'dashed',
+                  label: t('value.dashed'),
+                  icon: 'strokeDashed',
+                },
+                {
+                  value: 'dotted',
+                  label: t('value.dotted'),
+                  icon: 'strokeDotted',
+                },
               ]}
               onChange={set('strokeStyle')}
               testId="stroke-style"
@@ -465,9 +497,21 @@ export function PropertiesPanel(): ReactNode {
               label={t('properties.sloppiness')}
               value={sloppinessOf(value('roughness'))}
               options={[
-                { value: 0, label: t('value.architect'), icon: 'sloppinessArchitect' },
-                { value: 1, label: t('value.artist'), icon: 'sloppinessArtist' },
-                { value: 2, label: t('value.cartoonist'), icon: 'sloppinessCartoonist' },
+                {
+                  value: 0,
+                  label: t('value.architect'),
+                  icon: 'sloppinessArchitect',
+                },
+                {
+                  value: 1,
+                  label: t('value.artist'),
+                  icon: 'sloppinessArtist',
+                },
+                {
+                  value: 2,
+                  label: t('value.cartoonist'),
+                  icon: 'sloppinessCartoonist',
+                },
               ]}
               onChange={set('roughness')}
               testId="sloppiness"
@@ -547,7 +591,11 @@ export function PropertiesPanel(): ReactNode {
               value={asString(value('textAlign'))}
               options={[
                 { value: 'left', label: t('value.left'), icon: 'textLeft' },
-                { value: 'center', label: t('value.center'), icon: 'textCenter' },
+                {
+                  value: 'center',
+                  label: t('value.center'),
+                  icon: 'textCenter',
+                },
                 { value: 'right', label: t('value.right'), icon: 'textRight' },
               ]}
               onChange={set('textAlign')}

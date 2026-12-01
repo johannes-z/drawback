@@ -498,6 +498,7 @@ export const en: {
     readonly 'layers.toggle': 'Layers';
     readonly 'layers.search': 'Search';
     readonly 'layers.add': 'Add layer';
+    readonly 'layers.addChild': 'Add layer inside';
     readonly 'layers.newName': 'Layer {number}';
     readonly 'layers.show': 'Show';
     readonly 'layers.hide': 'Hide';

@@ -193,7 +193,7 @@ export interface CanvasLiveOptions {
   readonly defaultBackground?: string | undefined;
   readonly grid?: boolean | undefined;
   /**
-   * `'dark'` shows the scene through {@link DARK_MODE_FILTER} (like Excalidraw), so documents
+   * `'dark'` shows the scene through `invert(93%) hue-rotate(180deg)` (like Excalidraw), so documents
    * keep their colors and only the view is inverted. Default `'light'`.
    */
   readonly theme?: 'light' | 'dark' | undefined;

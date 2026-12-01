@@ -4,7 +4,6 @@ import {
   EditorProvider,
   EditorView,
   useActiveTool,
-  useEditor,
   useEditorValue,
   useMode,
   usePresentation,
@@ -101,14 +100,20 @@ function Layout({
   DefaultEditorProps,
   'components' | 'slots' | 'canvas' | 'minimapRenderers' | 'fileName' | 'onMount'
 >): ReactNode {
-  const editor = useEditor();
   const { t, isHidden, isOpen, setOpen, theme } = useUi();
   const presentation = usePresentation();
   const mode = useMode();
   const selection = useSelection();
   const tool = useActiveTool();
+  // A drawing tool with style options (the frame tool has none, so it shows no empty panel).
   const drawingTool = useEditorValue(
-    (editor) => editor.elements.definitionOf(editor.tools.active()) !== undefined,
+    (editor) => {
+      const active = editor.tools.active();
+      return (
+        editor.elements.definitionOf(active) !== undefined &&
+        editor.styles.supportedKeys(active).length > 0
+      );
+    },
     {
       events: ['tool.change'],
     },
@@ -194,7 +199,9 @@ function Layout({
                         <MinimapComponent
                           {...(minimapRenderers === undefined && canvas?.renderers === undefined
                             ? {}
-                            : { renderers: minimapRenderers ?? canvas?.renderers })}
+                            : {
+                                renderers: minimapRenderers ?? canvas?.renderers,
+                              })}
                         />
                       ),
                     }
@@ -209,19 +216,7 @@ function Layout({
             )}
             {slots.bottomLeft}
           </div>
-          <div className="db-bottom-center">
-            {show('scrollToContent') && <ScrollToContent />}
-            {zen && (
-              <button
-                type="button"
-                className="db-pill"
-                data-testid="exit-zen"
-                onClick={() => editor.modes.setPresentation({ zen: false })}
-              >
-                {t('zen.exit')}
-              </button>
-            )}
-          </div>
+          <div className="db-bottom-center">{show('scrollToContent') && <ScrollToContent />}</div>
           <div className="db-bottom-right">
             {slots.bottomRight}
             {!zen && show('help') && (

@@ -35,6 +35,7 @@ export const CORE_CAPABILITIES: readonly (readonly [string, readonly CapabilityT
   ['core.group', ['element', 'group', 'editor']],
   ['core.lock', ['element', 'layer', 'group']],
   ['core.manage-layers', ['layer', 'editor']],
+  ['core.rename', ['layer']],
   ['core.manage-permissions', ALL_TARGETS],
   ['core.interact', ['element']],
   ['core.bind', ['element']],

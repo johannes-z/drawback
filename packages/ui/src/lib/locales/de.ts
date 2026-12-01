@@ -180,6 +180,7 @@ export const de: { readonly [Key in MessageKey]: string } = {
   'layers.toggle': 'Ebenen',
   'layers.search': 'Suchen',
   'layers.add': 'Ebene hinzufügen',
+  'layers.addChild': 'Ebene darin hinzufügen',
   'layers.newName': 'Ebene {number}',
   'layers.show': 'Einblenden',
   'layers.hide': 'Ausblenden',

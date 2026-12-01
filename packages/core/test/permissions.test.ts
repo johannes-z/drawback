@@ -32,6 +32,16 @@ function scene() {
 }
 
 describe('permission resolution', () => {
+  test('renaming a layer also needs core.rename', () => {
+    const { editor, tokens } = scene();
+    const target = { layer: tokens };
+    editor.layers.update(tokens, { permissions: { deny: ['core.rename'] } });
+    expect(editor.permissions.can('core.manage-layers', target)).toBe(true);
+    expect(() => editor.layers.rename(tokens, 'Party')).toThrow(PermissionDeniedError);
+    editor.layers.create({ name: 'Nested', parentId: tokens });
+    expect(editor.layers.list().some((layer) => layer.parentId === tokens)).toBe(true);
+  });
+
   test('applies deny-wins inheritance across layers, groups and elements', () => {
     const { editor, gm, inner, tokens, element } = scene();
     const secret = element(gm, 100);

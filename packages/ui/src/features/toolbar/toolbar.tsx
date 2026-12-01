@@ -22,16 +22,16 @@ const TOOL_ORDER: Readonly<Record<string, number>> = {
   'core.line': 410,
   'core.freedraw': 500,
   'core.text': 510,
-  'core.image': 520,
   'core.eraser': 600,
-  'core.frame': 690,
-  'core.laser': 700,
+  'core.image': 900,
+  'core.frame': 910,
+  'core.laser': 920,
 };
 
 const GROUP_BREAKS = new Set([300, 400, 500, 600]);
 
-/** Tools listed in the toolbar's "more tools" menu instead of as buttons (like Excalidraw). */
-const OVERFLOW_TOOLS: ReadonlySet<string> = new Set(['core.image', 'core.frame', 'core.laser']);
+/** Tools ordered at or after this go into the toolbar's "more tools" menu (like Excalidraw). */
+const OVERFLOW_ORDER = 900;
 
 type ToolInfo = ReturnType<typeof useTools>[number];
 
@@ -155,12 +155,21 @@ export function Toolbar({ start, end }: ToolbarProps): ReactNode {
   const tools = useTools();
   const { t, registry, isHidden } = useUi();
   const available = tools.filter((tool) => tool.available && !isHidden(`tool:${tool.id}`));
-  const visible = available.filter((tool) => !OVERFLOW_TOOLS.has(tool.id));
-  const overflow = available.filter((tool) => OVERFLOW_TOOLS.has(tool.id));
-  const entries = byOrder([
-    ...visible.map((tool, index) => ({
+  const ordered = byOrder(
+    available.map((tool, index) => ({
       id: tool.id,
       order: TOOL_ORDER[tool.id] ?? 800 + index,
+      tool,
+    })),
+  );
+  const visible = ordered.filter((entry) => entry.order < OVERFLOW_ORDER);
+  const overflow = ordered
+    .filter((entry) => entry.order >= OVERFLOW_ORDER)
+    .map((entry) => entry.tool);
+  const entries = byOrder([
+    ...visible.map(({ id, order, tool }) => ({
+      id,
+      order,
       render: () => (
         <ToolButton
           id={tool.id}

@@ -178,6 +178,7 @@ export const en = {
   'layers.toggle': 'Layers',
   'layers.search': 'Search',
   'layers.add': 'Add layer',
+  'layers.addChild': 'Add layer inside',
   'layers.newName': 'Layer {number}',
   'layers.show': 'Show',
   'layers.hide': 'Hide',

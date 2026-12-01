@@ -102,6 +102,15 @@ describe('UI commands', () => {
     expect(editor.commands.shortcutsFor('core.zen.toggle')).toEqual(['Alt+Z']);
     expect(editor.commands.shortcutsFor('example.none')).toEqual([]);
   });
+
+  test('pressing Escape twice leaves zen mode', () => {
+    const { editor } = setupEditor();
+    editor.modes.setPresentation({ zen: true });
+    editor.commands.execute('core.cancel');
+    expect(editor.modes.presentation().zen).toBe(true);
+    editor.commands.execute('core.cancel');
+    expect(editor.modes.presentation().zen).toBe(false);
+  });
 });
 
 describe('document background', () => {

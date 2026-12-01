@@ -63,6 +63,7 @@ export const VIEW_MODE_RESTRICTIONS: readonly string[] = [
   'core.group',
   'core.lock',
   'core.manage-layers',
+  'core.rename',
   'core.edit.assets',
   'core.manage-grid',
   'core.manage-canvas',

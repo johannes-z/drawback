@@ -147,7 +147,11 @@ function orderCommand(
   };
 }
 
+/** Two Escapes within this window leave zen mode, like VS Code. */
+const ZEN_EXIT_WINDOW = 500;
+
 export function builtinCommands(): readonly CommandDefinition[] {
+  let lastCancel = Number.NEGATIVE_INFINITY;
   return [
     {
       id: 'core.undo',
@@ -305,6 +309,15 @@ export function builtinCommands(): readonly CommandDefinition[] {
       id: 'core.cancel',
       label: 'Cancel',
       run: (_args, { editor }) => {
+        const now = Date.now();
+        const twice = now - lastCancel < ZEN_EXIT_WINDOW;
+        lastCancel = twice ? Number.NEGATIVE_INFINITY : now;
+
+        if (twice && editor.modes.presentation().zen) {
+          editor.modes.setPresentation({ zen: false });
+          return;
+        }
+
         if (editor.interactions.cancel()) {
           return;
         }
