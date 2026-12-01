@@ -680,9 +680,84 @@
     gap: var(--db-space-2);
   }
 
+  .db-editor .db-range > span {
+    min-width: 4ch;
+    text-align: right;
+    color: var(--db-color-text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
   .db-editor .db-range input {
+    --db-range-track: linear-gradient(
+      to right,
+      var(--db-color-primary) 0 var(--db-range-fill, 100%),
+      var(--db-color-surface-hover) var(--db-range-fill, 100%) 100%
+    );
     flex: 1;
-    accent-color: var(--db-color-primary);
+    min-width: 0;
+    height: 20px;
+    margin: 0;
+    background: transparent;
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+  }
+
+  .db-editor .db-range input:focus {
+    outline: none;
+  }
+
+  .db-editor .db-range input::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 999px;
+    background: var(--db-range-track);
+  }
+
+  .db-editor .db-range input::-moz-range-track {
+    height: 4px;
+    border-radius: 999px;
+    background: var(--db-range-track);
+  }
+
+  .db-editor .db-range input::-webkit-slider-thumb {
+    width: 14px;
+    height: 14px;
+    margin-top: -5px;
+    border: 2px solid var(--db-color-primary);
+    border-radius: 50%;
+    background: var(--db-color-surface);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    transition: transform 0.1s ease, box-shadow 0.1s ease;
+    -webkit-appearance: none;
+  }
+
+  .db-editor .db-range input::-moz-range-thumb {
+    box-sizing: border-box;
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--db-color-primary);
+    border-radius: 50%;
+    background: var(--db-color-surface);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    transition: transform 0.1s ease, box-shadow 0.1s ease;
+  }
+
+  .db-editor .db-range input:hover::-webkit-slider-thumb,
+  .db-editor .db-range input:active::-webkit-slider-thumb {
+    transform: scale(1.15);
+  }
+
+  .db-editor .db-range input:hover::-moz-range-thumb,
+  .db-editor .db-range input:active::-moz-range-thumb {
+    transform: scale(1.15);
+  }
+
+  .db-editor .db-range input:focus-visible::-webkit-slider-thumb {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--db-color-focus) 40%, transparent);
+  }
+
+  .db-editor .db-range input:focus-visible::-moz-range-thumb {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--db-color-focus) 40%, transparent);
   }
 
   .db-editor .db-geometry {

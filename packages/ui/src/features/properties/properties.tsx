@@ -8,7 +8,7 @@ import {
   useSelectedElements,
   useStyleSummary,
 } from '@drawback/react';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { GeometryFields } from './geometry-fields.js';
 import { LinearProperties } from './linear-properties.js';
 import { LINK_COMMAND } from '../../lib/commands.js';
@@ -157,6 +157,7 @@ function OpacityField({ elements }: { readonly elements: readonly ElementRecord[
         max={100}
         step={10}
         value={value ?? 100}
+        style={{ '--db-range-fill': `${value ?? 100}%` } as CSSProperties}
         aria-label={t('properties.opacity')}
         data-testid="opacity"
         onChange={(event) => commit(Number(event.target.value))}
