@@ -105,8 +105,15 @@ function Layout({
   const mode = useMode();
   const selection = useSelection();
   const tool = useActiveTool();
+  // A drawing tool with style options (the frame tool has none, so it shows no empty panel).
   const drawingTool = useEditorValue(
-    (editor) => editor.elements.definitionOf(editor.tools.active()) !== undefined,
+    (editor) => {
+      const active = editor.tools.active();
+      return (
+        editor.elements.definitionOf(active) !== undefined &&
+        editor.styles.supportedKeys(active).length > 0
+      );
+    },
     {
       events: ['tool.change'],
     },
@@ -192,7 +199,9 @@ function Layout({
                         <MinimapComponent
                           {...(minimapRenderers === undefined && canvas?.renderers === undefined
                             ? {}
-                            : { renderers: minimapRenderers ?? canvas?.renderers })}
+                            : {
+                                renderers: minimapRenderers ?? canvas?.renderers,
+                              })}
                         />
                       ),
                     }

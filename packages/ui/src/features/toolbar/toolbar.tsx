@@ -156,10 +156,16 @@ export function Toolbar({ start, end }: ToolbarProps): ReactNode {
   const { t, registry, isHidden } = useUi();
   const available = tools.filter((tool) => tool.available && !isHidden(`tool:${tool.id}`));
   const ordered = byOrder(
-    available.map((tool, index) => ({ id: tool.id, order: TOOL_ORDER[tool.id] ?? 800 + index, tool })),
+    available.map((tool, index) => ({
+      id: tool.id,
+      order: TOOL_ORDER[tool.id] ?? 800 + index,
+      tool,
+    })),
   );
   const visible = ordered.filter((entry) => entry.order < OVERFLOW_ORDER);
-  const overflow = ordered.filter((entry) => entry.order >= OVERFLOW_ORDER).map((entry) => entry.tool);
+  const overflow = ordered
+    .filter((entry) => entry.order >= OVERFLOW_ORDER)
+    .map((entry) => entry.tool);
   const entries = byOrder([
     ...visible.map(({ id, order, tool }) => ({
       id,
