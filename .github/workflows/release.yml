@@ -1,16 +1,28 @@
 name: Release
 
-# With pending changesets on main, opens (or updates) a "chore: release" pull request that bumps
-# the versions and writes the changelogs. Merging that pull request publishes the new versions
-# to npm, tags them and creates GitHub releases.
+# Release candidates (automatic): after CI passed on a push to main, pending changesets are
+# published as X.Y.Z-rc.<datetime> under the npm dist-tag `rc`, never `latest`. Nothing is
+# committed; the version only exists in the workflow's checkout.
 #
-# Runs only after CI passed on a push to main, and only for the commit that is still main's
-# tip: npm versions cannot be overwritten, so nothing is published from an unverified commit.
+# Stable releases (manual): run this workflow from the Actions tab with the version to release
+# (or leave it empty for the version the changesets give). It opens a "chore: release vX.Y.Z"
+# pull request with the bumped versions and changelogs. Merging it lets the next CI run on main
+# publish X.Y.Z to `latest`, tag it and create GitHub releases.
+#
+# Both paths publish from this file on purpose: npm trusted publishing trusts release.yml of
+# johannes-z/drawback, so no npm token is stored. Publishing only runs for the commit CI verified
+# while it is still main's tip, because npm versions cannot be overwritten.
 on:
   workflow_run:
     workflows: [CI]
     types: [completed]
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, for example 0.3.0. Leave empty to use the version the changesets give.
+        required: false
+        type: string
 
 concurrency:
   group: ${{ github.workflow }}
@@ -19,20 +31,17 @@ concurrency:
 permissions:
   contents: write
   pull-requests: write
-  # npm trusted publishing (no npm token: npm signs in with the workflow's OIDC identity) and
-  # provenance. npmjs.com trusts .github/workflows/release.yml of johannes-z/drawback.
   id-token: write
 
 jobs:
-  release:
-    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+  publish:
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:
           ref: main
-      # A newer commit landed after the one CI verified: its own CI run will release it.
       - id: current
         run: |
           if [ "$(git rev-parse HEAD)" = "${{ github.event.workflow_run.head_sha }}" ]; then
@@ -41,6 +50,9 @@ jobs:
             echo "main moved past ${{ github.event.workflow_run.head_sha }}; skipping."
           fi
       - if: steps.current.outputs.verified == 'true'
+        id: pending
+        run: echo "count=$(find .changeset -maxdepth 1 -name '*.md' ! -name README.md | wc -l)" >> "$GITHUB_OUTPUT"
+      - if: steps.current.outputs.verified == 'true'
         uses: ./.github/actions/setup
       # npm 11.5+ (Node 24) publishes with provenance and supports trusted publishing.
       - if: steps.current.outputs.verified == 'true'
@@ -48,18 +60,56 @@ jobs:
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
-          # Bun manages dependencies; setup-node must not try to cache an npm/pnpm/yarn store.
           package-manager-cache: false
-      - if: steps.current.outputs.verified == 'true'
+      # Pending changesets: a release candidate of what the next release would contain.
+      - if: steps.current.outputs.verified == 'true' && steps.pending.outputs.count != '0'
+        run: bun run release:rc
+      # No pending changesets: a merged release pull request left versions that npm does not have
+      # yet. `bun run release` publishes them (and skips versions already on npm); the action
+      # pushes the git tags and creates the GitHub releases.
+      - if: steps.current.outputs.verified == 'true' && steps.pending.outputs.count == '0'
         uses: changesets/action@v1
         with:
-          version: bun run version-packages
           publish: bun run release
-          commit: 'chore: release'
-          title: 'chore: release'
           createGithubReleases: true
         env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  prepare:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
           # Pushes made with the default GITHUB_TOKEN start no workflows, so CI would never run
-          # on the release pull request and a required CI check would block it. A RELEASE_TOKEN
-          # secret (fine-grained token: contents + pull requests read/write) avoids that.
-          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          # on the release pull request and its required check would block it. A RELEASE_TOKEN
+          # secret (fine-grained: contents + pull requests read/write) avoids that.
+          token: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+      - uses: ./.github/actions/setup
+      - name: Apply the changesets
+        run: |
+          if [ "$(find .changeset -maxdepth 1 -name '*.md' ! -name README.md | wc -l)" = "0" ]; then
+            echo "::error::There are no pending changesets to release."
+            exit 1
+          fi
+          bunx changeset version
+      - if: inputs.version != ''
+        run: bun scripts/set-release-version.ts "${{ inputs.version }}"
+      - name: Open the release pull request
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          bun install
+          version=$(node -p "require('./packages/core/package.json').version")
+          branch="release/v$version"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add -A
+          git commit -m "chore: release v$version"
+          git push --force origin "$branch"
+          gh pr create --base main --head "$branch" --title "chore: release v$version" \
+            --body "Releases v$version. Merging publishes it to npm (\`latest\`), tags it and creates GitHub releases. Review the versions and changelogs below." \
+            || echo "A pull request for $branch already exists; it now has the updated commit."

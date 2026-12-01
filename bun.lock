@@ -96,7 +96,7 @@
     },
     "packages/canvas": {
       "name": "@drawback/canvas",
-      "version": "2.0.0",
+      "version": "0.1.0",
       "dependencies": {
         "@drawback/core": "workspace:^",
         "perfect-freehand": "^1.2.3",
@@ -105,7 +105,7 @@
     },
     "packages/core": {
       "name": "@drawback/core",
-      "version": "2.0.0",
+      "version": "0.1.0",
       "dependencies": {
         "fractional-indexing": "^4.0.0",
         "rbush": "^4.0.1",
@@ -118,17 +118,17 @@
     },
     "packages/fonts": {
       "name": "@drawback/fonts",
-      "version": "2.0.0",
+      "version": "0.1.0",
       "devDependencies": {
         "@drawback/core": "workspace:*",
       },
       "peerDependencies": {
-        "@drawback/core": "workspace:^",
+        "@drawback/core": ">=0.1.0",
       },
     },
     "packages/react": {
       "name": "@drawback/react",
-      "version": "2.0.0",
+      "version": "0.1.0",
       "dependencies": {
         "@drawback/canvas": "workspace:^",
         "@drawback/core": "workspace:^",
@@ -147,7 +147,7 @@
     },
     "packages/ui": {
       "name": "@drawback/ui",
-      "version": "2.0.0",
+      "version": "0.1.0",
       "dependencies": {
         "@drawback/canvas": "workspace:^",
         "@drawback/core": "workspace:^",
