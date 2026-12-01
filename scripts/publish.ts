@@ -171,6 +171,8 @@ function changelogSection(directory: string, version: string): string {
   const end = body.indexOf('\n## ');
   const lines = (end < 0 ? body : body.slice(0, end))
     .replace(/^- Updated dependencies.*\n(?: {2}- .*\n?)*/gm, '')
+    // Release candidates list bumped dependencies as bare `- @scope/name@version` lines.
+    .replace(/^ *- @[\w.-]+\/[\w.-]+@\S+\n?/gm, '')
     .split('\n');
   // Drop headings left without entries, e.g. "Patch Changes" that only updated dependencies.
   const kept: string[] = [];
