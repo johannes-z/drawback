@@ -1394,7 +1394,7 @@ try {
       pan.push(performance.now() - start);
     }
 
-    const overlay = document.querySelector('[data-testid="editor-a"] .nx-overlay');
+    const overlay = document.querySelector('[data-testid="editor-a"] .db-overlay');
     let overlayMutations = 0;
     const observer = new MutationObserver((records) => {
       overlayMutations += records.length;

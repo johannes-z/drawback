@@ -61,7 +61,7 @@ function LinkInput({
         type="text"
         // oxlint-disable-next-line jsx-a11y/no-autofocus -- the editor opens on an explicit request.
         autoFocus
-        className={cx('nx-link-input', error && 'nx-invalid')}
+        className={cx('db-link-input', error && 'db-invalid')}
         value={draft}
         placeholder={t('link.placeholder')}
         aria-label={t('link.label')}
@@ -94,7 +94,7 @@ function LinkInput({
       />
       {error && (
         <p
-          className="nx-link-error"
+          className="db-link-error"
           role="alert"
         >
           {t('link.invalid')}
@@ -201,7 +201,7 @@ export function LinkEditor(): ReactNode {
   return (
     <div
       ref={ref}
-      className="nx-link-popover nx-island"
+      className="db-link-popover db-island"
       role="group"
       aria-label={t('link.label')}
       data-testid="link-editor"
@@ -221,7 +221,7 @@ export function LinkEditor(): ReactNode {
         <>
           {openable ? (
             <a
-              className="nx-link-url"
+              className="db-link-url"
               href={url}
               title={url}
               data-testid="link-url"
@@ -234,7 +234,7 @@ export function LinkEditor(): ReactNode {
             </a>
           ) : (
             <span
-              className="nx-link-url nx-inert"
+              className="db-link-url db-inert"
               title={url}
               data-testid="link-url"
             >

@@ -76,8 +76,8 @@ export function ExportDialog({ fileName = 'canvas' }: { readonly fileName?: stri
       testId="export-dialog"
       wide
     >
-      <div className="nx-export">
-        <div className="nx-export-preview">
+      <div className="db-export">
+        <div className="db-export-preview">
           {preview !== undefined && (
             <img
               src={preview.url}
@@ -86,8 +86,8 @@ export function ExportDialog({ fileName = 'canvas' }: { readonly fileName?: stri
             />
           )}
         </div>
-        <div className="nx-fields">
-          <label className="nx-field">
+        <div className="db-fields">
+          <label className="db-field">
             <span>{t('export.format')}</span>
             <select
               value={format}
@@ -98,7 +98,7 @@ export function ExportDialog({ fileName = 'canvas' }: { readonly fileName?: stri
               <option value="svg">SVG</option>
             </select>
           </label>
-          <label className="nx-check">
+          <label className="db-check">
             <input
               type="checkbox"
               checked={onlySelected}
@@ -107,7 +107,7 @@ export function ExportDialog({ fileName = 'canvas' }: { readonly fileName?: stri
             />
             {t('export.selectionOnly')}
           </label>
-          <label className="nx-check">
+          <label className="db-check">
             <input
               type="checkbox"
               checked={background}
@@ -116,7 +116,7 @@ export function ExportDialog({ fileName = 'canvas' }: { readonly fileName?: stri
             />
             {t('export.background')}
           </label>
-          <label className="nx-check">
+          <label className="db-check">
             <input
               type="checkbox"
               checked={grid}
@@ -124,7 +124,7 @@ export function ExportDialog({ fileName = 'canvas' }: { readonly fileName?: stri
             />
             {t('export.grid')}
           </label>
-          <label className="nx-field">
+          <label className="db-field">
             <span>{t('export.scale')}</span>
             <select
               value={scale}
@@ -136,7 +136,7 @@ export function ExportDialog({ fileName = 'canvas' }: { readonly fileName?: stri
               <option value={3}>3×</option>
             </select>
           </label>
-          <label className="nx-field">
+          <label className="db-field">
             <span>{t('export.padding')}</span>
             <input
               type="number"
@@ -147,11 +147,11 @@ export function ExportDialog({ fileName = 'canvas' }: { readonly fileName?: stri
             />
           </label>
           {preview !== undefined && preview.warnings > 0 && (
-            <p className="nx-caption">{t('export.warnings', { count: preview.warnings })}</p>
+            <p className="db-caption">{t('export.warnings', { count: preview.warnings })}</p>
           )}
           <button
             type="button"
-            className="nx-primary"
+            className="db-primary"
             data-testid="export-download"
             onClick={() => void save()}
           >

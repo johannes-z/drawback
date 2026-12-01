@@ -37,9 +37,9 @@ export function Swatch({ color }: { readonly color: string | undefined }): React
   return (
     <span
       className={cx(
-        'nx-swatch',
-        color === 'transparent' && 'nx-swatch-transparent',
-        color === undefined && 'nx-swatch-mixed',
+        'db-swatch',
+        color === 'transparent' && 'db-swatch-transparent',
+        color === undefined && 'db-swatch-mixed',
       )}
       style={color === undefined || color === 'transparent' ? undefined : { background: color }}
     />
@@ -124,19 +124,19 @@ export function ColorPicker({ label, value, kind, onChange }: ColorPickerProps):
       root.current.contains(focused) &&
       !(focused instanceof HTMLInputElement)
     ) {
-      root.current.querySelector<HTMLElement>('.nx-color-grid [aria-checked="true"]')?.focus();
+      root.current.querySelector<HTMLElement>('.db-color-grid [aria-checked="true"]')?.focus();
     }
   }, [activeFamily]);
 
   return (
     <div
       ref={root}
-      className="nx-color-picker"
+      className="db-color-picker"
     >
-      <h4 className="nx-color-picker-title">{label}</h4>
-      <span className="nx-caption">{t('color.colors')}</span>
+      <h4 className="db-color-picker-title">{label}</h4>
+      <span className="db-caption">{t('color.colors')}</span>
       <div
-        className="nx-color-grid"
+        className="db-color-grid"
         role="radiogroup"
         aria-label={t('color.colors')}
       >
@@ -150,28 +150,28 @@ export function ColorPicker({ label, value, kind, onChange }: ColorPickerProps):
               aria-checked={active?.family === family}
               aria-label={`${t(`color.name.${family}`)} (${key.toUpperCase()})`}
               title={`${t(`color.name.${family}`)} — ${key.toUpperCase()}`}
-              className={cx('nx-color-cell', isDarkColor(color) && 'nx-on-dark')}
+              className={cx('db-color-cell', isDarkColor(color) && 'db-on-dark')}
               data-testid={`color-${family}`}
               data-autofocus={active?.family === family ? '' : undefined}
               onClick={() => onChange(color)}
             >
               <Swatch color={color} />
-              <span className="nx-color-key">{key}</span>
+              <span className="db-color-key">{key}</span>
             </button>
           );
         })}
       </div>
-      <span className="nx-caption">{t('color.shades')}</span>
+      <span className="db-caption">{t('color.shades')}</span>
       {shades.length === 0 ? (
         <p
-          className="nx-color-no-shades"
+          className="db-color-no-shades"
           data-testid="color-no-shades"
         >
           {t('color.noShades')}
         </p>
       ) : (
         <div
-          className="nx-color-shades"
+          className="db-color-shades"
           role="radiogroup"
           aria-label={t('color.shades')}
         >
@@ -183,18 +183,18 @@ export function ColorPicker({ label, value, kind, onChange }: ColorPickerProps):
               aria-checked={active?.shade === index}
               aria-label={`${t('color.shade', { index: index + 1 })} (Shift+${index + 1})`}
               title={`${t('color.shade', { index: index + 1 })} — Shift+${index + 1}`}
-              className={cx('nx-color-cell', isDarkColor(color) && 'nx-on-dark')}
+              className={cx('db-color-cell', isDarkColor(color) && 'db-on-dark')}
               data-testid={`color-shade-${index + 1}`}
               onClick={() => onChange(color)}
             >
               <Swatch color={color} />
-              <span className="nx-color-key">⇧{index + 1}</span>
+              <span className="db-color-key">⇧{index + 1}</span>
             </button>
           ))}
         </div>
       )}
-      <span className="nx-caption">{t('color.hex')}</span>
-      <div className="nx-color-hex">
+      <span className="db-caption">{t('color.hex')}</span>
+      <div className="db-color-hex">
         <span aria-hidden>#</span>
         <input
           type="text"
@@ -289,7 +289,7 @@ export function ColorField({
   const anchor = useRef<HTMLButtonElement>(null);
   return (
     <div
-      className="nx-color-field"
+      className="db-color-field"
       data-testid={testId}
     >
       <Choice
@@ -304,13 +304,13 @@ export function ColorField({
         onChange={onChange}
       />
       <span
-        className="nx-color-divider"
+        className="db-color-divider"
         aria-hidden
       />
       <button
         ref={anchor}
         type="button"
-        className="nx-choice-option nx-swatch-option nx-color-current"
+        className="db-choice-option db-swatch-option db-color-current"
         aria-label={t('color.open', { label })}
         title={t('color.open', { label })}
         aria-haspopup="dialog"

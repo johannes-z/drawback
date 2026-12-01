@@ -121,10 +121,10 @@ export function FontPicker({ value, onChange }: FontPickerProps): ReactNode {
 
   return (
     <div
-      className="nx-font-picker"
+      className="db-font-picker"
       data-testid="font-picker-panel"
     >
-      <label className="nx-font-search">
+      <label className="db-font-search">
         <Icon name="search" />
         <input
           type="search"
@@ -163,11 +163,11 @@ export function FontPicker({ value, onChange }: FontPickerProps): ReactNode {
       <div
         ref={list}
         id={listId}
-        className="nx-font-list"
+        className="db-font-list"
         role="listbox"
         aria-label={t('properties.fontFamily')}
       >
-        {entries.length === 0 && <p className="nx-font-empty">{t('font.none')}</p>}
+        {entries.length === 0 && <p className="db-font-empty">{t('font.none')}</p>}
         {sections.map((section) => {
           const items = entries
             .map((entry, index) => ({ entry, index }))
@@ -184,7 +184,7 @@ export function FontPicker({ value, onChange }: FontPickerProps): ReactNode {
               aria-label={section.title}
             >
               <div
-                className="nx-font-section"
+                className="db-font-section"
                 aria-hidden
               >
                 {section.title}
@@ -196,9 +196,9 @@ export function FontPicker({ value, onChange }: FontPickerProps): ReactNode {
                   role="option"
                   aria-selected={entry.id === value}
                   className={cx(
-                    'nx-font-option',
-                    index === active && 'nx-active',
-                    entry.id === value && 'nx-selected',
+                    'db-font-option',
+                    index === active && 'db-active',
+                    entry.id === value && 'db-selected',
                   )}
                   data-index={index}
                   data-testid={`font-option-${entry.id}`}
@@ -246,7 +246,7 @@ export function FontFamilyField({ value, onChange, testId }: FontFamilyFieldProp
       : t('font.current', { name: fontName(editor.fonts.get(value), t, value) });
   return (
     <div
-      className="nx-color-field"
+      className="db-color-field"
       data-testid={testId}
     >
       <Choice
@@ -260,13 +260,13 @@ export function FontFamilyField({ value, onChange, testId }: FontFamilyFieldProp
         onChange={onChange}
       />
       <span
-        className="nx-color-divider"
+        className="db-color-divider"
         aria-hidden
       />
       <button
         ref={anchor}
         type="button"
-        className="nx-choice-option nx-choice-square"
+        className="db-choice-option db-choice-square"
         aria-label={title}
         title={title}
         aria-haspopup="dialog"

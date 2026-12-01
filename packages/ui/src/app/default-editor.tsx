@@ -150,12 +150,12 @@ function Layout({
   return (
     <EditorView
       options={canvasOptions}
-      className="nx-canvas"
+      className="db-canvas"
       {...(onMount === undefined ? {} : { onMount })}
     >
-      <div className="nx-overlay">
-        <div className="nx-top">
-          <div className="nx-top-left">
+      <div className="db-overlay">
+        <div className="db-top">
+          <div className="db-top-left">
             {show('mainMenu') && !zen && (
               <Menu
                 {...(slots.mainMenuItems === undefined ? {} : { items: slots.mainMenuItems })}
@@ -166,7 +166,7 @@ function Layout({
           {show('toolbar') && (
             <ToolbarComponent {...{ start: slots.toolbarStart, end: slots.toolbarEnd }} />
           )}
-          <div className="nx-top-right">
+          <div className="db-top-right">
             {slots.topRight}
             {show('layers') && !zen && (
               <IconButton
@@ -179,14 +179,14 @@ function Layout({
             )}
           </div>
         </div>
-        <div className="nx-middle">
-          <div className="nx-side nx-side-start">{showProperties && <Properties />}</div>
-          <div className="nx-side nx-side-end">
+        <div className="db-middle">
+          <div className="db-side db-side-start">{showProperties && <Properties />}</div>
+          <div className="db-side db-side-end">
             {layersOpen && <Layers onClose={() => setOpen('layers', false)} />}
           </div>
         </div>
-        <div className="nx-bottom">
-          <div className="nx-bottom-left">
+        <div className="db-bottom">
+          <div className="db-bottom-left">
             {!zen && show('zoom') && (
               <Zoom
                 {...(show('minimap')
@@ -204,18 +204,18 @@ function Layout({
             )}
             {!zen && !viewing && show('undoRedo') && <History />}
             {!zen && show('grid') && (
-              <Island className="nx-row">
+              <Island className="db-row">
                 <GridControls />
               </Island>
             )}
             {slots.bottomLeft}
           </div>
-          <div className="nx-bottom-center">
+          <div className="db-bottom-center">
             {show('scrollToContent') && <ScrollToContent />}
             {zen && (
               <button
                 type="button"
-                className="nx-pill"
+                className="db-pill"
                 data-testid="exit-zen"
                 onClick={() => editor.modes.setPresentation({ zen: false })}
               >
@@ -223,10 +223,10 @@ function Layout({
               </button>
             )}
           </div>
-          <div className="nx-bottom-right">
+          <div className="db-bottom-right">
             {slots.bottomRight}
             {!zen && show('help') && (
-              <Island className="nx-row">
+              <Island className="db-row">
                 <IconButton
                   icon="help"
                   label={t('menu.shortcuts')}
@@ -315,7 +315,7 @@ export function DefaultEditor({
 }
 
 /**
- * Scoped root element for UI components: carries the theme, direction and the `.nx-editor`
+ * Scoped root element for UI components: carries the theme, direction and the `.db-editor`
  * class all styles are scoped to. Opens the shortcut reference on `?`.
  */
 export function EditorRoot({
@@ -360,10 +360,10 @@ export function EditorRoot({
         setElement(node);
         ref?.(node);
       }}
-      className={cx('nx-editor', className)}
+      className={cx('db-editor', className)}
       data-theme={theme}
       dir={dir}
-      data-testid="nx-editor"
+      data-testid="db-editor"
     >
       {children}
     </div>

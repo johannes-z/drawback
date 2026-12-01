@@ -38,7 +38,7 @@ registry.toolbar.register({
   render: () => (
     <button
       type="button"
-      className="nx-icon-button"
+      className="db-icon-button"
       aria-label="Drop a pin"
       title="Drop a pin"
       data-testid="tool-example-pin"
@@ -84,7 +84,7 @@ function App(): ReactNode {
               topRight: (
                 <button
                   type="button"
-                  className="nx-pill"
+                  className="db-pill"
                   data-testid="toggle-second"
                   onClick={() => setSecond((value) => !value)}
                 >

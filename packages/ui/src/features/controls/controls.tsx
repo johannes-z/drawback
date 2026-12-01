@@ -23,7 +23,7 @@ export function UndoRedo(): ReactNode {
   const redo = useCommand('core.redo');
   return (
     <Island
-      className="nx-row"
+      className="db-row"
       testId="undo-redo"
     >
       <IconButton
@@ -106,16 +106,16 @@ export function ZoomControls({ minimap }: ZoomControlsProps = {}): ReactNode {
     },
   ];
   return (
-    <div className="nx-zoom">
-      {minimapOpen && <div className="nx-minimap-card">{minimap}</div>}
+    <div className="db-zoom">
+      {minimapOpen && <div className="db-minimap-card">{minimap}</div>}
       <Island
-        className="nx-row"
+        className="db-row"
         testId="zoom-controls"
       >
         <button
           ref={anchor}
           type="button"
-          className="nx-zoom-level"
+          className="db-zoom-level"
           aria-haspopup="menu"
           aria-expanded={menuOpen}
           aria-label={`${t('zoom.menu')} (${t('zoom.level', { percent })})`}
@@ -131,7 +131,7 @@ export function ZoomControls({ minimap }: ZoomControlsProps = {}): ReactNode {
             label={t('minimap.toggle')}
             pressed={minimapOpen}
             onClick={() => setOpen('minimap', !minimapOpen)}
-            className="nx-minimap-toggle"
+            className="db-minimap-toggle"
             testId="minimap-toggle"
           />
         )}
@@ -211,7 +211,7 @@ export function ScrollToContent(): ReactNode {
   return (
     <button
       type="button"
-      className="nx-pill"
+      className="db-pill"
       onClick={() => void scrollToContent(editor)}
       data-testid="scroll-to-content"
     >

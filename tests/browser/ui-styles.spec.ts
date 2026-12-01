@@ -173,7 +173,7 @@ test('text controls: color first, font family quick picks and picker, font size 
   );
   await select(page, [id]);
   const panel = editorA(page).getByTestId('properties-panel');
-  const titles = await panel.locator('.nx-section-title').allTextContents();
+  const titles = await panel.locator('.db-section-title').allTextContents();
   expect(titles[0]).toBe('Text color');
 
   const family = panel.getByTestId('font-family');

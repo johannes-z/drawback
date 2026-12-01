@@ -215,7 +215,7 @@ function App(): ReactNode {
                 <ContextMenu />
               </EditorRoot>
               <aside
-                className="host-sidebar nx-editor"
+                className="host-sidebar db-editor"
                 data-theme="light"
                 data-testid="host-sidebar"
               >

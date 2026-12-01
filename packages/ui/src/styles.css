@@ -1,267 +1,267 @@
 @layer drawback {
-  .nx-editor {
-    --nx-color-surface: #ffffff;
-    --nx-color-surface-muted: #f1f3f5;
-    --nx-color-surface-hover: #e9ecef;
-    --nx-color-text: #1b1b1f;
-    --nx-color-text-muted: #6c727f;
-    --nx-color-border: #e1e3e8;
-    --nx-color-primary: #4263eb;
+  .db-editor {
+    --db-color-surface: #ffffff;
+    --db-color-surface-muted: #f1f3f5;
+    --db-color-surface-hover: #e9ecef;
+    --db-color-text: #1b1b1f;
+    --db-color-text-muted: #6c727f;
+    --db-color-border: #e1e3e8;
+    --db-color-primary: #4263eb;
     /* Hover shades follow the primary color, so hosts that override it get matching hovers. */
-    --nx-color-primary-hover: color-mix(in srgb, var(--nx-color-primary) 82%, #000000);
-    --nx-color-primary-soft: #e0e7ff;
-    --nx-color-primary-soft-hover: color-mix(
+    --db-color-primary-hover: color-mix(in srgb, var(--db-color-primary) 82%, #000000);
+    --db-color-primary-soft: #e0e7ff;
+    --db-color-primary-soft-hover: color-mix(
       in srgb,
-      var(--nx-color-primary-soft) 82%,
-      var(--nx-color-primary)
+      var(--db-color-primary-soft) 82%,
+      var(--db-color-primary)
     );
-    --nx-color-on-primary: #ffffff;
-    --nx-color-danger: #e03131;
-    --nx-color-link: #1971c2;
-    --nx-color-focus: #5c7cfa;
-    --nx-color-backdrop: rgba(18, 18, 22, 0.35);
-    --nx-color-bar: #ececf4;
-    --nx-color-bar-hover: #e0dfee;
-    --nx-color-bar-active: #e0dfff;
-    --nx-color-bar-outline: #a5c8ff;
-    --nx-shadow-island: 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.08);
-    --nx-radius: 10px;
-    --nx-radius-small: 6px;
-    --nx-font-ui: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-    --nx-font-size: 13px;
-    --nx-space-1: 4px;
-    --nx-space-2: 8px;
-    --nx-space-3: 12px;
-    --nx-space-4: 16px;
-    --nx-button-size: 34px;
-    --nx-panel-width: 228px;
+    --db-color-on-primary: #ffffff;
+    --db-color-danger: #e03131;
+    --db-color-link: #1971c2;
+    --db-color-focus: #5c7cfa;
+    --db-color-backdrop: rgba(18, 18, 22, 0.35);
+    --db-color-bar: #ececf4;
+    --db-color-bar-hover: #e0dfee;
+    --db-color-bar-active: #e0dfff;
+    --db-color-bar-outline: #a5c8ff;
+    --db-shadow-island: 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.08);
+    --db-radius: 10px;
+    --db-radius-small: 6px;
+    --db-font-ui: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    --db-font-size: 13px;
+    --db-space-1: 4px;
+    --db-space-2: 8px;
+    --db-space-3: 12px;
+    --db-space-4: 16px;
+    --db-button-size: 34px;
+    --db-panel-width: 228px;
 
     position: relative;
     width: 100%;
     height: 100%;
     overflow: hidden;
     container-type: size;
-    container-name: nx-editor;
-    color: var(--nx-color-text);
-    font-family: var(--nx-font-ui);
-    font-size: var(--nx-font-size);
+    container-name: db-editor;
+    color: var(--db-color-text);
+    font-family: var(--db-font-ui);
+    font-size: var(--db-font-size);
     line-height: 1.4;
     isolation: isolate;
   }
 
-  .nx-editor[data-theme='dark'] {
-    --nx-color-surface: #232329;
-    --nx-color-surface-muted: #2e2e36;
-    --nx-color-surface-hover: #383842;
-    --nx-color-text: #e8e8ee;
-    --nx-color-text-muted: #9a9aa6;
-    --nx-color-border: #3a3a44;
-    --nx-color-primary: #91a7ff;
-    --nx-color-primary-hover: color-mix(in srgb, var(--nx-color-primary) 82%, #ffffff);
-    --nx-color-primary-soft: #343a5c;
-    --nx-color-primary-soft-hover: color-mix(
+  .db-editor[data-theme='dark'] {
+    --db-color-surface: #232329;
+    --db-color-surface-muted: #2e2e36;
+    --db-color-surface-hover: #383842;
+    --db-color-text: #e8e8ee;
+    --db-color-text-muted: #9a9aa6;
+    --db-color-border: #3a3a44;
+    --db-color-primary: #91a7ff;
+    --db-color-primary-hover: color-mix(in srgb, var(--db-color-primary) 82%, #ffffff);
+    --db-color-primary-soft: #343a5c;
+    --db-color-primary-soft-hover: color-mix(
       in srgb,
-      var(--nx-color-primary-soft) 82%,
-      var(--nx-color-primary)
+      var(--db-color-primary-soft) 82%,
+      var(--db-color-primary)
     );
-    --nx-color-on-primary: #121212;
-    --nx-color-danger: #ff8787;
-    --nx-color-link: #74c0fc;
-    --nx-color-focus: #91a7ff;
-    --nx-color-backdrop: rgba(0, 0, 0, 0.5);
-    --nx-color-bar: #2e2d39;
-    --nx-color-bar-hover: #3a3946;
-    --nx-color-bar-active: #403e6a;
-    --nx-color-bar-outline: #5c7cfa;
-    --nx-shadow-island: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 16px rgba(0, 0, 0, 0.35);
+    --db-color-on-primary: #121212;
+    --db-color-danger: #ff8787;
+    --db-color-link: #74c0fc;
+    --db-color-focus: #91a7ff;
+    --db-color-backdrop: rgba(0, 0, 0, 0.5);
+    --db-color-bar: #2e2d39;
+    --db-color-bar-hover: #3a3946;
+    --db-color-bar-active: #403e6a;
+    --db-color-bar-outline: #5c7cfa;
+    --db-shadow-island: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 16px rgba(0, 0, 0, 0.35);
     color-scheme: dark;
   }
 
-  .nx-editor *,
-  .nx-editor *::before,
-  .nx-editor *::after {
+  .db-editor *,
+  .db-editor *::before,
+  .db-editor *::after {
     box-sizing: border-box;
   }
 
-  .nx-editor .nx-canvas {
+  .db-editor .db-canvas {
     position: absolute;
     inset: 0;
   }
 
-  .nx-editor .nx-overlay {
+  .db-editor .db-overlay {
     position: absolute;
     inset: 0;
     z-index: 10;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    gap: var(--nx-space-2);
-    padding: var(--nx-space-3);
+    gap: var(--db-space-2);
+    padding: var(--db-space-3);
     pointer-events: none;
   }
 
-  .nx-editor .nx-overlay > * > * > *,
-  .nx-editor .nx-top > *,
-  .nx-editor .nx-island,
-  .nx-editor .nx-pill {
+  .db-editor .db-overlay > * > * > *,
+  .db-editor .db-top > *,
+  .db-editor .db-island,
+  .db-editor .db-pill {
     pointer-events: auto;
   }
 
-  .nx-editor .nx-top-left > *,
-  .nx-editor .nx-top-right > *,
-  .nx-editor .nx-bottom-left > *,
-  .nx-editor .nx-bottom-right > *,
-  .nx-editor .nx-bottom-center > * {
+  .db-editor .db-top-left > *,
+  .db-editor .db-top-right > *,
+  .db-editor .db-bottom-left > *,
+  .db-editor .db-bottom-right > *,
+  .db-editor .db-bottom-center > * {
     pointer-events: auto;
   }
 
-  .nx-editor .nx-top,
-  .nx-editor .nx-bottom {
+  .db-editor .db-top,
+  .db-editor .db-bottom {
     display: grid;
     grid-template-columns: 1fr auto 1fr;
     align-items: flex-start;
-    gap: var(--nx-space-2);
+    gap: var(--db-space-2);
     pointer-events: none;
   }
 
-  .nx-editor .nx-bottom {
+  .db-editor .db-bottom {
     align-items: flex-end;
   }
 
-  .nx-editor .nx-top-left,
-  .nx-editor .nx-bottom-left {
+  .db-editor .db-top-left,
+  .db-editor .db-bottom-left {
     display: flex;
-    gap: var(--nx-space-2);
+    gap: var(--db-space-2);
     align-items: flex-end;
     justify-self: start;
   }
 
-  .nx-editor .nx-top-left {
+  .db-editor .db-top-left {
     align-items: flex-start;
   }
 
-  .nx-editor .nx-top-right,
-  .nx-editor .nx-bottom-right {
+  .db-editor .db-top-right,
+  .db-editor .db-bottom-right {
     display: flex;
-    gap: var(--nx-space-2);
+    gap: var(--db-space-2);
     align-items: flex-start;
     justify-self: end;
   }
 
-  .nx-editor .nx-bottom-right {
+  .db-editor .db-bottom-right {
     align-items: flex-end;
   }
 
-  .nx-editor .nx-bottom-center {
+  .db-editor .db-bottom-center {
     display: flex;
-    gap: var(--nx-space-2);
+    gap: var(--db-space-2);
     justify-content: center;
   }
 
-  .nx-editor .nx-top-right > .nx-icon-button,
-  .nx-editor .nx-top-left > .nx-anchor .nx-icon-button {
-    background: var(--nx-color-surface);
-    box-shadow: var(--nx-shadow-island);
+  .db-editor .db-top-right > .db-icon-button,
+  .db-editor .db-top-left > .db-anchor .db-icon-button {
+    background: var(--db-color-surface);
+    box-shadow: var(--db-shadow-island);
   }
 
-  .nx-editor .nx-middle {
+  .db-editor .db-middle {
     flex: 1;
     min-height: 0;
     display: flex;
     justify-content: space-between;
-    gap: var(--nx-space-2);
+    gap: var(--db-space-2);
     pointer-events: none;
   }
 
-  .nx-editor .nx-side {
+  .db-editor .db-side {
     display: flex;
     min-height: 0;
     max-height: 100%;
   }
 
-  .nx-editor .nx-side > * {
+  .db-editor .db-side > * {
     pointer-events: auto;
   }
 
-  .nx-editor .nx-island {
+  .db-editor .db-island {
     display: flex;
-    background: var(--nx-color-surface);
-    border-radius: var(--nx-radius);
-    box-shadow: var(--nx-shadow-island);
-    padding: var(--nx-space-1);
+    background: var(--db-color-surface);
+    border-radius: var(--db-radius);
+    box-shadow: var(--db-shadow-island);
+    padding: var(--db-space-1);
   }
 
-  .nx-editor .nx-row {
+  .db-editor .db-row {
     display: flex;
     align-items: center;
     gap: 2px;
   }
 
-  .nx-editor .nx-wrap {
+  .db-editor .db-wrap {
     flex-wrap: wrap;
   }
 
-  .nx-editor button {
+  .db-editor button {
     font: inherit;
     color: inherit;
   }
 
-  .nx-editor .nx-icon-button {
+  .db-editor .db-icon-button {
     position: relative;
     display: inline-grid;
     place-items: center;
-    width: var(--nx-button-size);
-    height: var(--nx-button-size);
+    width: var(--db-button-size);
+    height: var(--db-button-size);
     padding: 0;
     border: 0;
-    border-radius: var(--nx-radius-small);
+    border-radius: var(--db-radius-small);
     background: transparent;
     cursor: pointer;
   }
 
-  .nx-editor .nx-icon-button:hover:not(:disabled) {
-    background: var(--nx-color-surface-hover);
+  .db-editor .db-icon-button:hover:not(:disabled) {
+    background: var(--db-color-surface-hover);
   }
 
-  .nx-editor .nx-icon-button[aria-pressed='true'] {
-    background: var(--nx-color-primary-soft);
-    color: var(--nx-color-primary);
+  .db-editor .db-icon-button[aria-pressed='true'] {
+    background: var(--db-color-primary-soft);
+    color: var(--db-color-primary);
   }
 
   /* Hovering an active control darkens it, like Excalidraw. */
-  .nx-editor .nx-icon-button[aria-pressed='true']:hover:not(:disabled) {
-    background: var(--nx-color-primary-soft-hover);
+  .db-editor .db-icon-button[aria-pressed='true']:hover:not(:disabled) {
+    background: var(--db-color-primary-soft-hover);
   }
 
-  .nx-editor .nx-icon-button:disabled {
+  .db-editor .db-icon-button:disabled {
     opacity: 0.4;
     cursor: default;
   }
 
-  .nx-editor .nx-danger {
-    color: var(--nx-color-danger);
+  .db-editor .db-danger {
+    color: var(--db-color-danger);
   }
 
-  .nx-editor :focus-visible {
-    outline: 2px solid var(--nx-color-focus);
+  .db-editor :focus-visible {
+    outline: 2px solid var(--db-color-focus);
     outline-offset: 1px;
   }
 
   /* Toolbar shortcut hints: intentionally shown (Excalidraw hides them); keep. See CLAUDE.md. */
-  .nx-editor .nx-tool-key {
+  .db-editor .db-tool-key {
     position: absolute;
     right: 3px;
     bottom: 1px;
     font-size: 9px;
-    color: var(--nx-color-text-muted);
+    color: var(--db-color-text-muted);
     pointer-events: none;
   }
 
-  .nx-editor .nx-toolbar {
+  .db-editor .db-toolbar {
     justify-self: center;
   }
 
-  .nx-editor .nx-toolbar-items {
+  .db-editor .db-toolbar-items {
     display: flex;
     align-items: center;
     gap: 2px;
@@ -269,48 +269,48 @@
     justify-content: center;
   }
 
-  .nx-editor .nx-separator {
+  .db-editor .db-separator {
     flex: none;
     height: 1px;
-    margin: var(--nx-space-1) 0;
-    background: var(--nx-color-border);
+    margin: var(--db-space-1) 0;
+    background: var(--db-color-border);
   }
 
-  .nx-editor .nx-separator.nx-vertical {
+  .db-editor .db-separator.db-vertical {
     width: 1px;
     height: 20px;
-    margin: 0 var(--nx-space-1);
+    margin: 0 var(--db-space-1);
   }
 
-  .nx-editor .nx-bottom-left > .nx-island,
-  .nx-editor .nx-zoom > .nx-island {
-    height: calc(var(--nx-button-size) + 2px);
+  .db-editor .db-bottom-left > .db-island,
+  .db-editor .db-zoom > .db-island {
+    height: calc(var(--db-button-size) + 2px);
     padding: 1px;
     gap: 0;
     border-radius: 8px;
-    background: var(--nx-color-bar);
+    background: var(--db-color-bar);
     box-shadow: none;
   }
 
-  .nx-editor .nx-bottom-left > .nx-island .nx-icon-button,
-  .nx-editor .nx-zoom > .nx-island .nx-icon-button {
+  .db-editor .db-bottom-left > .db-island .db-icon-button,
+  .db-editor .db-zoom > .db-island .db-icon-button {
     border-radius: 7px;
   }
 
-  .nx-editor .nx-bottom-left > .nx-island .nx-icon-button:hover:not(:disabled),
-  .nx-editor .nx-zoom > .nx-island .nx-icon-button:hover:not(:disabled) {
-    background: var(--nx-color-bar-hover);
+  .db-editor .db-bottom-left > .db-island .db-icon-button:hover:not(:disabled),
+  .db-editor .db-zoom > .db-island .db-icon-button:hover:not(:disabled) {
+    background: var(--db-color-bar-hover);
   }
 
-  .nx-editor .nx-zoom {
+  .db-editor .db-zoom {
     position: relative;
     display: flex;
   }
 
-  .nx-editor .nx-zoom-level {
+  .db-editor .db-zoom-level {
     min-width: 60px;
-    height: var(--nx-button-size);
-    padding: 0 var(--nx-space-2);
+    height: var(--db-button-size);
+    padding: 0 var(--db-space-2);
     border: 0;
     border-radius: 7px;
     background: transparent;
@@ -318,262 +318,262 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .nx-editor .nx-zoom-level:hover,
-  .nx-editor .nx-zoom-level[aria-expanded='true'] {
-    background: var(--nx-color-bar-hover);
+  .db-editor .db-zoom-level:hover,
+  .db-editor .db-zoom-level[aria-expanded='true'] {
+    background: var(--db-color-bar-hover);
   }
 
-  .nx-editor .nx-zoom-level[aria-expanded='true'] {
-    background: var(--nx-color-bar-active);
+  .db-editor .db-zoom-level[aria-expanded='true'] {
+    background: var(--db-color-bar-active);
   }
 
-  .nx-editor .nx-zoom .nx-minimap-toggle[aria-pressed='true'] {
-    background: var(--nx-color-bar-active);
+  .db-editor .db-zoom .db-minimap-toggle[aria-pressed='true'] {
+    background: var(--db-color-bar-active);
     color: inherit;
-    box-shadow: inset 0 0 0 1px var(--nx-color-bar-outline);
+    box-shadow: inset 0 0 0 1px var(--db-color-bar-outline);
   }
 
-  .nx-editor .nx-minimap-card {
+  .db-editor .db-minimap-card {
     position: absolute;
     left: 0;
-    bottom: calc(100% + var(--nx-space-2));
+    bottom: calc(100% + var(--db-space-2));
   }
 
-  .nx-editor .nx-pill,
-  .nx-editor .nx-primary {
-    padding: var(--nx-space-2) var(--nx-space-3);
+  .db-editor .db-pill,
+  .db-editor .db-primary {
+    padding: var(--db-space-2) var(--db-space-3);
     border: 0;
     border-radius: 999px;
-    background: var(--nx-color-surface);
-    box-shadow: var(--nx-shadow-island);
+    background: var(--db-color-surface);
+    box-shadow: var(--db-shadow-island);
     cursor: pointer;
   }
 
-  .nx-editor .nx-primary {
-    border-radius: var(--nx-radius-small);
-    background: var(--nx-color-primary);
-    color: var(--nx-color-on-primary);
+  .db-editor .db-primary {
+    border-radius: var(--db-radius-small);
+    background: var(--db-color-primary);
+    color: var(--db-color-on-primary);
     box-shadow: none;
   }
 
-  .nx-editor .nx-link {
+  .db-editor .db-link {
     padding: 0;
     border: 0;
     background: none;
-    color: var(--nx-color-primary);
+    color: var(--db-color-primary);
     cursor: pointer;
     text-decoration: underline;
     font-size: 12px;
   }
 
-  .nx-editor .nx-properties,
-  .nx-editor .nx-layers {
+  .db-editor .db-properties,
+  .db-editor .db-layers {
     flex-direction: column;
-    width: var(--nx-panel-width);
+    width: var(--db-panel-width);
     max-height: 100%;
-    padding: var(--nx-space-2);
+    padding: var(--db-space-2);
   }
 
-  .nx-editor .nx-layers {
+  .db-editor .db-layers {
     width: 260px;
   }
 
-  .nx-editor .nx-scroll {
+  .db-editor .db-scroll {
     overflow: auto;
     min-height: 0;
   }
 
-  .nx-editor .nx-section {
-    padding: var(--nx-space-1) 0 var(--nx-space-2);
+  .db-editor .db-section {
+    padding: var(--db-space-1) 0 var(--db-space-2);
   }
 
-  .nx-editor .nx-section-title {
-    margin: 0 0 var(--nx-space-1);
+  .db-editor .db-section-title {
+    margin: 0 0 var(--db-space-1);
     font-size: 11px;
     font-weight: 600;
-    color: var(--nx-color-text-muted);
+    color: var(--db-color-text-muted);
   }
 
-  .nx-editor .nx-caption {
-    margin: 0 0 var(--nx-space-2);
-    color: var(--nx-color-text-muted);
+  .db-editor .db-caption {
+    margin: 0 0 var(--db-space-2);
+    color: var(--db-color-text-muted);
     font-size: 12px;
   }
 
-  .nx-editor .nx-choice {
+  .db-editor .db-choice {
     display: flex;
     flex-wrap: wrap;
     gap: 3px;
   }
 
-  .nx-editor .nx-choice-option {
+  .db-editor .db-choice-option {
     min-width: 30px;
     height: 30px;
-    padding: 0 var(--nx-space-2);
+    padding: 0 var(--db-space-2);
     border: 1px solid transparent;
-    border-radius: var(--nx-radius-small);
-    background: var(--nx-color-surface-muted);
+    border-radius: var(--db-radius-small);
+    background: var(--db-color-surface-muted);
     cursor: pointer;
     display: inline-grid;
     place-items: center;
     font-size: 12px;
   }
 
-  .nx-editor .nx-choice-option:hover:not(:disabled, [aria-checked='true']) {
-    background: var(--nx-color-surface-hover);
+  .db-editor .db-choice-option:hover:not(:disabled, [aria-checked='true']) {
+    background: var(--db-color-surface-hover);
   }
 
-  .nx-editor .nx-choice-option[aria-checked='true'],
-  .nx-editor .nx-choice-option[aria-pressed='true'] {
-    border-color: var(--nx-color-primary);
-    background: var(--nx-color-primary-soft);
+  .db-editor .db-choice-option[aria-checked='true'],
+  .db-editor .db-choice-option[aria-pressed='true'] {
+    border-color: var(--db-color-primary);
+    background: var(--db-color-primary-soft);
   }
 
-  .nx-editor .nx-choice-option[aria-checked='true']:hover:not(:disabled),
-  .nx-editor .nx-choice-option[aria-pressed='true']:hover:not(:disabled) {
-    background: var(--nx-color-primary-soft-hover);
+  .db-editor .db-choice-option[aria-checked='true']:hover:not(:disabled),
+  .db-editor .db-choice-option[aria-pressed='true']:hover:not(:disabled) {
+    background: var(--db-color-primary-soft-hover);
   }
 
-  .nx-editor .nx-choice-option:disabled {
+  .db-editor .db-choice-option:disabled {
     opacity: 0.5;
     cursor: default;
   }
 
-  .nx-editor .nx-swatch-option {
+  .db-editor .db-swatch-option {
     width: 26px;
     min-width: 26px;
     height: 26px;
     padding: 0;
   }
 
-  .nx-editor .nx-swatch {
+  .db-editor .db-swatch {
     width: 18px;
     height: 18px;
     border-radius: 4px;
-    border: 1px solid var(--nx-color-border);
+    border: 1px solid var(--db-color-border);
   }
 
   /* Transparent: a checkerboard, like Excalidraw. */
-  .nx-editor .nx-swatch-none,
-  .nx-editor .nx-swatch-transparent {
+  .db-editor .db-swatch-none,
+  .db-editor .db-swatch-transparent {
     background: repeating-conic-gradient(#d4d4d8 0 25%, #ffffff 0 50%) 0 0 / 8px 8px;
   }
 
   /* Mixed values across the selection. */
-  .nx-editor .nx-swatch-mixed {
+  .db-editor .db-swatch-mixed {
     background: repeating-linear-gradient(
       45deg,
-      var(--nx-color-surface-muted) 0 3px,
-      var(--nx-color-border) 3px 6px
+      var(--db-color-surface-muted) 0 3px,
+      var(--db-color-border) 3px 6px
     );
   }
 
-  .nx-editor .nx-color-field {
+  .db-editor .db-color-field {
     display: flex;
     align-items: center;
-    gap: var(--nx-space-1);
+    gap: var(--db-space-1);
   }
 
-  .nx-editor .nx-color-divider {
+  .db-editor .db-color-divider {
     align-self: stretch;
     width: 1px;
     margin: 4px 2px;
-    background: var(--nx-color-border);
+    background: var(--db-color-border);
   }
 
   /* Icon and glyph options (S, M, L, XL) are square, like the icon buttons. */
-  .nx-editor .nx-choice-square {
+  .db-editor .db-choice-square {
     width: 30px;
     padding: 0;
   }
 
-  .nx-editor .nx-choice-glyph {
+  .db-editor .db-choice-glyph {
     font-size: 13px;
     font-weight: 500;
     line-height: 1;
   }
 
   /* Font picker popover: quick search, fonts in the scene, then every other registered font. */
-  .nx-editor .nx-font-picker {
+  .db-editor .db-font-picker {
     display: flex;
     flex-direction: column;
     width: 228px;
     padding: 4px;
   }
 
-  .nx-editor .nx-font-search {
+  .db-editor .db-font-search {
     display: flex;
     align-items: center;
-    gap: var(--nx-space-2);
-    margin-bottom: var(--nx-space-1);
-    padding: 6px var(--nx-space-2) var(--nx-space-2);
-    border-bottom: 1px solid var(--nx-color-border);
-    color: var(--nx-color-text-muted);
+    gap: var(--db-space-2);
+    margin-bottom: var(--db-space-1);
+    padding: 6px var(--db-space-2) var(--db-space-2);
+    border-bottom: 1px solid var(--db-color-border);
+    color: var(--db-color-text-muted);
   }
 
-  .nx-editor .nx-font-search input {
+  .db-editor .db-font-search input {
     flex: 1;
     min-width: 0;
     border: 0;
     outline: 0;
     background: transparent;
-    color: var(--nx-color-text);
+    color: var(--db-color-text);
     font: inherit;
     font-size: 14px;
   }
 
-  .nx-editor .nx-font-search input::-webkit-search-cancel-button {
+  .db-editor .db-font-search input::-webkit-search-cancel-button {
     display: none;
   }
 
-  .nx-editor .nx-font-list {
+  .db-editor .db-font-list {
     max-height: 280px;
     overflow-y: auto;
     overscroll-behavior: contain;
   }
 
-  .nx-editor .nx-font-section {
-    padding: var(--nx-space-2) var(--nx-space-2) var(--nx-space-1);
-    color: var(--nx-color-text-muted);
+  .db-editor .db-font-section {
+    padding: var(--db-space-2) var(--db-space-2) var(--db-space-1);
+    color: var(--db-color-text-muted);
     font-size: 12px;
   }
 
-  .nx-editor .nx-font-option {
+  .db-editor .db-font-option {
     display: flex;
     align-items: center;
-    gap: var(--nx-space-2);
+    gap: var(--db-space-2);
     min-height: 32px;
-    padding: 0 var(--nx-space-2);
-    border-radius: var(--nx-radius-small);
+    padding: 0 var(--db-space-2);
+    border-radius: var(--db-radius-small);
     cursor: pointer;
     white-space: nowrap;
   }
 
-  .nx-editor .nx-font-option > span {
+  .db-editor .db-font-option > span {
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
-  .nx-editor .nx-font-option.nx-active {
-    background: var(--nx-color-surface-hover);
+  .db-editor .db-font-option.db-active {
+    background: var(--db-color-surface-hover);
   }
 
-  .nx-editor .nx-font-option.nx-selected {
-    background: var(--nx-color-primary-soft);
+  .db-editor .db-font-option.db-selected {
+    background: var(--db-color-primary-soft);
   }
 
-  .nx-editor .nx-font-option.nx-selected.nx-active {
-    background: var(--nx-color-primary-soft-hover);
+  .db-editor .db-font-option.db-selected.db-active {
+    background: var(--db-color-primary-soft-hover);
   }
 
-  .nx-editor .nx-font-empty {
+  .db-editor .db-font-empty {
     margin: 0;
-    padding: var(--nx-space-3) var(--nx-space-2);
-    color: var(--nx-color-text-muted);
+    padding: var(--db-space-3) var(--db-space-2);
+    color: var(--db-color-text-muted);
   }
 
   /* Color picker popover (Excalidraw-style): grid with hotkeys, shades, hex code. */
-  .nx-editor .nx-color-picker {
+  .db-editor .db-color-picker {
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -581,21 +581,21 @@
     padding: 6px;
   }
 
-  .nx-editor .nx-color-picker-title {
+  .db-editor .db-color-picker-title {
     margin: 0 0 2px;
     font-size: 14px;
     font-weight: 600;
   }
 
-  .nx-editor .nx-color-grid,
-  .nx-editor .nx-color-shades {
+  .db-editor .db-color-grid,
+  .db-editor .db-color-shades {
     display: grid;
     grid-template-columns: repeat(5, 32px);
     gap: 8px;
     margin-bottom: 6px;
   }
 
-  .nx-editor .nx-color-cell {
+  .db-editor .db-color-cell {
     position: relative;
     width: 32px;
     height: 32px;
@@ -606,20 +606,20 @@
     cursor: pointer;
   }
 
-  .nx-editor .nx-color-cell .nx-swatch {
+  .db-editor .db-color-cell .db-swatch {
     display: block;
     width: 100%;
     height: 100%;
     border-radius: 6px;
   }
 
-  .nx-editor .nx-color-cell[aria-checked='true'] {
+  .db-editor .db-color-cell[aria-checked='true'] {
     box-shadow:
-      0 0 0 2px var(--nx-color-surface),
-      0 0 0 3px var(--nx-color-primary);
+      0 0 0 2px var(--db-color-surface),
+      0 0 0 3px var(--db-color-primary);
   }
 
-  .nx-editor .nx-color-key {
+  .db-editor .db-color-key {
     position: absolute;
     right: 3px;
     bottom: 1px;
@@ -628,157 +628,157 @@
     pointer-events: none;
   }
 
-  .nx-editor .nx-color-cell.nx-on-dark .nx-color-key {
+  .db-editor .db-color-cell.db-on-dark .db-color-key {
     color: rgb(255 255 255 / 75%);
   }
 
-  .nx-editor .nx-color-no-shades {
+  .db-editor .db-color-no-shades {
     margin: 0 0 6px;
     padding: 8px 0;
-    color: var(--nx-color-text-muted);
+    color: var(--db-color-text-muted);
     font-size: 12px;
   }
 
-  .nx-editor .nx-color-hex {
+  .db-editor .db-color-hex {
     display: flex;
     align-items: center;
     gap: 4px;
     padding: 0 2px 0 10px;
-    border: 1px solid var(--nx-color-border);
-    border-radius: var(--nx-radius-small);
-    color: var(--nx-color-text-muted);
+    border: 1px solid var(--db-color-border);
+    border-radius: var(--db-radius-small);
+    color: var(--db-color-text-muted);
   }
 
-  .nx-editor .nx-color-hex input[type='text'] {
+  .db-editor .db-color-hex input[type='text'] {
     flex: 1;
     min-width: 0;
     padding: 7px 0;
     border: 0;
     outline: none;
     background: transparent;
-    color: var(--nx-color-text);
+    color: var(--db-color-text);
     font: inherit;
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
 
-  .nx-editor .nx-range {
+  .db-editor .db-range {
     display: flex;
     align-items: center;
-    gap: var(--nx-space-2);
+    gap: var(--db-space-2);
   }
 
-  .nx-editor .nx-range input {
+  .db-editor .db-range input {
     flex: 1;
-    accent-color: var(--nx-color-primary);
+    accent-color: var(--db-color-primary);
   }
 
-  .nx-editor .nx-fields {
+  .db-editor .db-fields {
     display: flex;
     flex-direction: column;
-    gap: var(--nx-space-2);
+    gap: var(--db-space-2);
   }
 
-  .nx-editor .nx-field {
+  .db-editor .db-field {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: var(--nx-space-2);
+    gap: var(--db-space-2);
   }
 
-  .nx-editor .nx-field input,
-  .nx-editor .nx-field select,
-  .nx-editor .nx-search input,
-  .nx-editor .nx-rename {
+  .db-editor .db-field input,
+  .db-editor .db-field select,
+  .db-editor .db-search input,
+  .db-editor .db-rename {
     font: inherit;
     color: inherit;
     padding: 4px 6px;
-    border: 1px solid var(--nx-color-border);
-    border-radius: var(--nx-radius-small);
-    background: var(--nx-color-surface);
+    border: 1px solid var(--db-color-border);
+    border-radius: var(--db-radius-small);
+    background: var(--db-color-surface);
   }
 
-  .nx-editor .nx-field input[type='number'] {
+  .db-editor .db-field input[type='number'] {
     width: 72px;
   }
 
-  .nx-editor .nx-check {
+  .db-editor .db-check {
     display: flex;
     align-items: center;
-    gap: var(--nx-space-2);
+    gap: var(--db-space-2);
     cursor: pointer;
   }
 
-  .nx-editor .nx-check input {
-    accent-color: var(--nx-color-primary);
+  .db-editor .db-check input {
+    accent-color: var(--db-color-primary);
   }
 
-  .nx-editor .nx-panel-header,
-  .nx-editor .nx-dialog-header {
+  .db-editor .db-panel-header,
+  .db-editor .db-dialog-header {
     display: flex;
     align-items: center;
-    gap: var(--nx-space-1);
-    margin-bottom: var(--nx-space-2);
+    gap: var(--db-space-1);
+    margin-bottom: var(--db-space-2);
   }
 
-  .nx-editor .nx-panel-header h2,
-  .nx-editor .nx-dialog-header h2 {
+  .db-editor .db-panel-header h2,
+  .db-editor .db-dialog-header h2 {
     flex: 1;
     margin: 0;
     font-size: 14px;
     font-weight: 600;
   }
 
-  .nx-editor .nx-search {
+  .db-editor .db-search {
     display: flex;
     align-items: center;
-    gap: var(--nx-space-1);
-    margin-bottom: var(--nx-space-2);
-    color: var(--nx-color-text-muted);
+    gap: var(--db-space-1);
+    margin-bottom: var(--db-space-2);
+    color: var(--db-color-text-muted);
   }
 
-  .nx-editor .nx-search input {
+  .db-editor .db-search input {
     flex: 1;
     min-width: 0;
   }
 
-  .nx-editor .nx-tree {
+  .db-editor .db-tree {
     flex: 1;
     min-height: 120px;
     overflow: auto;
     position: relative;
   }
 
-  .nx-editor .nx-row-item {
+  .db-editor .db-row-item {
     display: flex;
     align-items: center;
     gap: 4px;
     padding-inline-end: 2px;
-    border-radius: var(--nx-radius-small);
+    border-radius: var(--db-radius-small);
     cursor: default;
     user-select: none;
   }
 
-  .nx-editor .nx-row-item:hover {
-    background: var(--nx-color-surface-muted);
+  .db-editor .db-row-item:hover {
+    background: var(--db-color-surface-muted);
   }
 
-  .nx-editor .nx-row-item.nx-selected {
-    background: var(--nx-color-primary-soft);
+  .db-editor .db-row-item.db-selected {
+    background: var(--db-color-primary-soft);
   }
 
-  .nx-editor .nx-row-item.nx-selected:hover {
-    background: var(--nx-color-primary-soft-hover);
+  .db-editor .db-row-item.db-selected:hover {
+    background: var(--db-color-primary-soft-hover);
   }
 
-  .nx-editor .nx-row-layer {
+  .db-editor .db-row-layer {
     font-weight: 600;
   }
 
-  .nx-editor .nx-dimmed .nx-row-name {
+  .db-editor .db-dimmed .db-row-name {
     opacity: 0.5;
   }
 
-  .nx-editor .nx-row-name {
+  .db-editor .db-row-name {
     flex: 1;
     min-width: 0;
     overflow: hidden;
@@ -786,13 +786,13 @@
     white-space: nowrap;
   }
 
-  .nx-editor .nx-rename {
+  .db-editor .db-rename {
     flex: 1;
     min-width: 0;
     padding: 2px 4px;
   }
 
-  .nx-editor .nx-tree-toggle {
+  .db-editor .db-tree-toggle {
     display: inline-grid;
     place-items: center;
     width: 16px;
@@ -801,52 +801,52 @@
     border: 0;
     background: none;
     cursor: pointer;
-    color: var(--nx-color-text-muted);
+    color: var(--db-color-text-muted);
   }
 
-  .nx-editor .nx-row-actions {
+  .db-editor .db-row-actions {
     display: flex;
   }
 
-  .nx-editor .nx-row-action {
+  .db-editor .db-row-action {
     width: 24px;
     height: 24px;
     opacity: 0;
   }
 
-  .nx-editor .nx-row-item:hover .nx-row-action,
-  .nx-editor .nx-row-item:focus-within .nx-row-action,
-  .nx-editor .nx-dimmed .nx-row-action,
-  .nx-editor .nx-row-action.nx-on {
+  .db-editor .db-row-item:hover .db-row-action,
+  .db-editor .db-row-item:focus-within .db-row-action,
+  .db-editor .db-dimmed .db-row-action,
+  .db-editor .db-row-action.db-on {
     opacity: 1;
   }
 
-  .nx-editor .nx-tree-pinned {
+  .db-editor .db-tree-pinned {
     position: sticky;
     top: 0;
     z-index: 2;
     height: 0;
   }
 
-  .nx-editor .nx-pinned-row {
+  .db-editor .db-pinned-row {
     position: absolute;
     left: 0;
     right: 0;
-    background: var(--nx-color-surface);
+    background: var(--db-color-surface);
   }
 
-  .nx-editor .nx-pinned-last {
+  .db-editor .db-pinned-last {
     box-shadow: 0 4px 4px -4px rgb(0 0 0 / 0.25);
   }
 
-  .nx-editor .nx-drop-end {
+  .db-editor .db-drop-end {
     position: absolute;
     left: 0;
     right: 0;
     height: 0;
   }
 
-  .nx-editor .nx-drag-badge {
+  .db-editor .db-drag-badge {
     position: fixed;
     top: -1000px;
     left: 0;
@@ -854,8 +854,8 @@
     padding: 2px 8px;
     overflow: hidden;
     border-radius: 999px;
-    background: var(--nx-color-primary);
-    color: var(--nx-color-on-primary);
+    background: var(--db-color-primary);
+    color: var(--db-color-on-primary);
     font-size: 12px;
     line-height: 18px;
     text-overflow: ellipsis;
@@ -863,88 +863,88 @@
     pointer-events: none;
   }
 
-  .nx-editor .nx-tree-guide {
+  .db-editor .db-tree-guide {
     position: absolute;
     top: -1px;
     bottom: 0;
     width: 1px;
-    background: var(--nx-color-border);
+    background: var(--db-color-border);
     opacity: 0;
     transition: opacity 0.15s;
     pointer-events: none;
   }
 
-  .nx-editor .nx-tree:hover .nx-tree-guide,
-  .nx-editor .nx-tree:focus-within .nx-tree-guide {
+  .db-editor .db-tree:hover .db-tree-guide,
+  .db-editor .db-tree:focus-within .db-tree-guide {
     opacity: 1;
   }
 
-  .nx-editor .nx-tree-guide.nx-active {
-    background: var(--nx-color-text-muted);
+  .db-editor .db-tree-guide.db-active {
+    background: var(--db-color-text-muted);
     opacity: 1;
   }
 
-  .nx-editor .nx-drop-above,
-  .nx-editor .nx-drop-below,
-  .nx-editor .nx-drop-inside {
+  .db-editor .db-drop-above,
+  .db-editor .db-drop-below,
+  .db-editor .db-drop-inside {
     z-index: 1;
   }
 
-  .nx-editor .nx-drop-above::before,
-  .nx-editor .nx-drop-below::before {
+  .db-editor .db-drop-above::before,
+  .db-editor .db-drop-below::before {
     content: '';
     position: absolute;
-    inset-inline: var(--nx-row-indent, 4px) 4px;
+    inset-inline: var(--db-row-indent, 4px) 4px;
     height: 2px;
     border-radius: 1px;
-    background: var(--nx-color-primary);
+    background: var(--db-color-primary);
     pointer-events: none;
   }
 
-  .nx-editor .nx-drop-above::after,
-  .nx-editor .nx-drop-below::after {
+  .db-editor .db-drop-above::after,
+  .db-editor .db-drop-below::after {
     content: '';
     position: absolute;
-    inset-inline-start: calc(var(--nx-row-indent, 4px) - 3px);
+    inset-inline-start: calc(var(--db-row-indent, 4px) - 3px);
     box-sizing: border-box;
     width: 8px;
     height: 8px;
-    border: 2px solid var(--nx-color-primary);
+    border: 2px solid var(--db-color-primary);
     border-radius: 50%;
-    background: var(--nx-color-surface);
+    background: var(--db-color-surface);
     pointer-events: none;
   }
 
-  .nx-editor .nx-drop-above::before {
+  .db-editor .db-drop-above::before {
     top: -2px;
   }
 
-  .nx-editor .nx-drop-above::after {
+  .db-editor .db-drop-above::after {
     top: -5px;
   }
 
-  .nx-editor .nx-drop-below::before {
+  .db-editor .db-drop-below::before {
     bottom: -1px;
   }
 
-  .nx-editor .nx-drop-below::after {
+  .db-editor .db-drop-below::after {
     bottom: -4px;
   }
 
-  .nx-editor .nx-row-item.nx-drop-inside {
-    background: var(--nx-color-primary-soft);
-    box-shadow: inset 0 0 0 1px var(--nx-color-primary);
+  .db-editor .db-row-item.db-drop-inside {
+    background: var(--db-color-primary-soft);
+    box-shadow: inset 0 0 0 1px var(--db-color-primary);
   }
 
-  .nx-editor .nx-thumb {
+  .db-editor .db-thumb {
     width: 20px;
     height: 20px;
     object-fit: contain;
     border-radius: 3px;
-    background: var(--nx-color-surface-muted);
+    background: var(--db-color-surface-muted);
   }
 
-  .nx-editor .nx-popover {
+  .db-editor .db-popover {
     position: absolute;
     z-index: 45;
     flex-direction: column;
@@ -953,120 +953,120 @@
     overflow: auto;
   }
 
-  .nx-editor .nx-menu-group {
+  .db-editor .db-menu-group {
     display: contents;
   }
 
   /* Main menu settings: Excalidraw-style rows below the menu items. */
-  .nx-editor .nx-menu-settings {
+  .db-editor .db-menu-settings {
     display: flex;
     flex-direction: column;
-    gap: var(--nx-space-2);
-    padding: var(--nx-space-1) var(--nx-space-2) var(--nx-space-2);
+    gap: var(--db-space-2);
+    padding: var(--db-space-1) var(--db-space-2) var(--db-space-2);
     max-width: 280px;
   }
 
-  .nx-editor .nx-menu-row {
+  .db-editor .db-menu-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: var(--nx-space-3);
+    gap: var(--db-space-3);
   }
 
   /* Trimmed to cap height, so the label's letters (not its line box) center on the control. */
-  .nx-editor .nx-menu-row > span {
+  .db-editor .db-menu-row > span {
     text-box: trim-both cap alphabetic;
   }
 
-  .nx-editor .nx-menu-row > .nx-choice {
+  .db-editor .db-menu-row > .db-choice {
     flex-wrap: nowrap;
     gap: 0;
     padding: 2px;
-    border: 1px solid var(--nx-color-border);
-    border-radius: var(--nx-radius);
+    border: 1px solid var(--db-color-border);
+    border-radius: var(--db-radius);
   }
 
-  .nx-editor .nx-menu-row > .nx-choice .nx-choice-option {
+  .db-editor .db-menu-row > .db-choice .db-choice-option {
     min-width: 32px;
     height: 26px;
     border: 0;
     background: none;
-    color: var(--nx-color-primary);
+    color: var(--db-color-primary);
   }
 
-  .nx-editor
-    .nx-menu-row
-    > .nx-choice
-    .nx-choice-option:hover:not(:disabled, [aria-checked='true']) {
-    background: var(--nx-color-primary-soft);
+  .db-editor
+    .db-menu-row
+    > .db-choice
+    .db-choice-option:hover:not(:disabled, [aria-checked='true']) {
+    background: var(--db-color-primary-soft);
   }
 
-  .nx-editor .nx-menu-row > .nx-choice .nx-choice-option[aria-checked='true'] {
-    background: var(--nx-color-primary);
-    color: var(--nx-color-on-primary);
+  .db-editor .db-menu-row > .db-choice .db-choice-option[aria-checked='true'] {
+    background: var(--db-color-primary);
+    color: var(--db-color-on-primary);
   }
 
-  .nx-editor .nx-menu-row > .nx-choice .nx-choice-option[aria-checked='true']:hover:not(:disabled) {
-    background: var(--nx-color-primary-hover);
+  .db-editor .db-menu-row > .db-choice .db-choice-option[aria-checked='true']:hover:not(:disabled) {
+    background: var(--db-color-primary-hover);
   }
 
   /* Focus: an inset ring on plain segments, a ring around the filled (active) one. */
-  .nx-editor .nx-menu-row > .nx-choice .nx-choice-option:focus-visible {
+  .db-editor .db-menu-row > .db-choice .db-choice-option:focus-visible {
     outline: none;
-    box-shadow: inset 0 0 0 2px var(--nx-color-focus);
+    box-shadow: inset 0 0 0 2px var(--db-color-focus);
   }
 
-  .nx-editor .nx-menu-row > .nx-choice .nx-choice-option[aria-checked='true']:focus-visible {
+  .db-editor .db-menu-row > .db-choice .db-choice-option[aria-checked='true']:focus-visible {
     position: relative;
     box-shadow:
-      0 0 0 2px var(--nx-color-surface),
-      0 0 0 4px var(--nx-color-focus);
+      0 0 0 2px var(--db-color-surface),
+      0 0 0 4px var(--db-color-focus);
   }
 
-  .nx-editor .nx-menu-settings .nx-canvas-properties {
+  .db-editor .db-menu-settings .db-canvas-properties {
     display: flex;
     flex-direction: column;
-    gap: var(--nx-space-2);
+    gap: var(--db-space-2);
   }
 
-  .nx-editor .nx-menu-settings .nx-canvas-properties .nx-section {
+  .db-editor .db-menu-settings .db-canvas-properties .db-section {
     padding: 0;
   }
 
-  .nx-editor .nx-menu-settings .nx-section-title {
-    font-size: var(--nx-font-size);
+  .db-editor .db-menu-settings .db-section-title {
+    font-size: var(--db-font-size);
     font-weight: 400;
-    color: var(--nx-color-text);
+    color: var(--db-color-text);
   }
 
-  .nx-editor .nx-menu-item {
+  .db-editor .db-menu-item {
     display: flex;
     align-items: center;
-    gap: var(--nx-space-2);
+    gap: var(--db-space-2);
     width: 100%;
-    padding: 6px var(--nx-space-2);
+    padding: 6px var(--db-space-2);
     border: 0;
-    border-radius: var(--nx-radius-small);
+    border-radius: var(--db-radius-small);
     background: none;
     text-align: start;
     cursor: pointer;
   }
 
-  .nx-editor .nx-menu-item:hover:not(:disabled),
-  .nx-editor .nx-menu-item:focus-visible {
-    background: var(--nx-color-surface-hover);
+  .db-editor .db-menu-item:hover:not(:disabled),
+  .db-editor .db-menu-item:focus-visible {
+    background: var(--db-color-surface-hover);
   }
 
-  .nx-editor .nx-menu-item:disabled {
+  .db-editor .db-menu-item:disabled {
     opacity: 0.4;
     cursor: default;
   }
 
-  .nx-editor .nx-menu-icon {
+  .db-editor .db-menu-icon {
     width: 16px;
   }
 
-  .nx-editor .nx-menu-label {
+  .db-editor .db-menu-label {
     flex: 1;
   }
 
@@ -1074,13 +1074,13 @@
      and blur. On 1x screens, nudging icons half a pixel puts them on pixel centers instead;
      higher densities already draw them crisply. */
   @media (max-resolution: 1dppx) {
-    .nx-editor svg.lucide {
+    .db-editor svg.lucide {
       transform: translate(0.5px, 0.5px);
     }
   }
 
   /* Link editor: a single-row popover above the selected element, like Excalidraw's. */
-  .nx-editor .nx-link-popover {
+  .db-editor .db-link-popover {
     position: absolute;
     z-index: 11;
     align-items: center;
@@ -1089,29 +1089,29 @@
     max-width: calc(100% - 16px);
     min-height: 42px;
     padding: 4px 4px 4px 12px;
-    border-radius: var(--nx-radius-small);
+    border-radius: var(--db-radius-small);
     pointer-events: auto;
   }
 
-  .nx-editor .nx-link-url {
+  .db-editor .db-link-url {
     flex: 1;
     min-width: 0;
     overflow: hidden;
-    color: var(--nx-color-link);
+    color: var(--db-color-link);
     text-decoration: none;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .nx-editor a.nx-link-url:hover {
+  .db-editor a.db-link-url:hover {
     text-decoration: underline;
   }
 
-  .nx-editor .nx-link-url.nx-inert {
-    color: var(--nx-color-text-muted);
+  .db-editor .db-link-url.db-inert {
+    color: var(--db-color-text-muted);
   }
 
-  .nx-editor .nx-link-input {
+  .db-editor .db-link-input {
     flex: 1;
     min-width: 0;
     padding: 6px 0;
@@ -1122,55 +1122,55 @@
     font: inherit;
   }
 
-  .nx-editor .nx-link-input::placeholder {
-    color: var(--nx-color-text-muted);
+  .db-editor .db-link-input::placeholder {
+    color: var(--db-color-text-muted);
   }
 
-  .nx-editor .nx-link-input.nx-invalid {
-    color: var(--nx-color-danger);
+  .db-editor .db-link-input.db-invalid {
+    color: var(--db-color-danger);
   }
 
-  .nx-editor .nx-link-error {
+  .db-editor .db-link-error {
     position: absolute;
     top: 100%;
     left: 12px;
     margin: 4px 0 0;
-    color: var(--nx-color-danger);
+    color: var(--db-color-danger);
     font-size: 12px;
   }
 
   /* Context menu: a compact list like Excalidraw's, with full-width rows, thin dividers, a check
      mark column for toggles and shortcuts as plain muted text. */
-  .nx-editor .nx-context-menu {
+  .db-editor .db-context-menu {
     min-width: 230px;
     padding: 6px 0;
-    border: 1px solid var(--nx-color-border);
-    border-radius: var(--nx-radius-small);
+    border: 1px solid var(--db-color-border);
+    border-radius: var(--db-radius-small);
   }
 
-  .nx-editor .nx-context-menu:focus {
+  .db-editor .db-context-menu:focus {
     outline: none;
   }
 
-  .nx-editor .nx-context-menu .nx-menu-item {
+  .db-editor .db-context-menu .db-menu-item {
     gap: 6px;
     min-height: 28px;
     padding: 4px 14px 4px 4px;
     border-radius: 0;
   }
 
-  .nx-editor .nx-context-menu .nx-menu-item > svg,
-  .nx-editor .nx-context-menu .nx-menu-icon {
+  .db-editor .db-context-menu .db-menu-item > svg,
+  .db-editor .db-context-menu .db-menu-icon {
     flex: none;
     width: 16px;
     height: 16px;
   }
 
-  .nx-editor .nx-context-menu .nx-separator {
+  .db-editor .db-context-menu .db-separator {
     margin: 6px 0;
   }
 
-  .nx-editor .nx-context-menu kbd {
+  .db-editor .db-context-menu kbd {
     margin-inline-start: 24px;
     padding: 0;
     border: 0;
@@ -1178,85 +1178,85 @@
     font-size: 11px;
   }
 
-  .nx-editor kbd {
+  .db-editor kbd {
     padding: 1px 5px;
-    border: 1px solid var(--nx-color-border);
+    border: 1px solid var(--db-color-border);
     border-radius: 4px;
-    background: var(--nx-color-surface-muted);
-    color: var(--nx-color-text-muted);
+    background: var(--db-color-surface-muted);
+    color: var(--db-color-text-muted);
     font-family: inherit;
     font-size: 11px;
     white-space: nowrap;
   }
 
-  .nx-editor .nx-dialog-backdrop {
+  .db-editor .db-dialog-backdrop {
     position: absolute;
     inset: 0;
     z-index: 40;
     display: grid;
     place-items: center;
-    padding: var(--nx-space-4);
-    background: var(--nx-color-backdrop);
+    padding: var(--db-space-4);
+    background: var(--db-color-backdrop);
   }
 
-  .nx-editor .nx-dialog {
+  .db-editor .db-dialog {
     flex-direction: column;
     width: min(420px, 100%);
     max-height: 100%;
-    padding: var(--nx-space-4);
+    padding: var(--db-space-4);
   }
 
-  .nx-editor .nx-dialog-wide {
+  .db-editor .db-dialog-wide {
     width: min(720px, 100%);
   }
 
-  .nx-editor .nx-dialog-body {
+  .db-editor .db-dialog-body {
     overflow: auto;
     min-height: 0;
   }
 
-  .nx-editor .nx-export {
+  .db-editor .db-export {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 220px;
-    gap: var(--nx-space-4);
+    gap: var(--db-space-4);
   }
 
-  .nx-editor .nx-export-preview {
+  .db-editor .db-export-preview {
     display: grid;
     place-items: center;
     min-height: 220px;
-    border-radius: var(--nx-radius-small);
-    background: repeating-conic-gradient(var(--nx-color-surface-muted) 0 25%, transparent 0 50%) 0
+    border-radius: var(--db-radius-small);
+    background: repeating-conic-gradient(var(--db-color-surface-muted) 0 25%, transparent 0 50%) 0
       0 / 16px 16px;
   }
 
-  .nx-editor .nx-export-preview img {
+  .db-editor .db-export-preview img {
     max-width: 100%;
     max-height: 320px;
   }
 
-  .nx-editor .nx-shortcuts {
+  .db-editor .db-shortcuts {
     columns: 2 240px;
-    gap: var(--nx-space-4);
+    gap: var(--db-space-4);
   }
 
-  .nx-editor .nx-shortcuts dl {
-    margin: 0 0 var(--nx-space-3);
+  .db-editor .db-shortcuts dl {
+    margin: 0 0 var(--db-space-3);
   }
 
-  .nx-editor .nx-shortcut-row {
+  .db-editor .db-shortcut-row {
     display: flex;
     justify-content: space-between;
-    gap: var(--nx-space-2);
+    gap: var(--db-space-2);
     padding: 3px 0;
     break-inside: avoid;
   }
 
-  .nx-editor .nx-shortcut-row dt {
+  .db-editor .db-shortcut-row dt {
     min-width: 0;
   }
 
-  .nx-editor .nx-shortcut-row dd {
+  .db-editor .db-shortcut-row dd {
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
@@ -1265,101 +1265,101 @@
     max-width: 60%;
   }
 
-  .nx-editor .nx-minimap {
+  .db-editor .db-minimap {
     flex-shrink: 0;
     align-self: flex-start;
-    padding: var(--nx-space-1);
+    padding: var(--db-space-1);
     overflow: hidden;
-    border: 1px solid var(--nx-color-border);
-    border-radius: var(--nx-radius);
+    border: 1px solid var(--db-color-border);
+    border-radius: var(--db-radius);
   }
 
-  .nx-editor .nx-toast {
+  .db-editor .db-toast {
     position: absolute;
     left: 50%;
     bottom: 64px;
     z-index: 50;
     display: flex;
     align-items: center;
-    gap: var(--nx-space-2);
-    padding: var(--nx-space-2) var(--nx-space-3);
+    gap: var(--db-space-2);
+    padding: var(--db-space-2) var(--db-space-3);
     transform: translateX(-50%);
-    border-radius: var(--nx-radius);
-    background: var(--nx-color-danger);
+    border-radius: var(--db-radius);
+    background: var(--db-color-danger);
     color: #ffffff;
-    box-shadow: var(--nx-shadow-island);
+    box-shadow: var(--db-shadow-island);
   }
 
-  .nx-editor .nx-toast-info {
-    background: var(--nx-color-text);
-    color: var(--nx-color-surface);
+  .db-editor .db-toast-info {
+    background: var(--db-color-text);
+    color: var(--db-color-surface);
   }
 
-  .nx-editor .nx-anchor {
+  .db-editor .db-anchor {
     display: inline-flex;
   }
 
-  .nx-editor .nx-custom-editor {
-    padding-top: var(--nx-space-2);
-    border-top: 1px solid var(--nx-color-border);
+  .db-editor .db-custom-editor {
+    padding-top: var(--db-space-2);
+    border-top: 1px solid var(--db-color-border);
   }
 
-  @container nx-editor (max-width: 640px) {
-    .nx-editor .nx-overlay {
-      --nx-button-size: 40px;
+  @container db-editor (max-width: 640px) {
+    .db-editor .db-overlay {
+      --db-button-size: 40px;
     }
 
-    .nx-editor .nx-overlay .nx-top {
+    .db-editor .db-overlay .db-top {
       grid-template-columns: auto 1fr;
     }
 
-    .nx-editor .nx-overlay .nx-toolbar {
+    .db-editor .db-overlay .db-toolbar {
       position: absolute;
-      left: var(--nx-space-2);
-      right: var(--nx-space-2);
-      bottom: var(--nx-space-2);
+      left: var(--db-space-2);
+      right: var(--db-space-2);
+      bottom: var(--db-space-2);
       justify-content: center;
       overflow-x: auto;
     }
 
-    .nx-editor .nx-overlay .nx-toolbar-items {
+    .db-editor .db-overlay .db-toolbar-items {
       flex-wrap: nowrap;
     }
 
-    .nx-editor .nx-overlay .nx-bottom {
-      margin-bottom: calc(var(--nx-button-size) + var(--nx-space-4));
+    .db-editor .db-overlay .db-bottom {
+      margin-bottom: calc(var(--db-button-size) + var(--db-space-4));
     }
 
-    .nx-editor .nx-overlay .nx-minimap,
-    .nx-editor .nx-overlay .nx-minimap-toggle,
-    .nx-editor .nx-overlay .nx-tool-key {
+    .db-editor .db-overlay .db-minimap,
+    .db-editor .db-overlay .db-minimap-toggle,
+    .db-editor .db-overlay .db-tool-key {
       display: none;
     }
 
-    .nx-editor .nx-overlay .nx-middle {
+    .db-editor .db-overlay .db-middle {
       position: absolute;
-      left: var(--nx-space-2);
-      right: var(--nx-space-2);
-      bottom: calc(var(--nx-button-size) * 2 + var(--nx-space-4) * 2);
+      left: var(--db-space-2);
+      right: var(--db-space-2);
+      bottom: calc(var(--db-button-size) * 2 + var(--db-space-4) * 2);
       max-height: 45%;
       align-items: flex-end;
     }
 
-    .nx-editor .nx-overlay .nx-properties,
-    .nx-editor .nx-overlay .nx-layers {
+    .db-editor .db-overlay .db-properties,
+    .db-editor .db-overlay .db-layers {
       width: 100%;
       max-height: 100%;
     }
 
-    .nx-editor .nx-overlay .nx-side:empty {
+    .db-editor .db-overlay .db-side:empty {
       display: none;
     }
 
-    .nx-editor .nx-overlay .nx-side {
+    .db-editor .db-overlay .db-side {
       flex: 1;
     }
 
-    .nx-editor .nx-export {
+    .db-editor .db-export {
       grid-template-columns: 1fr;
     }
   }
