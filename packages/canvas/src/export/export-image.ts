@@ -348,7 +348,10 @@ async function exportPng(
         loadFonts(editor, prepared.elements),
         ...[...assetIds].map(async (assetId) => {
           try {
-            const source = await editor.assets.source(assetId, { signal: controller.signal });
+            const source = await editor.assets.source(assetId, {
+              signal: controller.signal,
+              purpose: 'export',
+            });
 
             if (source === undefined) {
               unavailable.add(assetId);
@@ -472,7 +475,10 @@ async function svgHref(
   signal: AbortSignalLike | undefined,
 ): Promise<string | undefined> {
   const record = editor.assets.get(assetId);
-  const source = await editor.assets.source(assetId, signal === undefined ? {} : { signal });
+  const source = await editor.assets.source(
+    assetId,
+    signal === undefined ? { purpose: 'export' } : { signal, purpose: 'export' },
+  );
 
   if (source === undefined) {
     return undefined;

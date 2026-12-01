@@ -17,6 +17,7 @@ import type {
   AssetLoader,
   AssetLoadSource,
   AssetReferenceFilter,
+  AssetResolvePurpose,
   AssetSettings,
   AssetSettingsPatch,
   AssetsApi,
@@ -111,7 +112,7 @@ export class AssetController {
           .filter((asset) => !this.#references.referenced(asset.id))
           .map((asset) => asset.id),
       assetsOf: (element) => this.assetsOf(element),
-      source: (id, options) => this.#source(id, options?.signal),
+      source: (id, options) => this.#source(id, options?.signal, options?.purpose ?? 'display'),
       setLoader: (loader) => {
         const previous = this.#loader;
         this.#loader = loader;
@@ -503,7 +504,7 @@ export class AssetController {
       entry,
       async (signal) => {
         const loadOnce = async (fresh: boolean): Promise<void> => {
-          const source = await this.#resolve(record, entry, signal, fresh);
+          const source = await this.#resolve(record, entry, signal, fresh, 'display');
           await this.#loader?.load({ assetId: id, source, signal });
         };
 
@@ -530,6 +531,7 @@ export class AssetController {
     entry: AssetEntry,
     signal: AbortSignalLike,
     fresh: boolean,
+    purpose: AssetResolvePurpose,
   ): Promise<AssetLoadSource> {
     const resolver = this.#settingsValue.resolver;
     const src = record.src as string;
@@ -538,7 +540,7 @@ export class AssetController {
       return { kind: 'url', url: src };
     }
 
-    const cached = entry.resolved;
+    const cached = purpose === 'display' ? entry.resolved : undefined;
 
     if (
       !fresh &&
@@ -553,7 +555,7 @@ export class AssetController {
       };
     }
 
-    const result = await resolver.resolve(record, { signal });
+    const result = await resolver.resolve(record, { signal, purpose });
 
     if (signal.aborted) {
       throw new ValidationError('Asset load was aborted.');
@@ -565,7 +567,10 @@ export class AssetController {
       'url' in result &&
       typeof result.url === 'string'
     ) {
-      entry.resolved = result;
+      if (purpose === 'display') {
+        entry.resolved = result;
+      }
+
       return {
         kind: 'url',
         url: result.url,
@@ -573,7 +578,10 @@ export class AssetController {
       };
     }
 
-    entry.resolved = undefined;
+    if (purpose === 'display') {
+      entry.resolved = undefined;
+    }
+
     return { kind: 'blob', blob: result as AssetBlob };
   }
 
@@ -964,7 +972,11 @@ export class AssetController {
     return [...result];
   }
 
-  async #source(id: AssetId, signal?: AbortSignalLike): Promise<AssetLoadSource | undefined> {
+  async #source(
+    id: AssetId,
+    signal: AbortSignalLike | undefined,
+    purpose: AssetResolvePurpose,
+  ): Promise<AssetLoadSource | undefined> {
     const local = this.#entries.get(id)?.file;
 
     if (local !== undefined) {
@@ -977,7 +989,13 @@ export class AssetController {
       return undefined;
     }
 
-    return this.#resolve(record, this.#entry(id), signal ?? createAbortController().signal, false);
+    return this.#resolve(
+      record,
+      this.#entry(id),
+      signal ?? createAbortController().signal,
+      false,
+      purpose,
+    );
   }
 
   /** Local file backing a pending asset on this client, if any. */

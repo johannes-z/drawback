@@ -565,6 +565,7 @@ export class IoController {
       ).AbortController();
       const resolved = await resolver.resolve(asset, {
         signal: controller.signal,
+        purpose: 'export',
       });
 
       if (isObject(resolved) && typeof resolved.url === 'string') {

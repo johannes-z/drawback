@@ -650,6 +650,7 @@ export {
   type AssetLoadSource,
   type AssetLoader,
   type AssetReferenceFilter,
+  type AssetResolvePurpose,
   type AssetResolver,
   type AssetSettings,
   type AssetSettingsPatch,

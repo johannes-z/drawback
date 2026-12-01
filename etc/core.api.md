@@ -379,11 +379,15 @@ export interface AssetReferenceFilter {
     readonly visibleTo?: JsonValue;
 }
 
+// @public
+export type AssetResolvePurpose = 'display' | 'export';
+
 // @public (undocumented)
 export interface AssetResolver {
     // (undocumented)
     resolve(asset: AssetRecord, context: {
         readonly signal: AbortSignalLike;
+        readonly purpose: AssetResolvePurpose;
     }): Promise<ResolvedAssetSource | AssetBlob> | ResolvedAssetSource | AssetBlob;
 }
 
@@ -434,6 +438,7 @@ export interface AssetsApi {
     settings(): AssetSettings;
     source(id: AssetId, options?: {
         readonly signal?: AbortSignalLike;
+        readonly purpose?: AssetResolvePurpose;
     }): Promise<AssetLoadSource | undefined>;
     // (undocumented)
     state(id: AssetId): AssetState;
