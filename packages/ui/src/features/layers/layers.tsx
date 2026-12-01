@@ -19,6 +19,7 @@ import {
   activeGuide,
   buildLayerRows,
   editorTreeSource,
+  layerKey,
   stickyRows,
   visibleRange,
   type TreeRow,
@@ -548,14 +549,7 @@ export function LayersPanel({ thumbnails = false, onClose }: LayersPanelProps): 
           paddingInlineStart: ROW_PADDING + row.depth * INDENT,
           ['--db-row-indent' as string]: `${ROW_PADDING + row.depth * INDENT}px`,
         }}
-        title={
-          reorderable
-            ? undefined
-            : editor.permissions.explain(
-                row.kind === 'layer' ? 'core.manage-layers' : 'core.reorder',
-                row.kind === 'layer' ? { layer: row.record.id } : ids[0],
-              ).reason
-        }
+        title={name}
         draggable={reorderable && editing !== row.key}
         onClick={(event) => {
           select(row, event);
@@ -671,6 +665,17 @@ export function LayersPanel({ thumbnails = false, onClose }: LayersPanelProps): 
           onClick={(event) => event.stopPropagation()}
           onDoubleClick={(event) => event.stopPropagation()}
         >
+          {row.kind === 'layer' && !isHidden('layers:add') && (
+            <IconButton
+              icon="add"
+              label={t('layers.addChild')}
+              disabled={!editor.permissions.can('core.manage-layers', { layer: row.record.id })}
+              onClick={() => addLayer(row.record.id)}
+              className="db-row-action"
+              tabIndex={-1}
+              testId={`layer-add-${row.record.id}`}
+            />
+          )}
           {row.kind !== 'group' && (
             <IconButton
               icon={isHiddenRow(row) ? 'eyeOff' : 'eye'}
@@ -696,11 +701,20 @@ export function LayersPanel({ thumbnails = false, onClose }: LayersPanelProps): 
     );
   };
 
-  const addLayer = (): void => {
+  const addLayer = (parentId?: LayerId): void => {
     const id = editor.layers.create({
       name: t('layers.newName', { number: editor.layers.list().length + 1 }),
+      ...(parentId === undefined ? {} : { parentId }),
     });
     editor.layers.setActive(id);
+
+    if (parentId !== undefined) {
+      setCollapsed((current) => {
+        const next = new Set(current);
+        next.delete(layerKey(parentId));
+        return next;
+      });
+    }
   };
 
   return (
@@ -715,7 +729,7 @@ export function LayersPanel({ thumbnails = false, onClose }: LayersPanelProps): 
           <IconButton
             icon="add"
             label={t('layers.add')}
-            onClick={addLayer}
+            onClick={() => addLayer()}
             testId="layers-add"
             disabled={!editor.permissions.can('core.manage-layers')}
           />
