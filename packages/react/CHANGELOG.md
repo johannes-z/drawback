@@ -1,5 +1,12 @@
 # @drawback/react
 
+## 0.3.0
+
+### Patch Changes
+
+- @drawback/core@0.3.0
+- @drawback/canvas@0.3.0
+
 ## 0.2.0
 
 ### Patch Changes
