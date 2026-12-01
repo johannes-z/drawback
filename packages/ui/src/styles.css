@@ -270,6 +270,7 @@
   }
 
   .nx-editor .nx-separator {
+    flex: none;
     height: 1px;
     margin: var(--nx-space-1) 0;
     background: var(--nx-color-border);

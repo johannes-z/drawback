@@ -340,3 +340,28 @@ test('the grid step accepts 1 (no major lines)', async ({ page }) => {
   await field.fill('1');
   expect(await page.evaluate(() => window.__defaultEditor!.editor.grid.get().majorEvery)).toBe(1);
 });
+
+test('separators keep their height when the context menu scrolls', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 360 });
+  await createElement(page, {
+    type: 'core.rectangle',
+    x: 300,
+    y: 150,
+    w: 120,
+    h: 80,
+    style: { fillStyle: 'solid', fillColor: '#a5d8ff' },
+  });
+  const origin = await canvasOrigin(page);
+  await page.mouse.click(origin.x + 360, origin.y + 190, { button: 'right' });
+  const menu = page.getByTestId('context-menu');
+  await expect(menu).toBeVisible();
+  const [overflowing, heights] = await menu.evaluate((element) => [
+    element.scrollHeight > element.clientHeight,
+    [...element.querySelectorAll('.nx-separator')].map(
+      (separator) => separator.getBoundingClientRect().height,
+    ),
+  ]);
+  expect(overflowing).toBe(true);
+  expect(heights.length).toBeGreaterThan(0);
+  expect(heights.every((height) => height === 1)).toBe(true);
+});
