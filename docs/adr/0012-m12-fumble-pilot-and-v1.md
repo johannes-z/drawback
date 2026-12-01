@@ -19,6 +19,7 @@ The Fumble VTT (`excali-vtt`) ran on a vendored Excalidraw with three source pat
 7. **The default UI hides individual main menu items** (`menu:<id>`) and the layers add button (`layers:add`).
 8. **Fumble consumes the packages with `bun link`** and builds them before its own dev and binary builds. Its compiler checks the linked sources (`customConditions: ["source"]`) without errors.
 9. **1.0.0.** All five packages move to 1.0.0 through a changeset. The API reports in `etc/` are the frozen surface; additive changes are minor, removals or signature changes major.
+   _Superseded: the packages went back to 0.x while the API still changes often, and 1.0.0 was never kept on npm ([releasing](../releasing.md))._
 
 ## Appendix A verification (excali-vtt, `git grep` over `packages/`)
 
