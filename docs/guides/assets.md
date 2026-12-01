@@ -40,6 +40,8 @@ editor.assets.configure({
 });
 ```
 
+The resolver receives `purpose`: `display` when the canvas loads pixels, `export` for image exports and bundles. Return a lighter rendition (e.g. WebP) for `display` and the original for `export`.
+
 Without a resolver, `src` is loaded directly. The engine never uploads by itself: without an uploader, files stay pending.
 
 ## Adding images

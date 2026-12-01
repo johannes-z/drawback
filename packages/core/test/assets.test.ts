@@ -247,6 +247,27 @@ describe('asset loading', () => {
     expect(editor.assets.state(broken)).toBe('ready');
   });
 
+  test('tells the resolver whether it resolves for display or export', async () => {
+    const { editor } = setupEditor();
+    const loader = fakeLoader();
+    editor.assets.setLoader(loader);
+    editor.assets.configure({
+      resolver: {
+        resolve: (asset, { purpose }) => ({
+          url: purpose === 'display' ? `${asset.src}.webp` : (asset.src ?? ''),
+        }),
+      },
+    });
+    const id = editor.assets.register({ src: '/map.png' });
+    await editor.assets.load(id);
+    expect(loader.loads).toEqual(['/map.png.webp']);
+    expect(await editor.assets.source(id, { purpose: 'export' })).toEqual({
+      kind: 'url',
+      url: '/map.png',
+    });
+    expect(await editor.assets.source(id)).toEqual({ kind: 'url', url: '/map.png.webp' });
+  });
+
   test('aborts in-flight loads on document load and dispose', async () => {
     const { editor } = setupEditor();
     const loader = fakeLoader();

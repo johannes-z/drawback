@@ -29,10 +29,13 @@ export interface ResolvedAssetSource {
   readonly expiresAt?: number;
 }
 
+/** `display` loads pixels for the canvas; `export` reads them for image or bundle exports. */
+export type AssetResolvePurpose = 'display' | 'export';
+
 export interface AssetResolver {
   resolve(
     asset: AssetRecord,
-    context: { readonly signal: AbortSignalLike },
+    context: { readonly signal: AbortSignalLike; readonly purpose: AssetResolvePurpose },
   ): Promise<ResolvedAssetSource | AssetBlob> | ResolvedAssetSource | AssetBlob;
 }
 
@@ -186,9 +189,10 @@ export interface AssetsApi {
   /**
    * Where an asset's pixels can be read from on this client: its local file while pending,
    * otherwise the resolver's result or the record's `src`. `undefined` without a source.
+   * `purpose` (default `display`) is passed to the resolver.
    */
   source(
     id: AssetId,
-    options?: { readonly signal?: AbortSignalLike },
+    options?: { readonly signal?: AbortSignalLike; readonly purpose?: AssetResolvePurpose },
   ): Promise<AssetLoadSource | undefined>;
 }
