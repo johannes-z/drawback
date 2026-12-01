@@ -70,10 +70,7 @@ function optionsChanged(current: MinimapOptions, next: Partial<MinimapOptions>):
   });
 }
 
-/**
- * Small overview of the document with the visible area. Click centers the viewport there;
- * dragging the visible-area rectangle pans. Respects viewing permissions and hidden layers.
- */
+/** Document overview: click centers the viewport, dragging the visible area pans. */
 export function mountMinimap(
   editor: AnyEditor,
   container: HTMLElement,

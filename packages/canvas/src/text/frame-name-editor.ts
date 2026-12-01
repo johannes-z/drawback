@@ -6,10 +6,7 @@ export interface FrameNameEditorView {
   dispose(): void;
 }
 
-/**
- * An `<input>` over a frame's name label while `editor.frames.editingName()` is set. Enter or
- * leaving the field commits; Escape cancels.
- */
+/** `<input>` over a frame's name while editing; Enter or blur commits, Escape cancels. */
 export function createFrameNameEditor(
   editor: AnyEditor,
   layer: HTMLElement,

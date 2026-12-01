@@ -670,10 +670,7 @@ export class InputController {
     this.#pointSessions = factory;
   }
 
-  /**
-   * Knob handles (corners, rotation, points, custom) win within `handleSize`; otherwise a side
-   * resize handle is hit anywhere within half that distance of its side.
-   */
+  /** Knobs win within `handleSize`; sides hit within half that distance of the side. */
   #hitHandle(event: CanvasPointerEvent): SelectionHandle | undefined {
     const zoom = this.#host.editor.viewport.get().zoom;
     const radius = this.#selection.options().handleSize / zoom;

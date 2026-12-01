@@ -115,8 +115,7 @@ describe('viewport', () => {
       idGenerator: createIdGenerator(),
     });
     const first = editor.viewport.zoomTo(2, { animate: { duration: 100 } });
-    // Capture the outcome without awaiting it: `expect(first).rejects` would block here until
-    // `first` settles, but it only settles once the second zoom supersedes it below.
+    // Not awaited: `first` only settles once the second zoom supersedes it.
     const firstOutcome = first.then(
       () => undefined,
       (error: unknown) => error,

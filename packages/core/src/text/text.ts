@@ -339,10 +339,7 @@ export class TextController {
     return boxContainsPoint(expandBox(layout.box, LABEL_GAP_PADDING), local);
   }
 
-  /**
-   * Extra fields that keep a text record consistent: auto boxes fit their text, fixed
-   * boxes fit their height, corner scaling scales the font, labels grow their shape.
-   */
+  /** Fields that keep a text record consistent (box fitting, corner scaling, labels). */
   normalize(
     before: ElementRecord | undefined,
     after: ElementRecord,

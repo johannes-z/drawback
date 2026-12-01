@@ -1,10 +1,7 @@
 import { recordKey } from '../model/records.js';
 import type { CommitDerivation } from '../tx/derivation.js';
 
-/**
- * Removes groups a local transaction left empty (and their parents, if they became empty in
- * turn), in the same change set.
- */
+/** Removes groups a local transaction emptied (and emptied parents) in the same change set. */
 export const emptyGroupDerivation: CommitDerivation = {
   id: 'groups',
   derive: ({ operations, committed, record, records, deleteRecord }) => {

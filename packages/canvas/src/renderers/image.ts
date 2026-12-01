@@ -84,10 +84,7 @@ function drawUploadBadge(
   context.restore();
 }
 
-/**
- * Draws `core.image`: the cropped source clipped to the mask, a dimmed full image while
- * cropping, state placeholders and an upload badge for pending local images.
- */
+/** Draws `core.image`: cropped source, dimmed full image while cropping, placeholders, badge. */
 export function drawImageElement(
   context: CanvasRenderingContext2D,
   element: ElementRecord,

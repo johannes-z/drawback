@@ -13,10 +13,7 @@ export interface DocumentLoadStep {
   run(event: DocumentLoadEvent): void;
 }
 
-/**
- * Runs the editor's internal reactions to document changes and loads, in the order they are
- * listed, before any public listener. A failing step is reported and the others still run.
- */
+/** Internal reactions to changes and loads, before public listeners; a failure skips one step. */
 export class DocumentSteps {
   readonly #change: readonly DocumentChangeStep[];
   readonly #load: readonly DocumentLoadStep[];

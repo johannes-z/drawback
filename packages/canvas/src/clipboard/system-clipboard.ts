@@ -76,10 +76,7 @@ function report(editor: AnyEditor, error: unknown, context: string): void {
   editor.events.reportError(toError(error), context);
 }
 
-/**
- * Native copy, cut, paste and drop on the canvas root plus a system clipboard bridge for
- * commands. Image files and URLs keep their M8 behavior; plain text becomes a text element.
- */
+/** Native copy, cut, paste and drop on the canvas root, plus a clipboard bridge for commands. */
 export function attachClipboard(
   editor: AnyEditor,
   root: HTMLElement,

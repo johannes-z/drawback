@@ -75,10 +75,7 @@ export interface LinearApi {
     curved: boolean,
     options?: TransactionOptions,
   ): void;
-  /**
-   * Sets how arrows are drawn: straight segments, a curve through the points, or an elbow route.
-   * Switching resets pinned elbow segments; leaving the elbow type keeps only the end points.
-   */
+  /** Sets the arrow type; resets pinned elbow segments, and leaving elbow keeps only the ends. */
   setArrowType(
     ids: ElementId | readonly ElementId[],
     type: ArrowType,

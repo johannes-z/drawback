@@ -90,10 +90,7 @@ export interface ConnectorHooks<Record extends ElementRecord = ElementRecord> {
   endpoints(element: Record): ConnectorBindings;
   /** Path points in element-local space (at least two). */
   path(element: Record): readonly Point[];
-  /**
-   * Returns an update that moves the given endpoints to world positions. `startTarget` and
-   * `endTarget` are the world bounds of the bound targets.
-   */
+  /** Update moving the given endpoints to world positions; targets are world bounds. */
   withEndpoints(
     element: Record,
     resolved: {
@@ -103,10 +100,7 @@ export interface ConnectorHooks<Record extends ElementRecord = ElementRecord> {
       readonly endTarget?: Box;
     },
   ): ElementUpdate;
-  /**
-   * Connectors whose whole path derives from their ends and targets (e.g. elbow routes). They are
-   * re-derived whenever they or their targets change, not only when an end moves.
-   */
+  /** Connectors whose path derives from ends and targets, re-derived when either changes. */
   routed?(element: Record): boolean;
   /** Returns an update that replaces the given bindings. */
   withBindings(
@@ -203,10 +197,7 @@ function typeLabel(type: string): string {
   return words.length === 0 ? type : words[0]!.toUpperCase() + words.slice(1);
 }
 
-/**
- * Display name and icon id: the record's `name`, then the definition's `describe`, then a
- * built-in label (text elements use their first line), then a label derived from the type.
- */
+/** Display name and icon: `name`, then `describe`, then a built-in label, then the type. */
 export function describeElement(
   element: ElementRecord,
   definition: ElementDefinition | undefined,

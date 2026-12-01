@@ -73,10 +73,7 @@ export function graphemeSegments(text: string): string[] {
   return Array.from(graphemes.segment(text), (part) => part.segment);
 }
 
-/**
- * Deterministic measurer for headless editors: widths come from per-script em
- * advances, so results are identical on every machine.
- */
+/** Headless measurer from per-script em advances: identical results on every machine. */
 export function createApproximateMeasurer(
   metricsOf: (family: FontId) => FontMetrics | undefined = () => undefined,
 ): TextMeasurer {
@@ -118,10 +115,7 @@ export function fontSpecKey(font: FontSpec): string {
   return `${font.style}|${font.weight}|${font.size}|${font.family}`;
 }
 
-/**
- * Wraps a measurer with a two-generation width cache keyed by font and string: entries
- * used since the last rotation survive, so the hot set stays cached in O(1) per lookup.
- */
+/** Two-generation width cache by font and string: O(1) lookups that keep the hot set. */
 export function cachedMeasurer(
   measurer: TextMeasurer,
   capacity = 20_000,

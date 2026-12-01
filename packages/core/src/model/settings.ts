@@ -20,10 +20,7 @@ export interface GridConfig {
   readonly lineWidth: number;
   /** Major line every N cells; hex: super-hexes of radius N - 1. 1 = none. */
   readonly majorEvery?: number;
-  /**
-   * Major lines' color; defaults to `color`. Lines between majors use `color` at reduced opacity,
-   * so `color` alone styles the whole grid.
-   */
+  /** Major line color (defaults to `color`); minor lines use `color` at reduced opacity. */
   readonly majorColor?: string;
 }
 

@@ -178,10 +178,7 @@ function merge(sets: readonly OpSet[], type: OpSet['type']): Path2D | undefined 
   return path;
 }
 
-/**
- * Hand-drawn stroke and fill paths for a shape, cached per shape (shapes are cached per element
- * revision by the scene). `undefined` for shapes rough rendering does not cover.
- */
+/** Cached hand-drawn paths per shape; `undefined` for shapes rough rendering doesn't cover. */
 export function roughPaths(
   shape: Shape,
   style: ElementStyle,

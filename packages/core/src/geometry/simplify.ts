@@ -1,10 +1,7 @@
 import { pointLineDistance } from './shapes.js';
 import type { Point } from './types.js';
 
-/**
- * Ramer–Douglas–Peucker simplification. Keeps the first and last point; every removed point
- * lies within `tolerance` of the simplified polyline. Returns indices of kept points.
- */
+/** Ramer–Douglas–Peucker; returns indices of kept points (first and last always kept). */
 export function simplifyIndices(points: readonly Point[], tolerance: number): number[] {
   const count = points.length;
 

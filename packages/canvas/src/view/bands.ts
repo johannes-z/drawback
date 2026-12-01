@@ -28,11 +28,7 @@ export interface BandPlanInput {
   readonly maximumBands: number;
 }
 
-/**
- * Splits render order into canvas bands around HTML views. Each canvas element draws on the
- * current band unless it overlaps an HTML view stacked above that band; then a new band
- * starts above those views. Without HTML views everything stays on one canvas.
- */
+/** Splits render order into canvas bands, starting a new band above overlapped HTML views. */
 export function planHtmlBands(elements: readonly ElementRecord[], input: BandPlanInput): BandPlan {
   const canvasBand = new Map<ElementId, number>();
   const htmlZ = new Map<ElementId, number>();

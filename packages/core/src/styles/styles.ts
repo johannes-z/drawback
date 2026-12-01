@@ -53,10 +53,7 @@ export interface StyleSummary {
   readonly keys: Readonly<Record<StyleKey, StyleValueSummary>>;
 }
 
-/**
- * Known keys take a valid value or `null` (reset to the defaults chain); namespaced
- * extension keys take any JSON value or `null` (delete).
- */
+/** Known keys take a valid value or `null` (reset); namespaced keys any JSON or `null`. */
 export type StyleApplyPatch = { readonly [key: string]: JsonValue | null };
 
 export interface StyleApplyOptions {

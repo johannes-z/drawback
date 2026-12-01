@@ -2,10 +2,7 @@ import { DEFAULT_CURVE_TOLERANCE, distance, pointLineDistance, shapeSubpaths } f
 
 import type { PathSegment, Point, Shape } from './types.js';
 
-/**
- * Converts a Catmull-Rom spline through `points` (uniform, tension 0.5) into cubic Bézier
- * segments. The curve passes through every point.
- */
+/** Catmull-Rom spline (uniform, tension 0.5) through `points` as cubic Bézier segments. */
 export function catmullRomSegments(points: readonly Point[], closed = false): PathSegment[] {
   const first = points[0];
 

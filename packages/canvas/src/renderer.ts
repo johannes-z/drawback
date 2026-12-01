@@ -111,10 +111,7 @@ export interface HtmlRenderer<Record extends ElementRecord = ElementRecord> {
 export interface RendererDefinition<Record extends ElementRecord = ElementRecord> {
   draw(context: CanvasRenderingContext2D, element: Record, renderContext: RenderContext): void;
   readonly html?: HtmlRenderer<Record>;
-  /**
-   * SVG markup for the element in element-local coordinates (origin at the top-left of its
-   * box), used by SVG export. Without it the element is rasterized from `draw`.
-   */
+  /** SVG markup in element-local coordinates for SVG export; without it, `draw` is rasterized. */
   exportSvg?(element: Record, renderContext: RenderContext): string;
   /** Simplified drawing for the minimap, in element-local space (default: a filled box). */
   minimap?(context: CanvasRenderingContext2D, element: Record, info: MinimapRenderInfo): void;
@@ -177,10 +174,7 @@ export interface CanvasContextMenuInfo {
 
 /** View options that can change after mounting. */
 export interface CanvasLiveOptions {
-  /**
-   * Forced background (wins over the document background). `'transparent'` needs the view to be
-   * mounted transparent; an opaque view shows white instead.
-   */
+  /** Forced background; `'transparent'` needs a transparent view, else it shows white. */
   readonly background?: string | 'transparent' | undefined;
   /** Background used when neither `background` nor the document sets one (default white). */
   readonly defaultBackground?: string | undefined;
@@ -222,23 +216,11 @@ export interface MountCanvasOptions extends CanvasLiveOptions {
   readonly clipboard?: boolean;
   /** Paste and drop of image files and URLs onto the canvas (default true; `false` also disables `clipboard`). */
   readonly imageTransfer?: boolean;
-  /**
-   * Draws a clickable link icon (with a URL tooltip on hover) on elements whose link can open
-   * (default true). `'unselected'` leaves it off the single selected element, for hosts that
-   * show their own link editor there (the default UI does).
-   */
+  /** Link icon on openable elements (default true); `'unselected'` skips the selected one. */
   readonly linkBadges?: boolean | 'unselected';
-  /**
-   * Most scene canvases used to stack canvas-drawn elements above HTML views in render order
-   * (default 8). A new canvas starts only where a canvas element overlaps an HTML view below
-   * it; past the limit, the remaining canvas elements draw below those views. `1` keeps every
-   * HTML view above the whole scene.
-   */
+  /** Max canvases interleaved with HTML views (default 8); `1` puts all HTML views on top. */
   readonly htmlBands?: number;
-  /**
-   * Elements smaller than this many screen pixels (their larger side) draw as a filled box in
-   * their stroke color instead of running their renderer (default 2; `0` always renders).
-   */
+  /** Elements below this screen size draw as a stroke-colored box (default 2; `0` off). */
   readonly detailThreshold?: number;
 }
 

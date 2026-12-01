@@ -336,10 +336,7 @@ function CustomEditors({ elements }: { readonly elements: readonly ElementRecord
   });
 }
 
-/**
- * Styles of the selection (or of the active drawing tool's defaults), element actions and
- * registered custom property editors. Mixed values show no selected option.
- */
+/** Selection styles (or tool defaults), actions and custom editors; mixed values show none. */
 export function PropertiesPanel(): ReactNode {
   const editor = useEditor();
   const { t } = useUi();

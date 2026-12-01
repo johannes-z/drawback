@@ -104,12 +104,7 @@ function LinkInput({
   );
 }
 
-/**
- * Excalidraw-style link editor: a popover above the single selected element. It shows the
- * element's link (click to open) with edit and remove buttons, or an input while editing
- * (Mod+K, "Edit link…" in the context menu, the properties action). Enter or clicking away
- * saves, Escape cancels, an empty link removes it.
- */
+/** Excalidraw-style link editor popover above the single selected element. */
 export function LinkEditor(): ReactNode {
   const editor = useEditor();
   const { t, isOpen, setOpen } = useUi();

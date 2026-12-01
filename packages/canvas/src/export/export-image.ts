@@ -741,10 +741,7 @@ async function exportSvgImage(
   return { svg, width: prepared.width, height: prepared.height, bounds, warnings };
 }
 
-/**
- * Exports elements as PNG (a `Blob`) or SVG (markup). Only elements the actor may view and
- * export are included; hidden elements and layers, selection chrome and overlays never are.
- */
+/** Exports elements the actor may view and export as PNG (`Blob`) or SVG markup. */
 export async function exportImage(
   editor: AnyEditor,
   options: ExportImageOptions = {},

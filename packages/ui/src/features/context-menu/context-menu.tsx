@@ -71,11 +71,7 @@ export interface BuiltinContextMenuState {
   isOpen(panel: PanelId): boolean;
 }
 
-/**
- * Built-in context menu entries, in Excalidraw's order; `t` resolves labels at render time.
- * On an element: clipboard, copy as image, styles, grouping, stacking, flipping, link /
- * duplicate / lock, delete. On the canvas: paste, copy as image, select all, view toggles.
- */
+/** Built-in context menu entries in Excalidraw's order; `t` resolves labels at render time. */
 export function builtinContextMenuItems(
   t: Translate,
   ui?: BuiltinContextMenuState,
@@ -272,8 +268,7 @@ export function ContextMenu(): ReactNode {
         Math.min(contextMenu.clientY - container.top, container.height - menu.height - 4),
       ),
     });
-    // Focus the menu itself, not its first item, so no item looks pre-selected; arrow keys,
-    // Home and End move into the items from here.
+    // Focus the menu, not an item, so nothing looks pre-selected.
     ref.current.focus({ preventScroll: true });
   }, [contextMenu, portalContainer, entries.length]);
 

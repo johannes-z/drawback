@@ -10,12 +10,7 @@ import type { ElementDefinition } from '../model/elements.js';
 import type { CapabilityRegistration } from '../permissions/capabilities.js';
 import type { ToolDefinition } from '../tools/tools.js';
 
-/**
- * Parts of a plugin that other packages install: `@drawback/canvas` adds `canvas`
- * (renderers, overlays) and `@drawback/ui` adds `ui` (toolbar, menus, property editors,
- * icons) through declaration merging. A view or UI mounted on an editor installs the facets
- * of the editor's plugins.
- */
+/** Plugin facets other packages add via declaration merging (`canvas`, `ui`). */
 // eslint-disable-next-line @typescript-eslint/no-empty-interface
 export interface PluginFacets {}
 

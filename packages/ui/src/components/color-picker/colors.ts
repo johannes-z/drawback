@@ -1,8 +1,4 @@
-/**
- * Color palette for the color picker, laid out like Excalidraw's: a 5×3 grid of color families
- * picked with the keys q–t / a–g / z–b, each family (except transparent, white and black) with five
- * shades picked with Shift+1–5. Shades are the open-color scale (MIT).
- */
+/** Excalidraw-style palette: 5×3 families (q–t/a–g/z–b), five open-color shades each (MIT). */
 
 export type ShadedFamily =
   | 'gray'

@@ -65,8 +65,7 @@ export const styleIcons: Readonly<Record<string, IconComponent>> = {
       strokeDasharray="0 4"
     />,
   ),
-  // Sloppiness: one clean stroke, a stroke with a slightly offset second pass, and a wobbly
-  // double stroke (after Excalidraw's icons).
+  // Sloppiness icons after Excalidraw's: clean, offset double, and wobbly double stroke.
   sloppinessArchitect: svg(
     <path
       d="M2.5 13.5c2.5-1 4.5-5 7-5s2.5 3 4 3 2.5-1.5 4-3"

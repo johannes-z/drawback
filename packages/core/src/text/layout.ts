@@ -160,10 +160,7 @@ function wrapParagraph(
   return lines;
 }
 
-/**
- * Lays out plain text. Break decisions use unit widths; final line widths are
- * measured on whole lines so they match what the renderer draws.
- */
+/** Lays out plain text; widths are measured per whole line to match the renderer. */
 export function layoutText(
   text: string,
   options: TextLayoutOptions,

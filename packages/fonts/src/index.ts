@@ -61,11 +61,7 @@ function subsets(
   ];
 }
 
-/**
- * Descriptors for `core.sans` (Inter), `core.hand` (Architects Daughter) and `core.mono`
- * (Inconsolata). The three have nearly the same average advance (about 0.5 em), so switching
- * a text between them keeps its width.
- */
+/** `core.sans`/`core.hand`/`core.mono` share a ~0.5 em advance, so switching keeps width. */
 export function defaultFonts(options: DefaultFontsOptions = {}): readonly FontDescriptor[] {
   const url = resolver(options);
   const fonts: FontDescriptor[] = [
@@ -124,10 +120,7 @@ export function defaultFonts(options: DefaultFontsOptions = {}): readonly FontDe
   return Object.freeze(fonts);
 }
 
-/**
- * Optional fonts for the font picker: `fonts.caveat` (handwriting), `fonts.lora` (serif) and
- * `fonts.shantell-sans` (informal sans).
- */
+/** Optional picker fonts: `fonts.caveat`, `fonts.lora` and `fonts.shantell-sans`. */
 export function extraFonts(options: DefaultFontsOptions = {}): readonly FontDescriptor[] {
   const url = resolver(options);
   const fonts: FontDescriptor[] = [

@@ -91,10 +91,7 @@ async function decodeImageElement(
   return image;
 }
 
-/**
- * Browser asset loader: decodes into `ImageBitmap`s (or `<img>` for SVG and non-CORS
- * sources), keeps downscaled copies for zoomed-out drawing and evicts within a budget.
- */
+/** Browser asset loader: decodes to `ImageBitmap`, keeps downscaled copies, evicts by budget. */
 export function createImageCache(document: Document, options: ImageCacheOptions = {}): ImageCache {
   const budget = options.memoryBudget ?? DEFAULT_BUDGET;
   const entries = new Map<AssetId, CacheEntry>();

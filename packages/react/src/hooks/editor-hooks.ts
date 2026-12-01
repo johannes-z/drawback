@@ -24,11 +24,7 @@ export interface EditorValueOptions<Value> {
   readonly equals?: (left: Value, right: Value) => boolean;
 }
 
-/**
- * Subscribes to editor state through a selector. The selector runs after editor events;
- * the component re-renders only when the selected value changes according to `equals`.
- * Keep selectors cheap: they run on pointer-move events too.
- */
+/** Selects editor state, re-rendering on change; keep selectors cheap (pointer moves run them). */
 export function useEditorValue<Value>(
   selector: (editor: AnyEditor) => Value,
   options: EditorValueOptions<Value> = {},
@@ -208,10 +204,7 @@ export interface CommandState {
   readonly run: (args?: unknown) => boolean;
 }
 
-/**
- * Events after which a command's state is re-checked. High-frequency events (pointer moves,
- * gesture updates, presence, overlays) are left out: `canRun` checks should not depend on them.
- */
+/** Events that re-check commands; high-frequency ones are left out, so `canRun` can't use them. */
 export const COMMAND_EVENTS: readonly EditorEventName[] = Object.freeze([
   'command.change',
   'document.change',
@@ -238,10 +231,7 @@ export const COMMAND_EVENTS: readonly EditorEventName[] = Object.freeze([
   'viewport.change',
 ]);
 
-/**
- * State of a registered command; `enabled` follows its `canRun` check, re-checked after the
- * {@link COMMAND_EVENTS} (or the given `events`).
- */
+/** A command's state; `enabled` re-checks `canRun` after {@link COMMAND_EVENTS} or `events`. */
 export function useCommand(
   id: string,
   args?: unknown,

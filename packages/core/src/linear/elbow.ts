@@ -170,10 +170,7 @@ interface Node {
   readonly y: number;
 }
 
-/**
- * Orthogonal leg from `from` (leaving along `leave`) to `to` (arriving along `arrive`) that keeps
- * out of `boxes`. Cost is length plus a penalty per bend; ties resolve deterministically.
- */
+/** Orthogonal leg avoiding `boxes`; cost is length plus a per-bend penalty, ties fixed. */
 function leg(
   from: Point,
   leave: ElbowHeading,
@@ -358,10 +355,7 @@ export function simplifyOrthogonal(points: readonly Point[]): Point[] {
   return result;
 }
 
-/**
- * Orthogonal route between two ends. Bound ends leave their target along `heading`, the route
- * avoids the padded targets and passes through pinned segments in order. Deterministic.
- */
+/** Deterministic orthogonal route around padded targets, through pinned segments. */
 export function routeElbow(
   start: ElbowEnd,
   end: ElbowEnd,

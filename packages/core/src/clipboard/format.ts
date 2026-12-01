@@ -31,10 +31,7 @@ export function isClipboardText(text: string): boolean {
   return trimmed.startsWith('{') && trimmed.includes(`"${CLIPBOARD_FORMAT}"`);
 }
 
-/**
- * Validates an untrusted payload (object or JSON text). Records are normalized with the
- * same rules as documents; the payload must not exceed the element and size limits.
- */
+/** Validates an untrusted payload (object or JSON) with document rules and size limits. */
 export function parseClipboardPayload(
   input: unknown,
   normalize: (record: unknown) => DocumentRecord,

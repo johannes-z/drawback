@@ -41,11 +41,7 @@ function traceBox(context: CanvasRenderingContext2D, box: OrientedBox): void {
   context.closePath();
 }
 
-/**
- * Excalidraw-style selection: a thin outline a few pixels outside the shapes, small rounded
- * corner knobs and a round rotation knob. Sides resize along their whole length, so they get no
- * knob. With several shapes, each gets a solid outline inside a dashed group box.
- */
+/** Excalidraw-style selection; sides resize along their whole length, so they get no knob. */
 export const defaultSelectionRenderer: SelectionRenderer = Object.freeze({
   draw(context: CanvasRenderingContext2D, model: SelectionRenderModel): void {
     const zoom = model.viewport.zoom;

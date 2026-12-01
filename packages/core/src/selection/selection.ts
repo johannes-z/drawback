@@ -40,10 +40,7 @@ export interface SelectionHandle {
   readonly index?: number;
   /** Set on `point` handles whose point is selected in edit mode. */
   readonly selected?: boolean;
-  /**
-   * Side resize handles cover their whole side: the pointer hits anywhere along this segment,
-   * and renderers draw no knob for them (`position` is the side's midpoint).
-   */
+  /** Side handles cover the whole side; `position` is its midpoint and no knob is drawn. */
   readonly span?: readonly [Point, Point];
 }
 

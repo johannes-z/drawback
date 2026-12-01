@@ -384,9 +384,7 @@ export function Dialog({ open, onClose, title, testId, wide, children }: DialogP
 
     const previous = document.activeElement as HTMLElement | null;
     focusables(ref.current ?? document.body)[0]?.focus();
-    // Escape must close the dialog even when focus has left it: Safari does not focus buttons on
-    // click, and a download can blur the page. Keys inside the dialog are handled (and stopped)
-    // by `onKeyDown` below, so this only sees keys from outside.
+    // Catch Escape outside the dialog too: Safari doesn't focus clicked buttons, downloads blur.
     const onDocumentKey = (event: globalThis.KeyboardEvent): void => {
       if (
         event.key === 'Escape' &&

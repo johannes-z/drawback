@@ -107,10 +107,7 @@ export interface InteractionsApi {
   cancel(): boolean;
   onConflict(handler: ((conflict: InteractionConflict) => ConflictResolution) | undefined): void;
   applyRemotePreview(peerId: string, preview: InteractionPreviewEvent | unknown): void;
-  /**
-   * What `actor` may see of a preview: patches and creations of elements the actor cannot view
-   * are dropped. `undefined` when nothing is left to send (unless the preview is `done`).
-   */
+  /** What `actor` may see of a preview; `undefined` when nothing is left (unless `done`). */
   project(
     preview: InteractionPreviewEvent,
     actor: JsonValue | undefined,

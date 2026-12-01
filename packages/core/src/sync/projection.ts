@@ -11,10 +11,7 @@ import type { RecordLookup } from '../permissions/permissions.js';
 import type { ChangeOperation, ChangeSet, PatchOperation } from '../tx/change-set.js';
 import type { InteractionPreviewEvent } from '../interactions/interactions.js';
 
-/**
- * Rewrites a record before it reaches a viewer. Returning `undefined` hides the record from
- * that viewer as if it lacked `core.view`.
- */
+/** Rewrites a record for a viewer; `undefined` hides it as if it lacked `core.view`. */
 export type ProjectionTransform = (
   record: DocumentRecord,
   actor: JsonValue | undefined,

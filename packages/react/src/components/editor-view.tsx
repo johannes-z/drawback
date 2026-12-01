@@ -35,10 +35,7 @@ function assignRef<Value>(ref: Ref<Value | null> | undefined, value: Value | nul
   }
 }
 
-/**
- * Mounts the canvas view of the provider's editor into a `div` that fills its parent.
- * Children render on top of the canvas (e.g. floating controls).
- */
+/** Mounts the editor's canvas in a div filling its parent; children render on top. */
 export function EditorView({
   options,
   className,

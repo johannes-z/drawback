@@ -1,6 +1,4 @@
-// Font files as bundler asset URLs (Bun, Vite, webpack 5 and Rollup with an asset plugin turn
-// these imports into URLs). Pass `fontFiles` as `files` to `registerDefaultFonts` and
-// `registerExtraFonts`.
+// Font files as bundler asset URLs; pass `fontFiles` as `files` to the register functions.
 import type { FontFile } from './index.js';
 import interLatinWghtNormal from '../files/inter-latin-wght-normal.woff2';
 import interLatinExtWghtNormal from '../files/inter-latin-ext-wght-normal.woff2';

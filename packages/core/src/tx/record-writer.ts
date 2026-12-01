@@ -65,10 +65,7 @@ export interface RecordWriterDependencies {
   creationLayer(): LayerId | undefined;
 }
 
-/**
- * Creates and updates normalized records inside a transaction's record store: ids, default
- * layer, order keys, style materialization and validation.
- */
+/** Writes normalized records in a transaction: ids, layer, order, styles, validation. */
 export class RecordWriter {
   readonly #deps: RecordWriterDependencies;
 

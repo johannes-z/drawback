@@ -249,10 +249,7 @@ function Layout({
   );
 }
 
-/**
- * Complete editor: canvas plus the default controls inside the given container. Renders its own
- * `EditorProvider` and `UiProvider`; every control can be hidden, replaced or extended.
- */
+/** Complete editor: canvas plus default controls, each of which can be hidden or replaced. */
 export function DefaultEditor({
   editor,
   theme,
@@ -314,10 +311,7 @@ export function DefaultEditor({
   );
 }
 
-/**
- * Scoped root element for UI components: carries the theme, direction and the `.db-editor`
- * class all styles are scoped to. Opens the shortcut reference on `?`.
- */
+/** Scoped root for UI components: theme, direction and `.db-editor`; `?` opens shortcuts. */
 export function EditorRoot({
   ref,
   className,

@@ -154,11 +154,7 @@ function chaikin(points: readonly TrailPoint[]): TrailPoint[] {
   return result;
 }
 
-/**
- * Gaussian low-pass along arc length. Pointer input arrives in whole pixels, so a shallow line is
- * a staircase of flat runs and 1px jumps; averaging over several pixels of path turns those jumps
- * into a straight slope. The window shrinks towards both ends so the head stays under the pointer.
- */
+/** Gaussian smoothing along arc length to undo whole-pixel input staircases; head stays put. */
 function smoothAlongPath(points: readonly TrailPoint[], sigma: number): TrailPoint[] {
   const count = points.length;
 
@@ -257,10 +253,7 @@ interface FadingTrailStyle {
   readonly headScale: number;
 }
 
-/**
- * Draws a `{ points: [{x, y, t}], trailDuration, done }` overlay as a smoothed trail that tapers
- * away with age. Shared by the laser and the eraser trail.
- */
+/** Draws a `{ points, trailDuration, done }` overlay as a trail that tapers with age. */
 function drawFadingTrail(
   context: CanvasRenderingContext2D,
   overlay: Overlay,
@@ -280,8 +273,7 @@ function drawFadingTrail(
     return halfWidth * eased;
   };
 
-  // The whole trail is built as one path (quads between samples + discs at joints) and filled
-  // once, so overlapping segments never double up alpha and edges stay anti-aliased.
+  // One path filled once, so overlapping segments never double up alpha.
   context.save();
   context.globalAlpha = opacity;
   context.fillStyle = stringOf(overlay.data.color, defaults.color);

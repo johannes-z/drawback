@@ -50,10 +50,7 @@ function toolArrowType(props: JsonObject): ArrowType {
   return props.elbowed === true ? 'elbow' : props.curved === true ? 'curved' : 'sharp';
 }
 
-/**
- * Edges (sharp or round) and polygon closing for lines, and the arrow type for arrows. Without a
- * selection it edits the active line or arrow tool's defaults; choices also become new defaults.
- */
+/** Edge, polygon and arrow-type controls; without a selection they edit the tool defaults. */
 export function LinearProperties(): ReactNode {
   const editor = useEditor();
   const { t } = useUi();

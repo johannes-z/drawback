@@ -97,10 +97,7 @@ export interface PresenceRemoteOptions {
   readonly showSelections: boolean;
   readonly showViewports: boolean;
   readonly showLasers: boolean;
-  /**
-   * Milliseconds remote cursors glide to each new position (0 jumps). Matches the default remote
-   * preview interpolation, so a dragged element and its peer's cursor move together.
-   */
+  /** Ms remote cursors glide to a new position (0 jumps); matches remote preview easing. */
   readonly cursorInterpolation: number;
   /** Milliseconds after its last move a remote cursor hides (`undefined` keeps it shown). */
   readonly cursorIdleTimeout: number | undefined;

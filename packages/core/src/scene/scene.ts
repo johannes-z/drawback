@@ -84,11 +84,7 @@ export class SceneIndex {
   #viewFilter: ((element: ElementRecord) => boolean) | undefined;
   /** Frames are hit on a screen-sized name label outside their indexed bounds. */
   readonly #frameIds = new Set<ElementId>();
-  /**
-   * Geometry and bounds per record. Records are immutable, so a record is its own cache key;
-   * anything else they depend on (definitions, style defaults, text layout, fonts, masks)
-   * rebuilds the scene, which drops the caches.
-   */
+  /** Geometry and bounds keyed by immutable record; other inputs rebuild the scene. */
   #geometryCache = new WeakMap<ElementRecord, ElementGeometryResult>();
   #boundsCache = new WeakMap<ElementRecord, Partial<Record<BoundsKind, Box>>>();
   /** Whole-document results (queries, content bounds) for the current document version. */

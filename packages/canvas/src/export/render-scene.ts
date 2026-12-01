@@ -89,11 +89,7 @@ export interface DrawElementDependencies {
   readonly frameOf?: ((element: ElementRecord) => ElementRecord | undefined) | null;
 }
 
-/**
- * Draws one element in world space (the context carries the camera or export transform):
- * the renderer, its box label, and a horizontal connector label with a gap in the line.
- * Shared by the live view and image export so both draw identically.
- */
+/** Draws one element in world space; shared by the live view and export so both match. */
 export function drawElement(
   context: CanvasRenderingContext2D,
   element: ElementRecord,

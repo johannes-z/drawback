@@ -209,10 +209,7 @@ export interface EventApi {
     name: EventName,
     listener: EditorEventListener<EventName>,
   ): () => void;
-  /**
-   * Called for every dispatched event after its specific listeners. Per-element events
-   * (`element.create/update/delete`) are only produced when something listens to them by name.
-   */
+  /** Called for every event; per-element events only fire when someone listens by name. */
   onAny(listener: AnyEventListener): () => void;
   onError(listener: (event: EditorErrorEvent) => void): () => void;
   reportError(error: Error, context: string): void;

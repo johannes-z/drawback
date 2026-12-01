@@ -79,11 +79,7 @@ function pageUrl(): ParsedUrl | undefined {
   return typeof href === 'string' ? parseUrl(href) : undefined;
 }
 
-/**
- * Default element links, like Excalidraw's "Copy link to object": the current page with
- * `?element=<id>` (other query parameters and the hash are kept). A URL counts as an element
- * link when it has the same origin and path as the current page and an `element` parameter.
- */
+/** Default element links, like Excalidraw: the current page with `?element=<id>`. */
 export const pageElementLinks: ElementLinkFormat = {
   toUrl: (id) => {
     const url = pageUrl();
@@ -114,10 +110,7 @@ export interface LinksApi {
   get(id: ElementId): string | undefined;
   /** Sets or clears a link in an ordinary transaction (needs `core.edit.content`). */
   set(id: ElementId, url: string | undefined, options?: TransactionOptions): void;
-  /**
-   * Handles a URL scheme (without `:`), and allows it. `''` handles scheme-less (relative) links.
-   * Replaces the default `http`/`https`/`mailto` opener when registered for those schemes.
-   */
+  /** Handles and allows a scheme (no `:`; `''` = relative), overriding the default openers. */
   registerScheme(scheme: string, handler: LinkSchemeHandler): () => void;
   setAllowedSchemes(schemes: readonly string[]): void;
   allowedSchemes(): readonly string[];
@@ -126,11 +119,7 @@ export interface LinksApi {
   /** Allowed scheme and never `javascript:`, `data:`, `vbscript:` or `file:`. */
   isAllowed(url: string): boolean;
   canOpen(url: string, options?: { readonly elementId?: ElementId }): boolean;
-  /**
-   * Opens an element's link or a URL through its scheme handler; `false` when blocked. A link
-   * to an element of this document (see `elementOf`) centers the view on that element (without selecting it)
-   * on it instead.
-   */
+  /** Opens a link via its scheme handler (`false` if blocked); element links center the view. */
   open(
     target: ElementId | { readonly url: string },
     options?: { readonly source?: LinkOpenSource },

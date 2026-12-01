@@ -52,10 +52,7 @@ const EDITOR_STYLE: Partial<CSSStyleDeclaration> = {
   zIndex: '1000000',
 };
 
-/**
- * Inline text editor: a native `<textarea>` placed over the element text so IME,
- * keyboard layouts, clipboard and spellcheck work. Its CSS mirrors the layout rules.
- */
+/** Native `<textarea>` over the text so IME, layouts, clipboard and spellcheck just work. */
 export function createTextEditor<Definitions extends readonly ElementDefinition[]>(
   editor: Editor<Definitions>,
   layer: HTMLElement,

@@ -93,10 +93,7 @@ export function useResolvedTheme(setting: ThemeSetting): ResolvedTheme {
   return setting === 'system' ? (dark ? 'dark' : 'light') : setting;
 }
 
-/**
- * Strings, registrations, hidden controls, theme and panel state for UI components.
- * `<DefaultEditor>` renders one; hosts placing components themselves can render their own.
- */
+/** UI strings, registrations, hidden controls, theme and panel state. */
 export function UiProvider({
   messages,
   locale,
@@ -119,8 +116,7 @@ export function UiProvider({
   const registryVersion = registry.version();
   const [ownLocale, setOwnLocale] = useState(locale ?? 'en');
   const currentLocale = onLocaleChange === undefined ? (locale ?? ownLocale) : (locale ?? 'en');
-  // The last catalog that was ready. While a newly picked language loads, it stays on screen,
-  // so the UI never flashes English; loaded catalogs are cached and apply immediately.
+  // Keep the last ready catalog while a new language loads, so English never flashes.
   const [shown, setShown] = useState<{ readonly locale: string; readonly messages?: Messages }>({
     locale: 'en',
   });

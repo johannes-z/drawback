@@ -186,11 +186,7 @@ export interface AssetsApi {
   /** Asset ids an element references through its definition's `assets` hook. */
   assetsOf(element: ElementRecord): readonly AssetId[];
   setLoader(loader: AssetLoader | undefined): () => void;
-  /**
-   * Where an asset's pixels can be read from on this client: its local file while pending,
-   * otherwise the resolver's result or the record's `src`. `undefined` without a source.
-   * `purpose` (default `display`) is passed to the resolver.
-   */
+  /** Where an asset's pixels come from: local file while pending, else resolver or `src`. */
   source(
     id: AssetId,
     options?: { readonly signal?: AbortSignalLike; readonly purpose?: AssetResolvePurpose },

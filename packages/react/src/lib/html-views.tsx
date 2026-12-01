@@ -33,10 +33,7 @@ export interface ReactRendererDefinition<
   minimap?(context: CanvasRenderingContext2D, element: Record, info: MinimapRenderInfo): void;
 }
 
-/**
- * HTML view backed by a React component. Inside an `<EditorView>` the component renders as a
- * portal of the provider tree, so host context reaches it; elsewhere it gets its own root.
- */
+/** HTML view from a React component; portals into `<EditorView>` so host context reaches it. */
 export function reactHtmlView<Record extends ElementRecord = ElementRecord>(
   View: ComponentType<ReactViewProps<Record>>,
   options: ReactHtmlViewOptions = {},

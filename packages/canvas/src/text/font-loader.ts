@@ -2,10 +2,7 @@ import type { FontDescriptor, FontLoader } from '@drawback/core';
 
 const loadedFaces = new WeakMap<Document, Map<string, Promise<unknown>>>();
 
-/**
- * Loads registered fonts with the CSS Font Loading API. Faces are shared per document,
- * so several mounted editors load each source once.
- */
+/** Loads registered fonts via the CSS Font Loading API, shared per document. */
 export function createFontFaceLoader(document: Document): FontLoader {
   return {
     async load(font: FontDescriptor) {

@@ -351,10 +351,7 @@ function isSvgImageSource(value: unknown): value is SvgImageSource {
   );
 }
 
-/**
- * A subset of `CanvasRenderingContext2D` that records drawing as SVG markup: paths are
- * transformed into user space, clips become `<clipPath>`, text becomes `<text>`.
- */
+/** Subset of `CanvasRenderingContext2D` that records drawing as SVG markup. */
 export class SvgRecordingContext {
   private readonly parts: string[] = [];
   private readonly definitions: string[] = [];
@@ -850,10 +847,7 @@ export class SvgRecordingContext {
   }
 }
 
-/**
- * Runs `draw` with `Path2D` replaced by {@link RecordingPath}, so code that creates paths
- * (shape geometry, hatching, freedraw outlines) produces recordable paths.
- */
+/** Runs `draw` with `Path2D` swapped for {@link RecordingPath} so its paths are recordable. */
 export function withRecordingPaths<Result>(
   draw: (native: <Inner>(run: () => Inner) => Inner) => Result,
 ): Result {

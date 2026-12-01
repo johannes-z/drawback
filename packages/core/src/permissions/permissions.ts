@@ -41,10 +41,7 @@ export interface PermissionResolverTarget {
 export interface PermissionResolverContext {
   readonly editor: AnyEditor;
   readonly actor: JsonValue | undefined;
-  /**
-   * Reads records in the state being evaluated: the committed document, a staged commit, or the
-   * state before a projected change. Prefer it over `editor.document` inside resolvers.
-   */
+  /** Records in the state being evaluated; prefer it over `editor.document` in resolvers. */
   readonly get: (kind: RecordKind, id: string) => DocumentRecord | undefined;
 }
 
@@ -77,10 +74,7 @@ export interface PermissionsChangeEvent {
 
 export interface PermissionsApi {
   can(capability: string, target?: PermissionTarget): boolean;
-  /**
-   * Evaluates a capability for another actor (e.g. a remote client) through the same
-   * defaults, overrides and resolver, ignoring local mode restrictions and caches.
-   */
+  /** Evaluates a capability for another actor, ignoring local mode restrictions and caches. */
   canAs(actor: JsonValue | undefined, capability: string, target?: PermissionTarget): boolean;
   effective(target?: PermissionTarget): CapabilitySet;
   explain(capability: string, target?: PermissionTarget): PermissionExplanation;

@@ -201,10 +201,7 @@ export interface IconProps {
   readonly name: string;
   /** Pixel size (default 16). */
   readonly size?: number;
-  /**
-   * Stroke width in screen pixels (default 1), whatever the size. Lucide measures strokes on
-   * its 24-unit grid, where 1 at 16px would draw 0.67px lines that blur into grey.
-   */
+  /** Screen-pixel stroke width (default 1); Lucide's 24-unit strokes would blur at 16px. */
   readonly strokeWidth?: number;
 }
 

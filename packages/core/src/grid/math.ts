@@ -51,10 +51,7 @@ function hexLocal(grid: GridGeometry, q: number, r: number): Point {
     : { x: size * 1.5 * q, y: size * ((SQRT3 / 2) * q + SQRT3 * r) };
 }
 
-/**
- * Fractional grid coordinates of a world point. Square/dot: cell units with (0, 0) at
- * the origin corner. Hex: fractional axial coordinates with hex (0, 0) centered on the origin.
- */
+/** Fractional grid coordinates: cells from the origin corner, or axial for hex. */
 export function worldToGrid(grid: GridGeometry, point: Point): Point {
   const local = toLocal(grid, point);
 

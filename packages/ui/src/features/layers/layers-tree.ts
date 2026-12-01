@@ -80,10 +80,7 @@ export const layerKey = (id: LayerId): string => `layer:${id}`;
 export const groupKey = (layerId: LayerId, id: GroupId): string => `group:${layerId}:${id}`;
 export const elementKey = (id: ElementId): string => `element:${id}`;
 
-/**
- * Flattens layers (top layer first), groups and elements (topmost first) into visible rows.
- * A group appears in each layer that holds some of its members, at its topmost member.
- */
+/** Visible rows, topmost first; a group shows in each layer at its topmost member. */
 export function buildLayerRows(source: LayerTreeSource, options: BuildOptions): TreeRow[] {
   const query = options.query?.trim().toLowerCase() ?? '';
   const filtering = query !== '' || options.type !== undefined;
@@ -202,10 +199,7 @@ export interface ActiveGuide {
   readonly end: number;
 }
 
-/**
- * The indent guide to emphasize for the row at `anchor`: its own children when it is expanded,
- * otherwise its siblings under the parent row. `end` is exclusive.
- */
+/** Indent guide at `anchor`: its children if expanded, else its siblings (`end` exclusive). */
 export function activeGuide(rows: readonly TreeRow[], anchor: number): ActiveGuide | undefined {
   const row = rows[anchor];
 
@@ -242,10 +236,7 @@ export interface StickyRow {
   readonly top: number;
 }
 
-/**
- * Expanded layer rows pinned to the top of the viewport while their contents scroll past,
- * outermost first. `padding` is the space above the first row.
- */
+/** Expanded layer rows pinned while their contents scroll; `padding` is the space above. */
 export function stickyRows(
   rows: readonly TreeRow[],
   scrollTop: number,

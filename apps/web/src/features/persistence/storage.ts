@@ -30,8 +30,7 @@ export const storage = {
   saveTheme: (theme: string) => write(THEME_KEY, theme),
 };
 
-// Image bytes are too large for localStorage, so they live in IndexedDB under a
-// `local:<assetId>` src that the resolver turns back into a blob.
+// Images are too large for localStorage: IndexedDB under `local:<assetId>`.
 export const LOCAL_SCHEME = 'local';
 
 let database: Promise<IDBDatabase> | undefined;

@@ -1,11 +1,7 @@
 import type { AnyEditor } from '@drawback/core';
 import { LOCAL_SCHEME, localResolver, localUploader, storage } from './storage.js';
 
-/**
- * Keeps the drawing in the browser: images are stored locally, the saved drawing is restored,
- * and the drawing and viewport are saved (debounced) whenever they change and once more when
- * the page is hidden.
- */
+/** Keeps the drawing in the browser: restores it, saves debounced and on page hide. */
 export function attachPersistence(editor: AnyEditor): void {
   editor.assets.configure({
     schemes: [LOCAL_SCHEME],
@@ -23,8 +19,7 @@ export function attachPersistence(editor: AnyEditor): void {
     }
   }
 
-  // Debounced save, like excalidraw.com. Pending uploads are left out until they finish
-  // (finishing an upload is itself a document change, so it triggers another save).
+  // Uploads wait until done; finishing one is a change that triggers another save.
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
   const saveDocument = (): void => {
     clearTimeout(saveTimer);

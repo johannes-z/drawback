@@ -55,10 +55,7 @@ export interface FontPickerProps {
   readonly onChange: (id: FontId) => void;
 }
 
-/**
- * Searchable list of every registered font, with the fonts the document uses first. Each name
- * is drawn in its own font. Arrow keys move, Enter picks.
- */
+/** Searchable font list, document fonts first, each name drawn in its own font. */
 export function FontPicker({ value, onChange }: FontPickerProps): ReactNode {
   const editor = useEditor();
   const { t } = useUi();
@@ -108,7 +105,6 @@ export function FontPicker({ value, onChange }: FontPickerProps): ReactNode {
       ?.querySelector<HTMLElement>(`[data-index="${index}"]`)
       ?.scrollIntoView({ block: 'nearest' });
   };
-  // Brings the current font into view when the list mounts.
   const revealCurrent = useCallback((node: HTMLDivElement | null) => {
     node?.scrollIntoView({ block: 'nearest' });
   }, []);
@@ -229,10 +225,7 @@ export interface FontFamilyFieldProps {
   readonly testId?: string;
 }
 
-/**
- * Quick picks for the hand-drawn, normal and code fonts, then a button that opens the
- * {@link FontPicker}. The button is highlighted while any other font is set.
- */
+/** Hand/normal/code quick picks plus a {@link FontPicker} button, lit for any other font. */
 export function FontFamilyField({ value, onChange, testId }: FontFamilyFieldProps): ReactNode {
   const editor = useEditor();
   const { t } = useUi();

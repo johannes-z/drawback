@@ -424,8 +424,7 @@ export class TransformController {
       idMap.set(element.id, createId());
     }
 
-    // Each copy goes right after its original. Originals are handled in render order, so the
-    // original's next sibling is unaffected by earlier copies: one position map per layer.
+    // Render order keeps each original's next sibling stable: one position map per layer.
     const layerOrders = new Map<
       string,
       { readonly siblings: readonly ElementRecord[]; readonly index: Map<string, number> }

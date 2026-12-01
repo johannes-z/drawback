@@ -101,10 +101,7 @@ function groupDepth(group: GroupRecord, byId: ReadonlyMap<string, GroupRecord>):
   return depth;
 }
 
-/**
- * Inserts foreign records into the document as one transaction: new element, group and
- * layer ids, remapped references, reused assets, orders appended on top of each layer.
- */
+/** Inserts foreign records in one transaction: new ids, remapped refs, orders on top. */
 export function insertRecords(
   editor: AnyEditor,
   definitionOf: (type: string) => ElementDefinition | undefined,

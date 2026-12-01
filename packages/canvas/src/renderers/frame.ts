@@ -29,10 +29,7 @@ function fit(context: CanvasRenderingContext2D, text: string, maxWidth: number):
   return low === 0 ? '' : `${text.slice(0, low)}…`;
 }
 
-/**
- * A thin rounded border and the name above the top-left corner, both at a constant screen
- * size. The name is left out of exports and while the name is being edited.
- */
+/** Constant-screen-size border and name; the name is skipped in exports and while editing. */
 export function drawFrame(
   context: CanvasRenderingContext2D,
   element: ElementRecord,

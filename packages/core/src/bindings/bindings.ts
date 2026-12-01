@@ -256,8 +256,6 @@ export class BindingsController {
     };
   }
 
-  // ---------------------------------------------------------------- index
-
   rebuild(records: Iterable<DocumentRecord>): void {
     this.#reverse.clear();
     this.#forward.clear();
@@ -359,13 +357,7 @@ export class BindingsController {
     }
   }
 
-  // ---------------------------------------------------------------- commit step
-
-  /**
-   * Derives connector updates for a local commit: unbinds ends of deleted targets and
-   * translated-alone connectors, validates new bindings and moves bound endpoints.
-   * Returns the record keys it changed.
-   */
+  /** Connector updates for a local commit (unbind, validate, follow); returns changed keys. */
   deriveCommit(
     staged: StagedRecords,
     operations: readonly ChangeOperation[],
@@ -477,10 +469,7 @@ export class BindingsController {
     return keys;
   }
 
-  /**
-   * Verifies connector operations of a checked remote change set: they must equal the
-   * recomputation from the staged state. Returns ids of connectors that do not.
-   */
+  /** Ids of connectors in a checked remote change set that differ from the recomputation. */
   verify(staged: StagedRecords, ids: readonly ElementId[]): ElementId[] {
     const context = this.#stagedContext(staged);
     return ids.filter((id) => {
@@ -553,8 +542,6 @@ export class BindingsController {
       return false;
     }
   }
-
-  // ---------------------------------------------------------------- API
 
   #requireConnector(id: ElementId): ElementRecord {
     const element = this.#host.editor.elements.get(id);

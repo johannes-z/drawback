@@ -206,10 +206,7 @@ function elbowEnd(point: Point, box: Box | undefined, other: Point): ElbowEnd {
     : { point, heading: headingFromBox(point, box), box };
 }
 
-/**
- * Re-routes an elbow arrow between world end points, keeping its pinned segments. `targets` are
- * the world bounds of bound targets.
- */
+/** Re-routes an elbow arrow between world ends, keeping pinned segments. */
 export function elbowArrowUpdate(
   element: ElementRecord,
   ends: { readonly start: Point; readonly end: Point },
@@ -276,10 +273,7 @@ export interface LinearPlacement {
   readonly points: readonly LocalPoint[];
 }
 
-/**
- * Computes box and normalized local points for world-space points, keeping the element's
- * rotation and flips. `quantum` rounds local points (e.g. `0.01`).
- */
+/** Box and normalized local points for world points, keeping rotation and flips. */
 export function linearFromWorldPoints(
   element: Pick<ElementRecord, 'rotation' | 'flipX' | 'flipY'>,
   world: readonly Point[],

@@ -23,12 +23,7 @@ export interface CommitDerivationContext {
   deleteRecord(key: string): void;
 }
 
-/**
- * One step run on every local commit, after permissions are enforced and before the change
- * set is validated. Steps run in order; each sees the intended changes plus earlier steps'
- * changes, and returns the record keys it changed. Remote changes are never derived: their
- * change sets already contain the sender's derived operations.
- */
+/** Ordered local-commit step before validation; returns changed keys. Never runs for remote. */
 export interface CommitDerivation {
   readonly id: string;
   derive(context: CommitDerivationContext): readonly string[];
@@ -57,10 +52,7 @@ export interface DerivationRun {
   context(operations: readonly ChangeOperation[]): CommitDerivationContext;
 }
 
-/**
- * Runs `steps` in order and returns every record key they changed. The operations a step sees
- * are recomputed only when an earlier step changed something.
- */
+/** Runs `steps` in order, recomputing operations only after a step changed something. */
 export function runCommitDerivations(
   steps: readonly CommitDerivation[],
   run: DerivationRun,

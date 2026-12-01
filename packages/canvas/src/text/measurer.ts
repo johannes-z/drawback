@@ -14,10 +14,7 @@ function createMeasureContext(document: Document): MeasureContext | null {
   return document.createElement('canvas').getContext('2d');
 }
 
-/**
- * Canvas 2D measurer: widths from `measureText`, line metrics from the font bounding box
- * so the canvas and a CSS line box agree.
- */
+/** Canvas 2D measurer; line metrics from the font bounding box so canvas and CSS agree. */
 export function createCanvasMeasurer(
   fonts: Pick<FontsApi, 'css'>,
   document: Document,

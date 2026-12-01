@@ -17,19 +17,13 @@ function reportError(editor: AnyEditor, error: unknown, context: string): void {
   editor.events.reportError(toError(error), context);
 }
 
-/**
- * Registers the UI-level commands the context menu and shortcuts use: copy as PNG
- * (Shift+Alt+C) / SVG, copy link to object (with a short confirmation), the minimap toggle and opening the canvas settings in the main menu (Alt+/).
- * `<DefaultEditor>` renders it; custom layouts can render it too.
- */
+/** Registers UI commands (copy as image, copy link, minimap, canvas settings). */
 export function CanvasCommands(): ReactNode {
   const editor = useEditor();
-  // A short confirmation after copying, e.g. "Link copied".
   const [notice, setNotice] = useState<string | undefined>(undefined);
   const view = useCanvasView();
   const { t, isOpen, setOpen, isHidden } = useUi();
-  // Commands read the latest view and panel state without being re-registered. Not effect
-  // events: `canRun` is also called while rendering (e.g. by `useCommand`).
+  // Not effect events: `canRun` also runs during render.
   const latest = useLatest({ view, isOpen, setOpen, isHidden });
   const latestView = () => latest.current.view;
   const panels = () => latest.current;
@@ -49,8 +43,7 @@ export function CanvasCommands(): ReactNode {
         bounds: editor.selection.get().length > 0 ? 'selection' : 'content',
         padding: 10,
       });
-      // ClipboardItem takes a promise so Safari still sees the clipboard write as part of the
-      // user gesture while the image renders.
+      // A promise keeps Safari's clipboard write inside the user gesture.
       const type = format === 'png' ? 'image/png' : 'text/plain';
       const blob = exported.then((result) => {
         if (format === 'svg') {

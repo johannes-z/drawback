@@ -13,10 +13,7 @@ import {
 import { useUi } from '../../stores/ui-context.js';
 import { Choice, IconButton, Popover, cx } from '../primitives.js';
 
-/**
- * The browser's EyeDropper (Chromium only): a magnifier that picks a color from anywhere on
- * screen. `undefined` where unsupported, so the button is hidden there.
- */
+/** Browser EyeDropper (Chromium only); `undefined` hides the button elsewhere. */
 function eyeDropperOpener(): (() => Promise<string | undefined>) | undefined {
   const EyeDropper: unknown =
     typeof window === 'undefined' ? undefined : Reflect.get(window, 'EyeDropper');
@@ -55,11 +52,7 @@ export interface ColorPickerProps {
   readonly onChange: (value: string) => void;
 }
 
-/**
- * Excalidraw-style color picker: the color grid (keys q–t, a–g, z–b), the active color's
- * shades (Shift+1–5; none for transparent, white and black) and a hex code input with a
- * pipette that copies a color from the screen (EyeDropper, where the browser has it).
- */
+/** Excalidraw-style picker: grid (q–t/a–g/z–b), shades (Shift+1–5), hex input, pipette. */
 export function ColorPicker({ label, value, kind, onChange }: ColorPickerProps): ReactNode {
   const { t } = useUi();
   const active = familyOf(value);
@@ -103,8 +96,7 @@ export function ColorPicker({ label, value, kind, onChange }: ColorPickerProps):
     }
   });
 
-  // While the picker is open its hotkeys win over canvas shortcuts (e.g. "a" for arrows),
-  // wherever focus is, except while typing in a text field.
+  // Picker hotkeys beat canvas shortcuts wherever focus is, except in text fields.
   useEffect(() => {
     const onKey = (event: globalThis.KeyboardEvent): void => onHotkey(event);
     document.addEventListener('keydown', onKey, true);
@@ -271,10 +263,7 @@ export interface ColorFieldProps {
   readonly disabled?: boolean;
 }
 
-/**
- * Quick-pick swatches, then the current color as a button that opens the {@link ColorPicker}
- * (Excalidraw's stroke and background controls).
- */
+/** Quick-pick swatches plus a button that opens the {@link ColorPicker}. */
 export function ColorField({
   label,
   value,

@@ -27,10 +27,7 @@ export function frameName(element: Pick<ElementRecord, 'name'>): string {
     : DEFAULT_FRAME_NAME;
 }
 
-/**
- * Frame-local box of the name label at `zoom` (the label keeps its screen size). The width is
- * estimated from the name length and never exceeds the frame width.
- */
+/** Frame-local name label box at `zoom`, estimated from the name, capped to the frame width. */
 export function frameLabelBox(element: ElementRecord, zoom: number): Box {
   const scale = 1 / Math.max(zoom, 1e-6);
   const width = Math.min(
@@ -41,11 +38,7 @@ export function frameLabelBox(element: ElementRecord, zoom: number): Box {
   return { minX: 0, minY: maxY - FRAME_LABEL.height * scale, maxX: width, maxY };
 }
 
-/**
- * A frame groups the elements inside it: it clips them, moves them along and is deleted and
- * duplicated with them. Children store the frame in `frameId`. Frames are hit on their border
- * and name label only, so clicks inside reach the canvas and the children.
- */
+/** Frames clip, move and delete with their children; hit only on border and name label. */
 export const frameElement = defineElement({
   type: FRAME_TYPE,
   version: 1,

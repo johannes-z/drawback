@@ -666,10 +666,7 @@ export class ImagesController {
     };
   }
 
-  /**
-   * Keeps image elements consistent with their assets for local commits: natural size
-   * follows the asset when it is known or changes, and crops are clamped to it.
-   */
+  /** Keeps images consistent with their assets on local commits (natural size, crop clamp). */
   normalize(
     element: ElementRecord,
     assetOf: (id: AssetId) => AssetRecord | undefined,

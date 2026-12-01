@@ -131,10 +131,7 @@ export function isFixedBinding(binding: Binding): boolean {
   return binding.mode !== 'element';
 }
 
-/**
- * Resolves a binding to a world point. `reference` (world) is the point the connector comes
- * from; only `element` mode uses it.
- */
+/** Binding as a world point; `element` mode aims from `reference`, the connector's source. */
 export function resolveBindingPoint(
   context: BindingContext,
   binding: Binding,

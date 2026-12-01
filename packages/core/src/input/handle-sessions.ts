@@ -30,11 +30,7 @@ export interface HandleSessionDependencies {
   report(error: unknown, context: string): void;
 }
 
-/**
- * Starts the pointer session for a selection handle: resize, rotate, a point handle or a
- * definition's custom handle. Returns `undefined` when nothing is selected or the handle has
- * no session.
- */
+/** Pointer session for a selection handle; `undefined` without a selection or session. */
 export function startHandleSession(
   deps: HandleSessionDependencies,
   handle: SelectionHandle,
@@ -76,8 +72,7 @@ export function startHandleSession(
   const outline = deps.selection.outline();
   const center = outline?.center ?? (single !== undefined ? elementCenter(single) : { x: 0, y: 0 });
   const startAngle = Math.atan2(down.world.y - center.y, down.world.x - center.x);
-  // Handles sit on the padded outline and sides can be grabbed anywhere along them: resize as
-  // if the shape's own corner or side was grabbed, keeping that offset, so nothing jumps.
+  // Handles sit on the padded outline: keep the grab offset so nothing jumps.
   const anchor =
     handle.kind === 'resize' && handle.handle !== undefined && outline !== undefined
       ? handlePosition(outline, handle.handle)

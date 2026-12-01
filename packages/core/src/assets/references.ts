@@ -5,10 +5,7 @@ export class AssetReferenceIndex {
   readonly #byAsset = new Map<AssetId, Set<ElementId>>();
   readonly #byElement = new Map<ElementId, readonly AssetId[]>();
 
-  /**
-   * Replaces the assets `element` references. Returns the assets nobody references anymore
-   * because of this change.
-   */
+  /** Replaces `element`'s asset references; returns assets no longer referenced. */
   set(element: ElementId, assets: readonly AssetId[]): AssetId[] {
     const released: AssetId[] = [];
 

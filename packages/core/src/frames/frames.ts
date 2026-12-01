@@ -14,10 +14,7 @@ type HostEditor = EditorSlice<{
 }>;
 
 export interface FrameSettings {
-  /**
-   * Local edits put an element into the smallest frame that fully contains it, and take it out
-   * when it no longer overlaps its frame (default true). Remote changes are never adjusted.
-   */
+  /** Auto-assign elements to the smallest containing frame on local edits (default true). */
   readonly autoAssign: boolean;
 }
 
@@ -161,8 +158,6 @@ export class FramesController {
     return this.#settingsValue;
   }
 
-  // ---------------------------------------------------------------- index
-
   rebuild(records: Iterable<DocumentRecord>): void {
     this.#frames.clear();
     this.#childrenOf.clear();
@@ -218,14 +213,7 @@ export class FramesController {
     }
   }
 
-  // ---------------------------------------------------------------- derivation
-
-  /**
-   * Adjusts a local transaction before it commits: deleting a frame deletes its children,
-   * translating a frame moves its children, and (with `autoAssign`) elements join the frame
-   * that contains them and leave a frame they no longer overlap. Returns the element ids it
-   * changed.
-   */
+  /** Local commit step: frames carry children on delete and move; `autoAssign` joins and leaves. */
   deriveCommit(operations: readonly ChangeOperation[], staged: FrameCommitAccess): ElementId[] {
     const editor = this.#host.editor;
     const changed = new Set<ElementId>();
@@ -440,8 +428,6 @@ export class FramesController {
 
     return result;
   }
-
-  // ---------------------------------------------------------------- api
 
   #assign(
     ids: readonly ElementId[],

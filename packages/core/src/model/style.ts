@@ -335,19 +335,13 @@ export function mergeStyleDefaults(
   return Object.freeze(result) as unknown as ElementStyle;
 }
 
-/**
- * Tolerant render-time resolution: valid stored values win, invalid or missing ones
- * fall back to `defaults` and then to {@link DEFAULT_ELEMENT_STYLE}.
- */
+/** Valid stored values, then `defaults`, then {@link DEFAULT_ELEMENT_STYLE}. */
 const NO_DEFAULTS: ElementStyleDefaults = Object.freeze({});
 const NO_STYLE = Object.freeze({});
 /** Resolved styles by defaults object, then style object; both are immutable in practice. */
 const resolvedStyles = new WeakMap<object, WeakMap<object, ElementStyle>>();
 
-/**
- * The element's style over `defaults`, with every key present. Results are cached per
- * (defaults, style) object pair and frozen, so callers must not mutate them.
- */
+/** Full style over `defaults`, cached per (defaults, style) pair and frozen: never mutate. */
 export function resolveStyle(
   element: Pick<ElementRecord, 'style'>,
   defaults: ElementStyleDefaults = NO_DEFAULTS,

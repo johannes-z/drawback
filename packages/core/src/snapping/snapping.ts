@@ -157,8 +157,7 @@ const DEFAULT_SETTINGS: SnapSettings = Object.freeze({
   enabled: true,
   grid: 'auto',
   gridTarget: 'auto',
-  // Off by default like Excalidraw: shapes snap to the grid (while shown) and to anchors, but
-  // not to other shapes' edges and centers until "Snap to objects" is turned on.
+  // Off by default like Excalidraw: only grid and anchors snap until "Snap to objects".
   objects: false,
   connectionPoints: true,
   angleStep: 15,

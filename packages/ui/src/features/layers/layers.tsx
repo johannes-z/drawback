@@ -157,8 +157,7 @@ function dropElements(
     return;
   }
 
-  // Editor reads inside a transaction see the committed document, so the target layer and order
-  // keys are computed up front and written in one transaction.
+  // Reads inside a transaction see the committed document, so compute everything first.
   const wanted = new Set<ElementId>(ids);
   const all = { includeHidden: true, includeRestricted: true } as const;
   const moving = editor.elements.inRenderOrder(all).filter((element) => wanted.has(element.id));
@@ -259,10 +258,7 @@ export interface LayersPanelProps {
   readonly onClose?: () => void;
 }
 
-/**
- * Layers, groups and elements as a virtualized tree: selection sync, rename, visibility and
- * lock toggles, search, drag-and-drop reordering and moving between layers.
- */
+/** Virtualized layers tree with rename, toggles, search and drag-and-drop. */
 export function LayersPanel({ thumbnails = false, onClose }: LayersPanelProps): ReactNode {
   const editor = useEditor();
   const { t, openContextMenu, isHidden } = useUi();
@@ -458,12 +454,7 @@ export function LayersPanel({ thumbnails = false, onClose }: LayersPanelProps): 
   const canDrop = (row: TreeRow): boolean =>
     drag.current !== undefined && (drag.current.kind === 'elements' || row.kind === 'layer');
 
-  /**
-   * The drop target under the pointer, from its offset in the list: the gap between two rows
-   * counts as the lower part of the row above, so moving across rows or their children never
-   * clears the indicator. Pinned layer rows take drops themselves, and the empty space below
-   * the rows moves a layer to the bottom of the root.
-   */
+  /** Drop target at a list offset; gaps count as the row above so the indicator never clears. */
   const dropTargetAt = (event: DragEvent<HTMLDivElement>): DropTarget | undefined => {
     const list = listRef.current;
     const content = contentRef.current;

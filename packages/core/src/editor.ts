@@ -300,10 +300,7 @@ export interface ElementApi<Definitions extends readonly ElementDefinition[]> {
     input: ElementCreateInput<Type, PropsFor<Definitions, Type>>,
   ): ElementId;
   createMany(inputs: readonly ElementCreateInput[]): readonly ElementId[];
-  /**
-   * Fields merged over the `data` of every element this editor creates (tools, paste,
-   * duplicate and API), e.g. the creating user's id. `undefined` stops stamping.
-   */
+  /** Fields merged into new elements' `data` (e.g. the creator's id); `undefined` stops it. */
   setCreateData(data: JsonObject | undefined): void;
   update(id: ElementId, patch: ElementUpdate, options?: TransactionOptions): void;
   delete(id: ElementId): void;
@@ -356,10 +353,7 @@ export interface TransactionApi<Definitions extends readonly ElementDefinition[]
   readonly settings: TransactionSettingsApi;
 }
 
-/**
- * `amend` folds a patch into the history entries that created the patched records (e.g. the
- * upload result of a pending asset), so undo and redo use the amended records.
- */
+/** Folds a patch into the history entries that created the records, so undo/redo use it. */
 export type HistoryMode = 'record' | 'skip' | 'merge' | 'amend';
 
 export interface TransactionOptions {
@@ -420,10 +414,7 @@ export interface ApplyChangesOptions {
   readonly partial?: boolean;
   readonly onMissing?: 'skip' | 'reject';
   readonly trust?: 'authoritative' | 'checked';
-  /**
-   * With `trust: 'checked'`, enforces permissions for this actor (through `canAs`) instead of
-   * the editor's local actor and mode. Pass `undefined` explicitly to check an anonymous actor.
-   */
+  /** With `trust: 'checked'`, checks permissions as this actor; pass `undefined` for anonymous. */
   readonly actor?: JsonValue | undefined;
 }
 
@@ -469,12 +460,7 @@ export interface SyncApi {
   validate(changeSet: unknown, options?: ApplyChangesOptions): ChangeSetValidationResult;
   changesSince(revision: number): readonly ChangeSet[];
   stripPreviousValues(changeSet: ChangeSet): ChangeSet;
-  /**
-   * What `actor` may see of a change set that was just committed (call it inside
-   * `document.onChange` or right after `applyChanges`, before the next commit). Records the actor
-   * cannot view are dropped, visibility changes become `put`/`delete` operations, and assets
-   * follow the visibility of the elements that reference them.
-   */
+  /** What `actor` may see of the just-committed change set; call it before the next commit. */
   project(
     changeSet: ChangeSet,
     actor: JsonValue | undefined,
@@ -497,11 +483,7 @@ export type CommitHookResult = void | { readonly reject: string };
 export type CommitHook = (changeSet: ChangeSet, context: CommitContext) => CommitHookResult;
 
 export interface CommitHookOptions {
-  /**
-   * Also run for remote changes applied with `trust: 'checked'`. Hooks always run for local
-   * origins (`local-user`, `local-api`, `plugin`, `history`) and never for `load` or
-   * authoritative remote changes.
-   */
+  /** Also run for checked remote changes; never for `load` or authoritative remote changes. */
   readonly trusted?: boolean;
 }
 
@@ -1013,8 +995,7 @@ export class EditorInstance<
       this.#maskRegistry,
       () => this.#scene.rebuild(this.#records),
     );
-    // Commit derivation order: an image's size comes from its asset, text may resize its
-    // box, frames move children, connectors follow all of that, then empty groups go.
+    // Order: image size, text box, frame children, then connectors follow; empty groups last.
     this.#commitDerivations = [
       imageDerivation(this.#imagesController),
       textDerivation(this.#textController),
@@ -1739,8 +1720,7 @@ export class EditorInstance<
       keys: () => before.keys(),
     };
     const staged = new RecordOverlay(this.#records);
-    // Nothing committed since the draft captured its records: they are already normalized and
-    // can be staged as they are. Otherwise the draft is rebased as field-level patches.
+    // Unchanged since the draft captured its records: stage as-is, else rebase as patches.
     const unchangedBase = [...changedKeys].every(
       (key) => before.get(key) === this.#records.get(key),
     );

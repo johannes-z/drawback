@@ -26,10 +26,7 @@ export function isHostScheme(value: string): boolean {
   );
 }
 
-/**
- * Durable asset sources: http(s), relative URLs and host schemes. Runtime-only
- * (`blob:`, `data:`) and script URLs are rejected.
- */
+/** Durable asset sources only: http(s), relative and host schemes; no `blob:`/`data:`/script. */
 export function validateAssetSource(
   src: unknown,
   context: string,

@@ -238,10 +238,7 @@ export interface LanguageInfo {
   readonly load?: () => Promise<Messages>;
 }
 
-/**
- * Built-in languages, offered in the main menu's language picker under their own names.
- * Catalogs other than English are separate chunks, loaded when a locale first needs them.
- */
+/** Built-in languages; non-English catalogs are separate chunks loaded on first use. */
 export const LANGUAGES: readonly LanguageInfo[] = [
   { locale: 'en', name: 'English' },
   {
@@ -259,10 +256,7 @@ function languageOf(locale: string): LanguageInfo | undefined {
   return LANGUAGES.find((entry) => entry.locale === base);
 }
 
-/**
- * Built-in catalog for a locale (`de-AT` falls back to `de`) once it has loaded, else
- * `undefined` (always for English). See {@link loadMessages}.
- */
+/** Loaded built-in catalog (`de-AT` falls back to `de`), else `undefined` (always for English). */
 export function builtinMessages(locale: string): Messages | undefined {
   const language = languageOf(locale);
   return language === undefined ? undefined : loadedCatalogs.get(language.locale);
@@ -274,10 +268,7 @@ export function needsMessages(locale: string): boolean {
   return language?.load !== undefined && !loadedCatalogs.has(language.locale);
 }
 
-/**
- * Loads the built-in catalog for `locale` (once; later calls share the result). Await it
- * before mounting to render a non-English editor without first showing English.
- */
+/** Loads a locale's built-in catalog once; await it before mounting to avoid an English flash. */
 export function loadMessages(locale: string): Promise<Messages | undefined> {
   const language = languageOf(locale);
 
@@ -319,10 +310,7 @@ export type Translate = (key: MessageKey | (string & {}), values?: TranslateValu
 const PLURAL = /\{(\w+),\s*plural,\s*((?:[^{}]*\{[^{}]*\})+)\s*\}/g;
 const BRANCH = /(=\d+|zero|one|two|few|many|other)\s*\{([^{}]*)\}/g;
 
-/**
- * Translator over a message catalog: `{name}` interpolation and
- * `{count, plural, one {…} other {…}}` with `#` for the number (`Intl.PluralRules`).
- */
+/** Translator with `{name}` interpolation and `{count, plural, …}` (`#` is the number). */
 export function createTranslator(messages: Messages = {}, locale = 'en'): Translate {
   const rules = new Intl.PluralRules(locale);
   const numbers = new Intl.NumberFormat(locale);

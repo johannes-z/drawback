@@ -50,15 +50,11 @@ function install(registry: UiRegistry, plugin: EditorPlugin): () => void {
   return () => undo.forEach((step) => step());
 }
 
-/**
- * Installs the `ui` facets of the editor's plugins into the UI registry and follows later
- * installs and uninstalls. `<DefaultEditor>` renders it; custom layouts can render it too.
- */
+/** Installs the editor plugins' `ui` facets into the registry and follows (un)installs. */
 export function UiPlugins(): null {
   const editor = useEditor();
   const { registry } = useUi();
 
-  // Syncs the registry with an external system (the editor's plugin list).
   useEffect(() => {
     const installed = new Map<string, () => void>();
 

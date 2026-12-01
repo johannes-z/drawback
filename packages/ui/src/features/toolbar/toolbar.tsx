@@ -150,10 +150,7 @@ export interface ToolbarProps {
   readonly end?: ReactNode;
 }
 
-/**
- * Available tools in a fixed group order (unknown custom tools after the built-ins), plus
- * registered toolbar items placed by `order`. Arrow keys move between buttons.
- */
+/** Tools in fixed group order plus custom items by `order`; arrow keys move between them. */
 export function Toolbar({ start, end }: ToolbarProps): ReactNode {
   const tools = useTools();
   const { t, registry, isHidden } = useUi();
