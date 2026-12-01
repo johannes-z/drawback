@@ -23,7 +23,8 @@
   "files": [
     "dist",
     "src",
-    "README.md"
+    "README.md",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "type": "module",
   "sideEffects": [
@@ -55,10 +56,10 @@
   "dependencies": {
     "@drawback/canvas": "workspace:^",
     "@drawback/core": "workspace:^",
-    "@drawback/react": "workspace:^",
-    "lucide-react": "^1.84.0"
+    "@drawback/react": "workspace:^"
   },
   "devDependencies": {
+    "@happy-dom/global-registrator": "^21.0.4",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "react": "^19",

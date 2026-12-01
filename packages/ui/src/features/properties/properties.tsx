@@ -8,7 +8,8 @@ import {
   useSelectedElements,
   useStyleSummary,
 } from '@drawback/react';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
+import { GeometryFields } from './geometry-fields.js';
 import { LinearProperties } from './linear-properties.js';
 import { LINK_COMMAND } from '../../lib/commands.js';
 import { useUi } from '../../stores/ui-context.js';
@@ -156,6 +157,7 @@ function OpacityField({ elements }: { readonly elements: readonly ElementRecord[
         max={100}
         step={10}
         value={value ?? 100}
+        style={{ '--db-range-fill': `${value ?? 100}%` } as CSSProperties}
         aria-label={t('properties.opacity')}
         data-testid="opacity"
         onChange={(event) => commit(Number(event.target.value))}
@@ -276,54 +278,64 @@ function ElementActions({ count }: { readonly count: number }): ReactNode {
         </Section>
       )}
       <Section title={t('properties.actions')}>
-        <div className="db-row db-wrap">
-          <ActionButton
-            command="core.duplicate"
-            icon="copy"
-            label={t('action.duplicate')}
-          />
-          <ActionButton
-            command="core.delete"
-            icon="delete"
-            label={t('action.delete')}
-          />
-          <ActionButton
-            command="core.group"
-            icon="group"
-            label={t('action.group')}
-          />
-          <ActionButton
-            command="core.ungroup"
-            icon="ungroup"
-            label={t('action.ungroup')}
-          />
-          <ActionButton
-            command="core.flipHorizontal"
-            icon="flipHorizontal"
-            label={t('action.flipHorizontal')}
-          />
-          <ActionButton
-            command="core.flipVertical"
-            icon="flipVertical"
-            label={t('action.flipVertical')}
-          />
-          <ActionButton
-            command="core.lock.toggle"
-            icon="lock"
-            label={t('action.lock')}
-          />
-          {count === 1 && (
+        {/* Grouped like the toolbar: edit and grouping, then transform and element state. */}
+        <div
+          className="db-actions"
+          data-testid="actions"
+        >
+          <div className="db-row">
             <ActionButton
-              command={LINK_COMMAND}
-              icon="link"
-              label={t('link.edit')}
+              command="core.duplicate"
+              icon="copy"
+              label={t('action.duplicate')}
             />
-          )}
-          <ActionButton
-            command="core.image.crop"
-            icon="crop"
-            label={t('action.crop')}
-          />
+            <ActionButton
+              command="core.delete"
+              icon="delete"
+              label={t('action.delete')}
+            />
+            <div className="db-separator db-vertical" />
+            <ActionButton
+              command="core.group"
+              icon="group"
+              label={t('action.group')}
+            />
+            <ActionButton
+              command="core.ungroup"
+              icon="ungroup"
+              label={t('action.ungroup')}
+            />
+          </div>
+          <div className="db-row">
+            <ActionButton
+              command="core.flipHorizontal"
+              icon="flipHorizontal"
+              label={t('action.flipHorizontal')}
+            />
+            <ActionButton
+              command="core.flipVertical"
+              icon="flipVertical"
+              label={t('action.flipVertical')}
+            />
+            <div className="db-separator db-vertical" />
+            <ActionButton
+              command="core.lock.toggle"
+              icon="lock"
+              label={t('action.lock')}
+            />
+            {count === 1 && (
+              <ActionButton
+                command={LINK_COMMAND}
+                icon="link"
+                label={t('link.edit')}
+              />
+            )}
+            <ActionButton
+              command="core.image.crop"
+              icon="crop"
+              label={t('action.crop')}
+            />
+          </div>
         </div>
       </Section>
     </>
@@ -546,13 +558,12 @@ export function PropertiesPanel(): ReactNode {
                 key={key}
                 label={t(`properties.${key}`)}
                 value={asString(value(key))}
-                options={[
-                  { value: 'none', label: t('value.none') },
-                  { value: 'arrow', label: t('value.arrow') },
-                  { value: 'triangle', label: t('value.triangle') },
-                  { value: 'bar', label: t('value.bar') },
-                  { value: 'circle', label: t('value.circle') },
-                ]}
+                options={(['none', 'arrow', 'triangle', 'bar', 'circle'] as const).map((head) => ({
+                  value: head,
+                  label: t(`value.${head}`),
+                  // Start heads point left, end heads right, as on the arrow itself.
+                  icon: `arrowhead${key === 'startArrowhead' ? 'Start' : 'End'}${head[0]!.toUpperCase()}${head.slice(1)}`,
+                }))}
                 onChange={set(key)}
                 testId={key}
               />
@@ -610,6 +621,9 @@ export function PropertiesPanel(): ReactNode {
             </Section>
             <ElementActions count={selected.length} />
             <CustomEditors elements={selected} />
+            <Section title={t('properties.geometry')}>
+              <GeometryFields elements={selected} />
+            </Section>
           </>
         )}
       </div>

@@ -224,7 +224,7 @@ export interface PopoverProps {
   readonly open: boolean;
   readonly onClose: () => void;
   readonly anchor: RefObject<HTMLElement | null>;
-  readonly placement?: 'bottom-start' | 'bottom-end' | 'right-start' | 'top-start';
+  readonly placement?: 'bottom-start' | 'bottom-end' | 'right-start' | 'top-start' | 'top-end';
   readonly label: string;
   readonly role?: 'dialog' | 'menu';
   readonly testId?: string;
@@ -258,13 +258,13 @@ export function Popover({
     let left =
       placement === 'right-start'
         ? box.right + 8
-        : placement === 'bottom-end'
+        : placement === 'bottom-end' || placement === 'top-end'
           ? box.right - panel.width
           : box.left;
     let top =
       placement === 'right-start'
         ? box.top
-        : placement === 'top-start'
+        : placement === 'top-start' || placement === 'top-end'
           ? box.top - panel.height - 8
           : box.bottom + 8;
     left = Math.max(container.left + 8, Math.min(left, container.right - panel.width - 8));
@@ -324,6 +324,8 @@ export function MenuItems({
   readonly entries: readonly MenuEntry[];
   readonly onDone: () => void;
 }): ReactNode {
+  // Phones have no keyboard: shortcut hints are noise there.
+  const { compact } = useUi();
   return entries.map((entry) => (
     <div
       key={entry.id}
@@ -355,7 +357,7 @@ export function MenuItems({
           <Icon name={entry.icon} />
         )}
         <span className="db-menu-label">{entry.label}</span>
-        {entry.shortcut !== undefined && <kbd>{formatShortcut(entry.shortcut)}</kbd>}
+        {!compact && entry.shortcut !== undefined && <kbd>{formatShortcut(entry.shortcut)}</kbd>}
       </button>
     </div>
   ));

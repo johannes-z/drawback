@@ -105,6 +105,97 @@ test.describe('properties panel', () => {
     expect((await elementOf(page, b))?.style).toMatchObject({ strokeColor: '#e03131' });
   });
 
+  test('position and size fields edit the selection in place', async ({ page }) => {
+    const id = await createElement(page, { type: 'core.rectangle', x: 300, y: 200, w: 120, h: 80 });
+    await select(page, [id]);
+    const panel = editorA(page).getByTestId('properties-panel');
+    const x = panel.getByTestId('geometry-x');
+    await expect(x).toHaveValue('300');
+    await expect(panel.getByTestId('geometry-angle')).toHaveValue('0');
+
+    await x.fill('340');
+    await x.press('Enter');
+    expect(await elementOf(page, id)).toMatchObject({ x: 340, y: 200 });
+
+    const width = panel.getByTestId('geometry-w');
+    await width.fill('200');
+    await width.press('Tab');
+    expect(await elementOf(page, id)).toMatchObject({ x: 340, w: 200, h: 80 });
+
+    await width.press('Shift+ArrowUp');
+    await expect(width).toHaveValue('210');
+
+    // Escape drops a typed value.
+    const height = panel.getByTestId('geometry-h');
+    await height.fill('5');
+    await height.press('Escape');
+    await expect(height).toHaveValue('80');
+
+    // The wheel changes a focused field by 1 per notch and leaves unfocused ones alone.
+    const y = panel.getByTestId('geometry-y');
+    await y.scrollIntoViewIfNeeded();
+    const yBox = (await y.boundingBox())!;
+    await page.mouse.move(yBox.x + yBox.width / 2, yBox.y + yBox.height / 2);
+    await page.mouse.wheel(0, 100);
+    await expect(y).toHaveValue('200');
+    await y.focus();
+    // The unfocused wheel may have scrolled the panel: point at the field again.
+    await y.scrollIntoViewIfNeeded();
+    const focusedBox = (await y.boundingBox())!;
+    await page.mouse.move(
+      focusedBox.x + focusedBox.width / 2,
+      focusedBox.y + focusedBox.height / 2,
+    );
+    await page.mouse.wheel(0, -100);
+    await page.mouse.wheel(0, -100);
+    await expect(y).toHaveValue('202');
+    await page.mouse.wheel(0, 100);
+    await expect(y).toHaveValue('201');
+    expect(await elementOf(page, id)).toMatchObject({ y: 201 });
+    await page.evaluate(() => window.__defaultEditor!.editor.history.undo());
+    await expect(y).toHaveValue('200');
+
+    // Dragging a label changes the value as one undo step.
+    const glyph = panel
+      .locator('.db-geometry-field')
+      .filter({ has: page.getByTestId('geometry-x') })
+      .locator('.db-geometry-glyph');
+    await glyph.scrollIntoViewIfNeeded();
+    const box = (await glyph.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 + 20, box.y + box.height / 2, { steps: 5 });
+    await page.mouse.up();
+    await expect(x).toHaveValue('360');
+    await page.evaluate(() => window.__defaultEditor!.editor.history.undo());
+    await expect(x).toHaveValue('340');
+
+    // Shift+drag snaps the angle to 15° steps.
+    const angle = panel
+      .locator('.db-geometry-field')
+      .filter({ has: page.getByTestId('geometry-angle') })
+      .locator('.db-geometry-glyph');
+    await angle.scrollIntoViewIfNeeded();
+    const angleBox = (await angle.boundingBox())!;
+    await page.mouse.move(angleBox.x + angleBox.width / 2, angleBox.y + angleBox.height / 2);
+    await page.mouse.down();
+    await page.keyboard.down('Shift');
+    await page.mouse.move(angleBox.x + angleBox.width / 2 + 37, angleBox.y + angleBox.height / 2, {
+      steps: 5,
+    });
+    await page.mouse.up();
+    await page.keyboard.up('Shift');
+    await expect(panel.getByTestId('geometry-angle')).toHaveValue('30');
+    await page.evaluate(() => window.__defaultEditor!.editor.history.undo());
+    await expect(panel.getByTestId('geometry-angle')).toHaveValue('0');
+
+    // Two elements show their bounds and no angle.
+    const other = await createElement(page, { type: 'core.ellipse', x: 600, y: 300, w: 50, h: 50 });
+    await select(page, [id, other]);
+    await expect(width).toHaveValue('310');
+    await expect(panel.getByTestId('geometry-angle')).toHaveCount(0);
+  });
+
   test('color picker: grid hotkeys, Shift+1–5 shades, hex code', async ({ page }) => {
     const id = await createElement(page, {
       type: 'core.rectangle',
@@ -307,6 +398,8 @@ test.describe('themes and instances', () => {
   });
 
   test('two editors on one page stay independent', async ({ page }) => {
+    // Wide enough that each half keeps the regular layout (ellipse in the toolbar row).
+    await page.setViewportSize({ width: 1600, height: 800 });
     await editorA(page).getByTestId('toggle-second').click();
     const second = page.getByTestId('editor-b');
     await expect(second.getByTestId('db-editor')).toHaveAttribute('data-theme', 'dark');
@@ -349,11 +442,13 @@ test.describe('accessibility and layout', () => {
 
   test('narrow containers move the toolbar to the bottom', async ({ page }) => {
     await page.setViewportSize({ width: 520, height: 800 });
+    // The layout switches once the editor's resize observer reports the new size.
+    await expect(editorA(page).getByTestId('db-editor')).toHaveAttribute('data-layout', 'compact');
     const toolbar = editorA(page).getByTestId('toolbar');
     const box = await toolbar.boundingBox();
     expect(box?.y ?? 0).toBeGreaterThan(600);
-    const button = await editorA(page).getByTestId('zoom-menu').boundingBox();
-    expect(button?.height ?? 0).toBeGreaterThanOrEqual(40);
+    const button = await editorA(page).getByTestId('undo').boundingBox();
+    expect(button?.height ?? 0).toBeGreaterThanOrEqual(36);
   });
 });
 

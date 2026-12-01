@@ -1,171 +1,123 @@
 import type { ReactNode } from 'react';
 import type { IconComponent } from '../lib/registry.js';
+import { lucideIcons as l } from './lucide-icons.js';
+import { nodeIcon, svgIcon as svg } from './svg-icon.js';
 
-interface SvgProps {
-  readonly size?: number;
-  readonly 'aria-hidden'?: boolean;
+/*
+ * drawback's own icons (style choices), drawn on Lucide's 24-unit grid in Lucide's style so they
+ * sit next to the general icons without standing out: the default stroke, round caps and joins,
+ * 2-unit corner radii, content within about 3–21.
+ */
+
+/** Arrowhead shapes at the right end of a horizontal line (the end arrowhead). */
+const ARROWHEADS: Readonly<Record<string, ReactNode>> = {
+  // The plain line and the open arrow are Lucide's arrow-right without and with its head.
+  None: <path d="M5 12h14" />,
+  Arrow: <path d="M5 12h14m-7-7 7 7-7 7" />,
+  Triangle: (
+    <>
+      <path d="M5 12h8" />
+      <path
+        d="M13 7.5 19 12l-6 4.5z"
+        fill="currentColor"
+      />
+    </>
+  ),
+  Bar: <path d="M5 12h14m0-6v12" />,
+  Circle: (
+    <>
+      <path d="M5 12h9" />
+      <circle
+        cx={16.5}
+        cy={12}
+        r={2.5}
+        fill="currentColor"
+      />
+    </>
+  ),
+};
+
+/** `arrowheadEnd<Shape>` and its mirror image `arrowheadStart<Shape>` for every arrowhead. */
+const arrowheadIcons: Readonly<Record<string, IconComponent>> = Object.fromEntries(
+  Object.entries(ARROWHEADS).flatMap(([name, shape]) => [
+    [`arrowheadEnd${name}`, svg(shape)],
+    [`arrowheadStart${name}`, svg(<g transform="matrix(-1 0 0 1 24 0)">{shape}</g>)],
+  ]),
+);
+
+/** A horizontal sample line; its weight is the point, so it sets its own stroke. */
+function sample(strokeWidth: number, extra: Readonly<Record<string, string>> = {}): IconComponent {
+  return svg(
+    <path
+      d="M5 12h14"
+      strokeWidth={strokeWidth}
+      {...extra}
+    />,
+  );
 }
 
-function svg(children: ReactNode, fill = false): IconComponent {
-  return function StyleIcon({ size = 18, 'aria-hidden': hidden }: SvgProps): ReactNode {
-    return (
-      <svg
-        width={size}
-        height={size}
-        viewBox="0 0 20 20"
-        fill={fill ? 'currentColor' : 'none'}
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden={hidden}
-      >
-        {children}
-      </svg>
-    );
-  };
-}
+const architect = 'M3 15.2c3-1.2 5.4-6 8.4-6s3 3.6 4.8 3.6 3-1.8 4.8-3.6';
+const cartoonist =
+  'M3 14.6c1.2-.6 1.8-2.4 3-3.6s1.8.6 3-1.2 1.8-2.4 3-1.8 1.2 3 2.4 3 1.8-1.2 3-1.8 1.8-1.2 3.6-2.4';
+const dashed = { strokeDasharray: '2 3' };
 
 export const styleIcons: Readonly<Record<string, IconComponent>> = {
-  strokeThin: svg(
-    <path
-      d="M4 10h12"
-      strokeWidth={1.25}
-    />,
-  ),
-  strokeMedium: svg(
-    <path
-      d="M4 10h12"
-      strokeWidth={2.5}
-    />,
-  ),
-  strokeBold: svg(
-    <path
-      d="M4 10h12"
-      strokeWidth={4}
-    />,
-  ),
-  strokeSolid: svg(
-    <path
-      d="M4 10h12"
-      strokeWidth={2}
-    />,
-  ),
-  strokeDashed: svg(
-    <path
-      d="M4 10h12"
-      strokeWidth={2}
-      strokeDasharray="4 3"
-      strokeLinecap="butt"
-    />,
-  ),
-  strokeDotted: svg(
-    <path
-      d="M4 10h12"
-      strokeWidth={2}
-      strokeDasharray="0 4"
-    />,
-  ),
-  // Sloppiness icons after Excalidraw's: clean, offset double, and wobbly double stroke.
-  sloppinessArchitect: svg(
-    <path
-      d="M2.5 13.5c2.5-1 4.5-5 7-5s2.5 3 4 3 2.5-1.5 4-3"
-      strokeWidth={1.25}
-    />,
-  ),
+  ...arrowheadIcons,
+  strokeThin: sample(1.5),
+  strokeMedium: sample(3),
+  strokeBold: sample(4.5),
+  strokeSolid: sample(2.5),
+  strokeDashed: sample(2.5, { strokeDasharray: '5 4', strokeLinecap: 'butt' }),
+  strokeDotted: sample(2.5, { strokeDasharray: '0 4.67' }),
+  // Sloppiness after Excalidraw's: clean, offset double, and wobbly double stroke.
+  sloppinessArchitect: svg(<path d={architect} />),
   sloppinessArtist: svg(
     <>
+      <path d={architect} />
       <path
-        d="M2.5 13.5c2.5-1 4.5-5 7-5s2.5 3 4 3 2.5-1.5 4-3"
-        strokeWidth={1.25}
-      />
-      <path
-        d="M3 15c2.5-1.5 4.5-5 6.5-5.5s3 2.5 4.5 2.5 2.5-1.5 3.5-2.5"
+        d="M3.6 17c3-1.8 5.4-6 7.8-6.6s3.6 3 5.4 3 3-1.8 4.2-3"
         strokeWidth={1}
       />
     </>,
   ),
   sloppinessCartoonist: svg(
     <>
+      <path d={cartoonist} />
       <path
-        d="M2.5 13c1-.5 1.5-2 2.5-3s1.5.5 2.5-1 1.5-2 2.5-1.5 1 2.5 2 2.5 1.5-1 2.5-1.5 1.5-1 3-2"
-        strokeWidth={1.25}
-      />
-      <path
-        d="M3 15.5c1.5-1 2-3 3.5-3.5s1 1 2.5-.5 2-2.5 3-1.5.5 2 2 1.5 1.5-1.5 3.5-2"
+        d="M3.6 17.6c1.8-1.2 2.4-3.6 4.2-4.2s1.2 1.2 3-.6 2.4-3 3.6-1.8.6 2.4 2.4 1.8 1.8-1.8 4.2-2.4"
         strokeWidth={1}
       />
     </>,
   ),
-  // Edges: a dotted square with a solid top-left corner, sharp or rounded.
+  // Edges: a dashed square with a solid top-left corner, sharp or rounded.
   edgeSharp: svg(
     <>
       <path
-        d="M12.5 4H16v12H4v-3.5"
-        strokeWidth={1.25}
-        strokeDasharray="1.5 2.5"
+        d="M15 4h5v16H4v-5"
+        {...dashed}
       />
       <path
-        d="M4 11V4h7"
-        strokeWidth={1.5}
+        d="M4 12V4h8"
         strokeLinejoin="miter"
-        strokeLinecap="butt"
       />
     </>,
   ),
   edgeRound: svg(
     <>
       <path
-        d="M12.5 4H16v12H4v-3.5"
-        strokeWidth={1.25}
-        strokeDasharray="1.5 2.5"
+        d="M15 4h5v16H4v-5"
+        {...dashed}
       />
-      <path
-        d="M4 11V8.5A4.5 4.5 0 0 1 8.5 4H11"
-        strokeWidth={1.5}
-      />
+      <path d="M4 12V9a5 5 0 0 1 5-5h3" />
     </>,
   ),
-  arrowSharp: svg(
-    <path
-      d="M4 16 16 4m-5 0h5v5"
-      strokeWidth={1.5}
-    />,
-  ),
-  arrowCurved: svg(
-    <path
-      d="M4 16C4 9 9 4 16 4m-4-3 4 3-3 4"
-      strokeWidth={1.5}
-    />,
-  ),
-  arrowElbow: svg(
-    <path
-      d="M4 16v-6h12V4m-3 3 3-3 3 3"
-      strokeWidth={1.5}
-    />,
-  ),
-  polygon: svg(
-    <path
-      d="M10 3 17 8l-2.5 8h-9L3 8z"
-      strokeWidth={1.5}
-    />,
-  ),
-  polyline: svg(
-    <path
-      d="M3 15 8 5l4 8 5-9"
-      strokeWidth={1.5}
-    />,
-  ),
+  // Arrow types: straight (Lucide's arrow-up-right), curved, elbow.
+  arrowSharp: svg(<path d="M7 17 17 7M7 7h10v10" />),
+  arrowCurved: svg(<path d="M5 19C5 11 11 5 19 5m-4-4 4 4-4 4" />),
+  arrowElbow: svg(<path d="M5 20v-8h12V5m-4 4 4-4 4 4" />),
+  polygon: nodeIcon(l.pentagon),
+  polyline: svg(<path d="M3 17 8.5 7l5.5 9L21 5" />),
   /** A sans-serif capital A (Excalidraw's "normal" font icon). */
-  fontSans: svg(
-    <path
-      d="M5 16.5 10 3.5l5 13M6.9 11.5h6.2"
-      strokeWidth={1.5}
-    />,
-  ),
-  fontSerif: svg(
-    <path
-      d="M5.5 16.5 10 3.5l4.5 13M7.2 11.5h5.6M3.5 16.5h4M12.5 16.5h4"
-      strokeWidth={1.25}
-    />,
-  ),
+  fontSans: svg(<path d="M6 20 12 4l6 16M8.25 14h7.5" />),
+  fontSerif: svg(<path d="M6.5 20 12 4l5.5 16M8.5 14.5h7M4 20h5M15 20h5" />),
 };

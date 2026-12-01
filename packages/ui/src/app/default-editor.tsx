@@ -39,6 +39,7 @@ import { PropertiesPanel } from '../features/properties/properties.js';
 import type { UiRegistry } from '../lib/registry.js';
 import { UiPlugins } from '../lib/plugins.js';
 import { Toolbar } from '../features/toolbar/toolbar.js';
+import { useCompactLayout } from '../hooks/use-compact-layout.js';
 
 export interface DefaultEditorComponents {
   readonly Toolbar?: ComponentType;
@@ -100,7 +101,7 @@ function Layout({
   DefaultEditorProps,
   'components' | 'slots' | 'canvas' | 'minimapRenderers' | 'fileName' | 'onMount'
 >): ReactNode {
-  const { t, isHidden, isOpen, setOpen, theme } = useUi();
+  const { t, isHidden, isOpen, setOpen, theme, compact } = useUi();
   const presentation = usePresentation();
   const mode = useMode();
   const selection = useSelection();
@@ -130,15 +131,22 @@ function Layout({
   const History = components.UndoRedo ?? UndoRedo;
   const MinimapComponent = components.Minimap ?? Minimap;
   const ContextMenuComponent = components.ContextMenu ?? ContextMenu;
-  const showProperties =
+  const propertiesAvailable =
     show('properties') &&
     !zen &&
     !viewing &&
     (selection.length > 0 || drawingTool) &&
     tool !== 'core.eraser';
+  // Compact: the panel would cover the canvas, so it opens from a toggle instead of on selection.
+  const propertiesOpen = isOpen('properties');
+  const showProperties = propertiesAvailable && (!compact || propertiesOpen);
   const layersOpen = isOpen('layers') && show('layers') && !zen;
   const contextMenuEnabled = show('contextMenu');
   const linkEditorShown = show('linkEditor');
+  const history = !zen && !viewing && show('undoRedo') && <History />;
+  const toolbar = show('toolbar') && (
+    <ToolbarComponent {...{ start: slots.toolbarStart, end: slots.toolbarEnd }} />
+  );
   const canvasOptions = useMemo<MountCanvasOptions>(
     () => ({
       ...canvas,
@@ -167,11 +175,18 @@ function Layout({
             )}
             {slots.topLeft}
           </div>
-          {show('toolbar') && (
-            <ToolbarComponent {...{ start: slots.toolbarStart, end: slots.toolbarEnd }} />
-          )}
+          {!compact && toolbar}
           <div className="db-top-right">
             {slots.topRight}
+            {compact && propertiesAvailable && (
+              <IconButton
+                icon="style"
+                label={t('properties.toggle')}
+                pressed={propertiesOpen}
+                onClick={() => setOpen('properties', !propertiesOpen)}
+                testId="properties-toggle"
+              />
+            )}
             {show('layers') && !zen && (
               <IconButton
                 icon="layers"
@@ -189,9 +204,11 @@ function Layout({
             {layersOpen && <Layers onClose={() => setOpen('layers', false)} />}
           </div>
         </div>
-        <div className="db-bottom">
+        {/* Compact: the toolbar docks under the bottom controls, which line up with its edges. */}
+        <div className={cx('db-bottom', compact && 'db-dock')}>
           <div className="db-bottom-left">
-            {!zen && show('zoom') && (
+            {/* Phones: pinch zooms, and space is short, so only undo/redo stay at the bottom. */}
+            {!zen && !compact && show('zoom') && (
               <Zoom
                 {...(show('minimap')
                   ? {
@@ -208,8 +225,8 @@ function Layout({
                   : {})}
               />
             )}
-            {!zen && !viewing && show('undoRedo') && <History />}
-            {!zen && show('grid') && (
+            {!compact && history}
+            {!zen && !compact && show('grid') && (
               <Island className="db-row">
                 <GridControls />
               </Island>
@@ -219,7 +236,9 @@ function Layout({
           <div className="db-bottom-center">{show('scrollToContent') && <ScrollToContent />}</div>
           <div className="db-bottom-right">
             {slots.bottomRight}
-            {!zen && show('help') && (
+            {/* Phones: undo/redo line up with the toolbar's right edge. */}
+            {compact && history}
+            {!zen && !compact && show('help') && (
               <Island className="db-row">
                 <IconButton
                   icon="help"
@@ -232,6 +251,7 @@ function Layout({
               </Island>
             )}
           </div>
+          {compact && toolbar}
         </div>
       </div>
       <ContextMenuComponent />
@@ -264,6 +284,7 @@ export function DefaultEditor({
   onMount,
 }: DefaultEditorProps): ReactNode {
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
+  const compact = useCompactLayout(root);
   const [ownTheme, setOwnTheme] = useState<ThemeSetting>(theme ?? 'system');
   const themeSetting = onThemeChange === undefined ? ownTheme : (theme ?? 'system');
   const changeTheme = useCallback(
@@ -284,6 +305,7 @@ export function DefaultEditor({
         {...(registry === undefined ? {} : { registry })}
         {...(hidden === undefined ? {} : { hidden })}
         {...(initialOpen === undefined ? {} : { initialOpen })}
+        compact={compact}
       >
         <UiPlugins />
         <EditorRoot
@@ -317,7 +339,7 @@ export function EditorRoot({
   readonly dir?: 'ltr' | 'rtl';
   readonly children?: ReactNode;
 }): ReactNode {
-  const { theme, setOpen } = useUi();
+  const { theme, setOpen, compact } = useUi();
   const [element, setElement] = useState<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -350,6 +372,7 @@ export function EditorRoot({
       }}
       className={cx('db-editor', className)}
       data-theme={theme}
+      data-layout={compact ? 'compact' : 'regular'}
       dir={dir}
       data-testid="db-editor"
     >
