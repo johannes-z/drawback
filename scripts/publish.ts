@@ -1,6 +1,7 @@
 /**
- * Publishes every public workspace package whose current version is not on npm yet, then lets
- * changesets create the git tags (`@drawback/core@1.2.0`, …).
+ * Publishes every public workspace package whose current version is not on npm yet, then creates
+ * one git tag and GitHub release for the version (`v0.2.0`; `v0.3.0-rc.…` as a prerelease), with
+ * the notes from the packages' changelogs. The packages share one version, so one tag covers all.
  *
  * Packages are packed with `bun pm pack`, which rewrites `workspace:` ranges to real versions
  * (`changeset publish` would ship them verbatim), and the tarballs are published with
@@ -12,10 +13,14 @@
  * the terminal, so npm can ask for two-factor authentication (browser login or one-time
  * password). Pass `--otp=123456` to hand npm a code up front instead.
  *
- * `--tag=rc` publishes prereleases under that npm dist-tag instead of `latest` and creates no git
- * tags. It refuses stable versions, so a stable version can never go out under a prerelease tag.
+ * `--tag=rc` publishes prereleases under that npm dist-tag instead of `latest`. It refuses stable
+ * versions, so a stable version can never go out under a prerelease tag.
+ *
+ * The release needs the GitHub CLI (`gh`), signed in or with `GH_TOKEN` set, as in CI. It targets
+ * `GITHUB_SHA` in CI and `HEAD` locally, and is skipped when it already exists, so re-runs are
+ * safe.
  */
-import { mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dir, '..');
@@ -153,9 +158,93 @@ for (const { directory, manifest } of packages) {
   count += 1;
 }
 
-if (count > 0 && !dryRun && tag === undefined) {
-  // Prints "New tag: …" lines, which changesets/action turns into GitHub releases.
-  await run(['bunx', 'changeset', 'tag'], ROOT);
+/** The changelog section of `version`, without the "Updated dependencies" lists. */
+function changelogSection(directory: string, version: string): string {
+  const changelog = readFileSync(join(directory, 'CHANGELOG.md'), 'utf8');
+  const start = changelog.indexOf(`\n## ${version}\n`);
+
+  if (start < 0) {
+    return '';
+  }
+
+  const body = changelog.slice(start + `\n## ${version}\n`.length);
+  const end = body.indexOf('\n## ');
+  const lines = (end < 0 ? body : body.slice(0, end))
+    .replace(/^- Updated dependencies.*\n(?: {2}- .*\n?)*/gm, '')
+    .split('\n');
+  // Drop headings left without entries, e.g. "Patch Changes" that only updated dependencies.
+  const kept: string[] = [];
+
+  for (const [index, line] of lines.entries()) {
+    const next = lines.slice(index + 1).find((candidate) => candidate.trim() !== '');
+
+    if (line.startsWith('### ') && (next === undefined || next.startsWith('### '))) {
+      continue;
+    }
+
+    kept.push(line);
+  }
+
+  return kept
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+function releaseNotes(version: string): string {
+  const notes = packages
+    .map(({ directory, manifest }) => ({
+      name: manifest.name,
+      section: changelogSection(directory, version),
+    }))
+    .filter(({ section }) => section !== '')
+    .map(({ name, section }) => `## ${name}\n\n${section.replace(/^### /gm, '#### ')}`)
+    .join('\n\n');
+  return notes === '' ? 'No changes besides dependency updates.' : notes;
+}
+
+async function createRelease(version: string): Promise<void> {
+  const name = `v${version}`;
+  const exists = Bun.spawnSync(['gh', 'release', 'view', name], { cwd: ROOT });
+
+  if (exists.exitCode === 0) {
+    console.log(`GitHub release ${name} already exists`);
+    return;
+  }
+
+  const notesPath = join(PACKS, 'release-notes.md');
+  writeFileSync(notesPath, releaseNotes(version));
+  const target = process.env.GITHUB_SHA ?? (await run(['git', 'rev-parse', 'HEAD'], ROOT)).trim();
+  await run(
+    [
+      'gh',
+      'release',
+      'create',
+      name,
+      '--target',
+      target,
+      '--title',
+      name,
+      '--notes-file',
+      notesPath,
+      ...(version.includes('-') ? ['--prerelease', '--latest=false'] : ['--latest']),
+    ],
+    ROOT,
+  );
+}
+
+const versions = [...new Set(packages.map(({ manifest }) => manifest.version))];
+
+if (versions.length !== 1) {
+  throw new Error(`Expected one shared version, found ${versions.join(', ')}`);
+}
+
+const version = versions[0] as string;
+
+if (dryRun) {
+  console.log(`\nRelease notes for v${version}:\n\n${releaseNotes(version)}\n`);
+} else if (count > 0) {
+  await createRelease(version);
 }
 
 console.log(
