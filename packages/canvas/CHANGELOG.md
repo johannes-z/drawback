@@ -1,5 +1,16 @@
 # @drawback/canvas
 
+## 2.0.0
+
+### Minor Changes
+
+- 145b911: Asset resolvers receive `purpose` (`display` or `export`), so hosts can serve a lighter rendition on the canvas and the original in image exports and bundles. `assets.source()` accepts the same option.
+
+### Patch Changes
+
+- Updated dependencies [145b911]
+  - @drawback/core@2.0.0
+
 ## 1.0.2
 
 ### Patch Changes
