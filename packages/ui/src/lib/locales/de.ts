@@ -192,6 +192,7 @@ export const de: { readonly [Key in MessageKey]: string } = {
   'layers.group': 'Gruppe',
   'layers.empty': 'Noch nichts hier',
   'layers.noMatches': 'Keine Treffer',
+  'layers.dragCount': '{count, plural, one {# Element} other {# Elemente}}',
   'layers.setActive': 'Auf dieser Ebene zeichnen',
   'menu.label': 'Hauptmenü',
   'menu.open': 'Öffnen…',

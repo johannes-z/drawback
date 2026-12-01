@@ -820,16 +820,119 @@
     opacity: 1;
   }
 
-  .nx-editor .nx-drop-above {
-    box-shadow: inset 0 2px 0 var(--nx-color-primary);
+  .nx-editor .nx-tree-pinned {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    height: 0;
   }
 
-  .nx-editor .nx-drop-below {
-    box-shadow: inset 0 -2px 0 var(--nx-color-primary);
+  .nx-editor .nx-pinned-row {
+    position: absolute;
+    left: 0;
+    right: 0;
+    background: var(--nx-color-surface);
   }
 
+  .nx-editor .nx-pinned-last {
+    box-shadow: 0 4px 4px -4px rgb(0 0 0 / 0.25);
+  }
+
+  .nx-editor .nx-drop-end {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 0;
+  }
+
+  .nx-editor .nx-drag-badge {
+    position: fixed;
+    top: -1000px;
+    left: 0;
+    max-width: 200px;
+    padding: 2px 8px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--nx-color-primary);
+    color: var(--nx-color-on-primary);
+    font-size: 12px;
+    line-height: 18px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  .nx-editor .nx-tree-guide {
+    position: absolute;
+    top: -1px;
+    bottom: 0;
+    width: 1px;
+    background: var(--nx-color-border);
+    opacity: 0;
+    transition: opacity 0.15s;
+    pointer-events: none;
+  }
+
+  .nx-editor .nx-tree:hover .nx-tree-guide,
+  .nx-editor .nx-tree:focus-within .nx-tree-guide {
+    opacity: 1;
+  }
+
+  .nx-editor .nx-tree-guide.nx-active {
+    background: var(--nx-color-text-muted);
+    opacity: 1;
+  }
+
+  .nx-editor .nx-drop-above,
+  .nx-editor .nx-drop-below,
   .nx-editor .nx-drop-inside {
-    box-shadow: inset 0 0 0 2px var(--nx-color-primary);
+    z-index: 1;
+  }
+
+  .nx-editor .nx-drop-above::before,
+  .nx-editor .nx-drop-below::before {
+    content: '';
+    position: absolute;
+    inset-inline: var(--nx-row-indent, 4px) 4px;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--nx-color-primary);
+    pointer-events: none;
+  }
+
+  .nx-editor .nx-drop-above::after,
+  .nx-editor .nx-drop-below::after {
+    content: '';
+    position: absolute;
+    inset-inline-start: calc(var(--nx-row-indent, 4px) - 3px);
+    box-sizing: border-box;
+    width: 8px;
+    height: 8px;
+    border: 2px solid var(--nx-color-primary);
+    border-radius: 50%;
+    background: var(--nx-color-surface);
+    pointer-events: none;
+  }
+
+  .nx-editor .nx-drop-above::before {
+    top: -2px;
+  }
+
+  .nx-editor .nx-drop-above::after {
+    top: -5px;
+  }
+
+  .nx-editor .nx-drop-below::before {
+    bottom: -1px;
+  }
+
+  .nx-editor .nx-drop-below::after {
+    bottom: -4px;
+  }
+
+  .nx-editor .nx-row-item.nx-drop-inside {
+    background: var(--nx-color-primary-soft);
+    box-shadow: inset 0 0 0 1px var(--nx-color-primary);
   }
 
   .nx-editor .nx-thumb {
