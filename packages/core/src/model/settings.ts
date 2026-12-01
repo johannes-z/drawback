@@ -18,7 +18,7 @@ export interface GridConfig {
   readonly opacity: number;
   /** Screen pixels. */
   readonly lineWidth: number;
-  /** Square/dot: every N cells is drawn as a major line. */
+  /** Major line every N cells; hex: super-hexes of radius N - 1. 1 = none. */
   readonly majorEvery?: number;
   /**
    * Major lines' color; defaults to `color`. Lines between majors use `color` at reduced opacity,

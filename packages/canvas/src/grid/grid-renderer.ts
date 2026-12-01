@@ -154,6 +154,36 @@ function drawSquare(
   return { drawn: majorOnly ? 'major' : 'all', items: lines };
 }
 
+/** Key of the super-hex (radius N - 1) owning a cell; their outlines are the major lines. */
+function superHexKey(q: number, r: number, radius: number): string {
+  // Super-hex centers form the lattice i * (2R + 1, -R) + j * (R, R + 1) in axial coordinates.
+  const det = 3 * radius * radius + 3 * radius + 1;
+  const i0 = Math.round((q * (radius + 1) - r * radius) / det);
+  const j0 = Math.round((r * (2 * radius + 1) + q * radius) / det);
+
+  for (let di = -1; di <= 1; di += 1) {
+    for (let dj = -1; dj <= 1; dj += 1) {
+      const i = i0 + di;
+      const j = j0 + dj;
+      const dq = q - (i * (2 * radius + 1) + j * radius);
+      const dr = r - (-i * radius + j * (radius + 1));
+
+      if (Math.max(Math.abs(dq), Math.abs(dr), Math.abs(dq + dr)) <= radius) {
+        return `${i},${j}`;
+      }
+    }
+  }
+
+  return `${i0},${j0}`;
+}
+
+/** Neighbor across the edge from vertex `index` to `index + 1` (indices 0–2, both orientations). */
+const HEX_EDGE_NEIGHBORS: readonly (readonly [number, number])[] = [
+  [1, 0],
+  [0, 1],
+  [-1, 1],
+];
+
 function drawHex(
   context: CanvasRenderingContext2D,
   grid: GridGeometry,
@@ -161,7 +191,9 @@ function drawHex(
   visible: Box,
   zoom: number,
 ): GridDrawStats {
-  if (cellSpacing(grid) * zoom < MIN_CELL_PIXELS) {
+  const pixels = cellSpacing(grid) * zoom;
+
+  if (pixels < MIN_CELL_PIXELS) {
     return { drawn: 'none', items: 0 };
   }
 
@@ -171,27 +203,49 @@ function drawHex(
     return { drawn: 'none', items: 0 };
   }
 
-  const path = new Path2D();
+  const radius =
+    config.majorEvery !== undefined && config.majorEvery > 1 ? config.majorEvery - 1 : undefined;
+  const minor = new Path2D();
+  const majors = new Path2D();
 
   for (const cell of cells) {
     const vertices = cellVertices(grid, cell);
-    const first = vertices[0];
+    const own = radius === undefined ? '' : superHexKey(cell.q, cell.r, radius);
 
-    if (first === undefined) {
-      continue;
-    }
-
-    path.moveTo(first.x, first.y);
-
-    for (let index = 1; index <= 3; index += 1) {
-      const vertex = vertices[index] as { x: number; y: number };
-      path.lineTo(vertex.x, vertex.y);
+    for (let index = 0; index < 3; index += 1) {
+      const from = vertices[index] as { x: number; y: number };
+      const to = vertices[index + 1] as { x: number; y: number };
+      const [dq, dr] = HEX_EDGE_NEIGHBORS[index] as readonly [number, number];
+      const path =
+        radius !== undefined && superHexKey(cell.q + dq, cell.r + dr, radius) !== own
+          ? majors
+          : minor;
+      path.moveTo(from.x, from.y);
+      path.lineTo(to.x, to.y);
     }
   }
 
   context.lineWidth = config.lineWidth / zoom;
   context.strokeStyle = config.color;
-  context.stroke(path);
+
+  if (radius === undefined) {
+    context.stroke(minor);
+    return { drawn: 'all', items: cells.length };
+  }
+
+  // Same look as the square grid: faint dashed minor lines, solid major lines.
+  const alpha = context.globalAlpha;
+  context.globalAlpha = alpha * MINOR_ALPHA;
+  const dashes = Math.max(1, Math.round((grid.size * zoom) / MINOR_DASH_PIXELS));
+  const period = grid.size / dashes;
+  context.setLineDash([period / 2, period / 2]);
+  context.lineDashOffset = -period / 4;
+  context.stroke(minor);
+  context.setLineDash([]);
+  context.lineDashOffset = 0;
+  context.globalAlpha = alpha;
+  context.strokeStyle = config.majorColor ?? config.color;
+  context.stroke(majors);
   return { drawn: 'all', items: cells.length };
 }
 

@@ -86,24 +86,22 @@ export function CanvasPropertiesPanel(): ReactNode {
               }}
             />
           </label>
-          {(type === 'square' || type === 'dot') && (
-            <label className="db-field">
-              <span>{t('grid.majorEvery')}</span>
-              <input
-                type="number"
-                min={1}
-                max={100}
-                value={grid.config.majorEvery ?? 1}
-                disabled={!canGrid}
-                onChange={(event) => {
-                  const every = Math.round(Number(event.target.value));
-                  if (every >= 1 && every <= 100) {
-                    editor.grid.set({ majorEvery: every });
-                  }
-                }}
-              />
-            </label>
-          )}
+          <label className="db-field">
+            <span>{t('grid.majorEvery')}</span>
+            <input
+              type="number"
+              min={1}
+              max={100}
+              value={grid.config.majorEvery ?? 1}
+              disabled={!canGrid}
+              onChange={(event) => {
+                const every = Math.round(Number(event.target.value));
+                if (every >= 1 && every <= 100) {
+                  editor.grid.set({ majorEvery: every });
+                }
+              }}
+            />
+          </label>
           <Section title={t('grid.color')}>
             <ColorField
               label={t('grid.color')}

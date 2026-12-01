@@ -10,14 +10,14 @@ editor.grid.get(); // { type: 'none', … } without a grid
 editor.events.on('grid.change', ({ config, previous }) => {});
 ```
 
-| Field                                      | Meaning                                                                             |
-| ------------------------------------------ | ----------------------------------------------------------------------------------- |
-| `type`                                     | `none`, `square`, `dot`, `hex-pointy`, `hex-flat`                                   |
-| `size`                                     | Square/dot: cell edge. Hex: outer radius (center to corner). World units, 1–100,000 |
-| `origin`                                   | World position of cell (0, 0): its corner for square/dot, its center for hex        |
-| `rotation`                                 | Radians, any type                                                                   |
-| `visible`, `color`, `opacity`, `lineWidth` | Drawing; `lineWidth` is in screen pixels (0.5–8)                                    |
-| `majorEvery`, `majorColor`                 | Square/dot: every N cells drawn as a major line (1–100; 1 = no major lines)         |
+| Field                                      | Meaning                                                                                                                                                    |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `type`                                     | `none`, `square`, `dot`, `hex-pointy`, `hex-flat`                                                                                                          |
+| `size`                                     | Square/dot: cell edge. Hex: outer radius (center to corner). World units, 1–100,000                                                                        |
+| `origin`                                   | World position of cell (0, 0): its corner for square/dot, its center for hex                                                                               |
+| `rotation`                                 | Radians, any type                                                                                                                                          |
+| `visible`, `color`, `opacity`, `lineWidth` | Drawing; `lineWidth` is in screen pixels (0.5–8)                                                                                                           |
+| `majorEvery`, `majorColor`                 | Square/dot: every N cells drawn as a major line; hex: outlines of super-hexes of radius N−1 (N = 2: a hex and its 6 neighbors) (1–100; 1 = no major lines) |
 
 Commands: `core.grid.toggle` (`Mod+'`; creates a square grid when there is none), `core.grid.setType` (`{ type }`).
 
