@@ -2,6 +2,16 @@
 
 The five public packages (`@drawback/core`, `canvas`, `react`, `ui`, `fonts`) are versioned together with [changesets](https://github.com/changesets/changesets) (a `fixed` group in `.changeset/config.json`): a release bumps them all to the same version, and each package's `CHANGELOG.md` lists the changes that touched it. The apps are private and never versioned.
 
+## Versioning: 0.x
+
+The packages are on **0.x** while the API still changes often. On 0.x:
+
+- **Breaking changes are `minor`** (0.2.0 → 0.3.0) and everything else is `patch` (0.2.0 → 0.2.1).
+- **`major` changesets are rejected** by `bun run changesets:check` (part of `bun run check`). Changesets turns a major bump of 0.y.z into 1.0.0, so one wrong pick would leave 0.x. Going to 1.0 is a deliberate release (see below).
+- Versions 1.0.0, 1.0.1, 1.0.2 and 2.0.0 were published too early and unpublished. npm never allows a version number twice, so those four numbers can't be used again. A first stable release would be 1.0.3 or 1.1.0, not 1.0.0.
+
+`@drawback/fonts` lists `@drawback/core` as a peer dependency with the range `>=0.1.0`, together with `onlyUpdatePeerDependentsWhenOutOfRange` in `.changeset/config.json`. By default, changesets releases a package that peer-depends on a package getting a minor bump as a **major**. With `workspace:^` the range would be `^0.1.0`, which 0.2.0 leaves, and with `workspace:*` it would be the exact version. Either way, every minor change to core would have released all five packages as a major (that is how 2.0.0 happened).
+
 ## Day to day
 
 Add a changeset with every user-facing change:
@@ -10,24 +20,32 @@ Add a changeset with every user-facing change:
 bun run changeset   # pick packages and bump type, write a short summary
 ```
 
-It creates `.changeset/<name>.md`. Commit it with the change; its text becomes the changelog entry.
+It creates `.changeset/<name>.md`. Commit it with the change; its text becomes the changelog entry. The bump type only proposes the next version; the release decides it.
 
-## Cutting a release
+## Release candidates (automatic)
 
-After [CI](../.github/workflows/ci.yml) passes on a push to `main`, the [release workflow](../.github/workflows/release.yml) checks for pending changesets (only for the commit CI verified, and only while it is still `main`'s latest commit):
+After [CI](../.github/workflows/ci.yml) passes on a push to `main`, the [release workflow](../.github/workflows/release.yml) publishes the pending changesets as a release candidate. It only does this for the commit CI verified, and only while that commit is still the tip of `main`:
 
-1. With pending changesets, it opens or updates a **"chore: release"** pull request that runs `bun run version-packages` (`changeset version` + `bun install`): versions bumped, changelogs written, changesets consumed.
-2. Merging that pull request runs `bun run release`: build, then [`scripts/publish.ts`](../scripts/publish.ts) packs each package with `bun pm pack` (rewriting `workspace:` ranges), publishes versions not yet on npm with `npm publish --provenance`, tags them (`changeset tag`) and creates GitHub releases.
+- Versions are the version the changesets would give plus `-rc.<datetime>`, for example `0.3.0-rc.20261201093000`.
+- They go to the npm dist-tag **`rc`**, never `latest`. Try them with `npm i @drawback/ui@rc`. Normal ranges like `^0.2.0` never resolve to a prerelease.
+- Nothing is committed, tagged or released on GitHub.
+
+`bun run release:rc` does the same locally. It rewrites versions and changelogs in the working tree, so discard those changes afterwards.
+
+## Stable releases (manual)
+
+1. Run the **Release** workflow from the Actions tab (`gh workflow run release.yml -f version=0.3.0`). Leave `version` empty to use the version the changesets give, or set it to choose the version yourself (`scripts/set-release-version.ts`).
+2. It opens a **"chore: release vX.Y.Z"** pull request: changesets applied, versions set, changelogs written. Review it and edit it if needed.
+3. Merging it lets the next CI run on `main` publish the new versions to `latest` ([`scripts/publish.ts`](../scripts/publish.ts): `bun pm pack` rewrites `workspace:` ranges, `npm publish --provenance`), tag them and create GitHub releases.
 
 Locally, `bun run release:dry` builds, packs and runs `npm publish --dry-run` to show what would be published.
 
 ### One-time setup
 
 - Create the npm organization `drawback` (or change the scope in every `package.json`).
-- Configure [trusted publishing](https://docs.npmjs.com/trusted-publishers) for each package with this repository and `release.yml` (`npm trust github @drawback/<name> --repo johannes-z/drawback --file release.yml --allow-publish`). No npm token is stored in the repository.
+- Configure [trusted publishing](https://docs.npmjs.com/trusted-publishers) for each package with this repository and `release.yml` (`npm trust github @drawback/<name> --repo johannes-z/drawback --file release.yml --allow-publish`). No npm token is stored in the repository. Release candidates and stable releases both publish from `release.yml` for this reason.
 - In the repository settings, allow GitHub Actions to create pull requests (Settings → Actions → General).
-
-Bump types: the packages share one version, so a single `major` changeset raises all five to the next major. Use `patch` or `minor` unless the release is meant to be breaking.
+- Add a `RELEASE_TOKEN` secret (fine-grained token: contents and pull requests read/write). Without it, the release pull request is pushed with the default token, CI doesn't run on it, and the required `ci` check blocks it.
 
 ## CI
 
@@ -37,7 +55,7 @@ Bump types: the packages share one version, so a single `major` changeset raises
 
 ## Why changesets, not bumpp and git-cliff
 
-bumpp bumps one version and tags it; git-cliff writes a changelog from conventional commits. Both work for a single package. Changesets is built for monorepos: it bumps each package and its internal dependents, writes per-package changelogs from deliberate release notes instead of commit messages, and batches changes into a reviewable release pull request. The tools overlap (versions, changelogs, tags), so use one or the other, not both.
+bumpp bumps one version and tags it; git-cliff writes a changelog from conventional commits. Both work for a single package. Changesets is built for monorepos: it bumps each package and its internal dependents, writes per-package changelogs from deliberate release notes instead of commit messages, and batches changes into a reviewable release pull request (opened on demand here, see above). The tools overlap (versions, changelogs, tags), so use one or the other, not both.
 
 ## The web app
 

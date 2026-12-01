@@ -1,22 +1,26 @@
 # @drawback/fonts
 
-## 2.0.0
+## 0.1.0
 
-### Patch Changes
+First release of the 0.x line. Versions 1.0.0 to 2.0.0 were published too early and have been unpublished from npm. Their changes are all part of 0.1.0 and are listed below.
+
+### 2.0.0 (unpublished)
+
+#### Patch Changes
 
 - Updated dependencies [145b911]
   - @drawback/core@2.0.0
 
-## 1.0.2
+### 1.0.2 (unpublished)
 
-### Patch Changes
+#### Patch Changes
 
 - Updated dependencies [dbc62ef]
   - @drawback/core@1.0.2
 
-## 1.0.1
+### 1.0.1 (unpublished)
 
-### Patch Changes
+#### Patch Changes
 
 - 28c8556: Width-matched default fonts and a font picker.
 
@@ -58,9 +62,9 @@
 - Updated dependencies [28c8556]
   - @drawback/core@2.0.0
 
-## 1.0.0
+### 1.0.0 (unpublished)
 
-### Major Changes
+#### Major Changes
 
 - 1.0.0: the first stable release, validated by the Fumble VTT pilot (M12). The API reports in `etc/` are frozen; changes to them follow semver.
 
@@ -72,7 +76,7 @@
   - Permission resolvers receive `context.get` to read the state being evaluated.
   - Default UI: main menu items hide with `menu:<id>`, the layers add button with `layers:add`.
 
-### Patch Changes
+#### Patch Changes
 
 - Updated dependencies
   - @drawback/core@1.0.0

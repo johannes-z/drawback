@@ -1,20 +1,24 @@
 # @drawback/core
 
-## 2.0.0
+## 0.1.0
 
-### Minor Changes
+First release of the 0.x line. Versions 1.0.0 to 2.0.0 were published too early and have been unpublished from npm. Their changes are all part of 0.1.0 and are listed below.
+
+### 2.0.0 (unpublished)
+
+#### Minor Changes
 
 - 145b911: Asset resolvers receive `purpose` (`display` or `export`), so hosts can serve a lighter rendition on the canvas and the original in image exports and bundles. `assets.source()` accepts the same option.
 
-## 1.0.2
+### 1.0.2 (unpublished)
 
-### Patch Changes
+#### Patch Changes
 
 - dbc62ef: Dragging an arrow end onto a shape no longer leaves the shape's binding anchors on screen after the drag. "Copy link to object" shows a short "Link copied" confirmation (`toast.linkCopied`); `CanvasCommands` now renders it.
 
-## 1.0.1
+### 1.0.1 (unpublished)
 
-### Patch Changes
+#### Patch Changes
 
 - 28c8556: Context menu aligned with Excalidraw's, and object snapping is off by default.
 
@@ -114,9 +118,9 @@
   - Hover colors on active controls are mixed from `--nx-color-primary`, so themed hosts get matching shades.
   - Remote cursor names are semibold.
 
-## 1.0.0
+### 1.0.0 (unpublished)
 
-### Major Changes
+#### Major Changes
 
 - 1.0.0: the first stable release, validated by the Fumble VTT pilot (M12). The API reports in `etc/` are frozen; changes to them follow semver.
 

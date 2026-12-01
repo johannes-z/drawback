@@ -1,26 +1,30 @@
 # @drawback/canvas
 
-## 2.0.0
+## 0.1.0
 
-### Minor Changes
+First release of the 0.x line. Versions 1.0.0 to 2.0.0 were published too early and have been unpublished from npm. Their changes are all part of 0.1.0 and are listed below.
+
+### 2.0.0 (unpublished)
+
+#### Minor Changes
 
 - 145b911: Asset resolvers receive `purpose` (`display` or `export`), so hosts can serve a lighter rendition on the canvas and the original in image exports and bundles. `assets.source()` accepts the same option.
 
-### Patch Changes
+#### Patch Changes
 
 - Updated dependencies [145b911]
   - @drawback/core@2.0.0
 
-## 1.0.2
+### 1.0.2 (unpublished)
 
-### Patch Changes
+#### Patch Changes
 
 - Updated dependencies [dbc62ef]
   - @drawback/core@1.0.2
 
-## 1.0.1
+### 1.0.1 (unpublished)
 
-### Patch Changes
+#### Patch Changes
 
 - 28c8556: Excalidraw look and feel (M13, ADR 0013).
 
@@ -111,9 +115,9 @@
 - Updated dependencies [28c8556]
   - @drawback/core@2.0.0
 
-## 1.0.0
+### 1.0.0 (unpublished)
 
-### Major Changes
+#### Major Changes
 
 - 1.0.0: the first stable release, validated by the Fumble VTT pilot (M12). The API reports in `etc/` are frozen; changes to them follow semver.
 
@@ -125,7 +129,7 @@
   - Permission resolvers receive `context.get` to read the state being evaluated.
   - Default UI: main menu items hide with `menu:<id>`, the layers add button with `layers:add`.
 
-### Patch Changes
+#### Patch Changes
 
 - Updated dependencies
   - @drawback/core@1.0.0

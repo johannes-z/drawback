@@ -11,6 +11,9 @@
  * Packages go out in dependency order (core before canvas, …). `npm publish` runs attached to
  * the terminal, so npm can ask for two-factor authentication (browser login or one-time
  * password). Pass `--otp=123456` to hand npm a code up front instead.
+ *
+ * `--tag=rc` publishes prereleases under that npm dist-tag instead of `latest` and creates no git
+ * tags. It refuses stable versions, so a stable version can never go out under a prerelease tag.
  */
 import { mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -20,6 +23,7 @@ const PACKS = join(ROOT, 'temp', 'packs');
 const dryRun = process.argv.includes('--dry-run');
 const provenance = process.env.GITHUB_ACTIONS === 'true';
 const otp = process.argv.find((argument) => argument.startsWith('--otp='));
+const tag = process.argv.find((argument) => argument.startsWith('--tag='))?.slice('--tag='.length);
 
 interface Manifest {
   readonly name: string;
@@ -117,7 +121,11 @@ for (const { directory, manifest } of packages) {
     continue;
   }
 
-  console.log(`Publishing ${id}`);
+  if (tag !== undefined && !manifest.version.includes('-')) {
+    throw new Error(`${id} is not a prerelease and cannot be published under the "${tag}" tag`);
+  }
+
+  console.log(`Publishing ${id}${tag === undefined ? '' : ` (${tag})`}`);
   const before = new Set(readdirSync(PACKS));
   await run(['bun', 'pm', 'pack', '--destination', PACKS, '--quiet'], directory);
   const tarball = readdirSync(PACKS).find((file) => !before.has(file));
@@ -134,6 +142,9 @@ for (const { directory, manifest } of packages) {
       '--access',
       'public',
       ...(provenance ? ['--provenance'] : []),
+      // Explicit, because npm refuses an implicit `latest` below a higher published version.
+      '--tag',
+      tag ?? 'latest',
       ...(otp === undefined ? [] : [otp]),
       ...(dryRun ? ['--dry-run'] : []),
     ],
@@ -142,7 +153,7 @@ for (const { directory, manifest } of packages) {
   count += 1;
 }
 
-if (count > 0 && !dryRun) {
+if (count > 0 && !dryRun && tag === undefined) {
   // Prints "New tag: …" lines, which changesets/action turns into GitHub releases.
   await run(['bunx', 'changeset', 'tag'], ROOT);
 }
