@@ -1,5 +1,27 @@
 # @drawback/ui
 
+## 0.2.0
+
+### Minor Changes
+
+- 031647b: Dark mode now works like Excalidraw's: the scene canvases (and the in-place text editor) are shown through `invert(93%) hue-rotate(180deg)` instead of being drawn on a dark background, so black strokes read as light and document colors are left unchanged. New `theme` canvas option and `RenderContext.imageFilter`, which custom renderers apply to images and anything else that must keep its colors. `DefaultEditor` passes its theme to the canvas and no longer swaps the default background to `#121212`; color swatches use the same filter.
+- 9710cff: The CSS prefix changed from `nx` to `db`: classes are now `.db-*` (for example `.db-editor`, `.db-island`, `.db-layers`) and design tokens are `--db-*` (for example `--db-color-primary`). Rename both in host stylesheets and theme overrides.
+- 88f8751: New `core.rename` capability (layers): changing a layer's `name` now needs it in addition to `core.manage-layers`, so a host can allow creating layers inside a layer while keeping its name fixed. The layers panel only opens the rename field (double-click, F2) when the row may be renamed.
+- b21f5ff: Layer rows in the layers panel show the layer's name as a tooltip (instead of a permission reason) and get a "+" button that creates a layer inside that layer. It needs `core.manage-layers` on the layer and is hidden together with the header's add button (`layers:add`).
+- 6ec51d8: Pressing Escape twice quickly leaves zen mode, like VS Code. `DefaultEditor` no longer shows the "Exit zen mode" button; the "Zen mode" context menu entry and `Alt+Z` still toggle it.
+
+### Patch Changes
+
+- 64cc24c: Hex grids support `majorEvery`: the grid is outlined in super-hexes of radius N − 1 (2 outlines a hex and its six neighbors), and the canvas settings show the "Major lines every" field for hex grids.
+- 8fe3eb0: The properties panel stays hidden while a drawing tool without style options is active (such as the frame tool), instead of showing an empty panel.
+- Updated dependencies [031647b]
+- Updated dependencies [64cc24c]
+- Updated dependencies [88f8751]
+- Updated dependencies [6ec51d8]
+  - @drawback/canvas@0.2.0
+  - @drawback/core@0.2.0
+  - @drawback/react@0.2.0
+
 ## 0.1.0
 
 Initial release.
