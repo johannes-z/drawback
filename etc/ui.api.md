@@ -363,6 +363,12 @@ export const en: {
     readonly 'properties.polygon': 'Polygon';
     readonly 'properties.cornerRadius': 'Edges';
     readonly 'properties.opacity': 'Opacity';
+    readonly 'properties.geometry': 'Position & size';
+    readonly 'properties.x': 'X';
+    readonly 'properties.y': 'Y';
+    readonly 'properties.width': 'Width';
+    readonly 'properties.height': 'Height';
+    readonly 'properties.angle': 'Angle';
     readonly 'properties.arrowheads': 'Arrowheads';
     readonly 'properties.startArrowhead': 'Start';
     readonly 'properties.endArrowhead': 'End';

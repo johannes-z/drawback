@@ -9,6 +9,7 @@ import {
   useStyleSummary,
 } from '@drawback/react';
 import type { ReactNode } from 'react';
+import { GeometryFields } from './geometry-fields.js';
 import { LinearProperties } from './linear-properties.js';
 import { LINK_COMMAND } from '../../lib/commands.js';
 import { useUi } from '../../stores/ui-context.js';
@@ -610,6 +611,9 @@ export function PropertiesPanel(): ReactNode {
             </Section>
             <ElementActions count={selected.length} />
             <CustomEditors elements={selected} />
+            <Section title={t('properties.geometry')}>
+              <GeometryFields elements={selected} />
+            </Section>
           </>
         )}
       </div>

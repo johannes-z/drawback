@@ -685,6 +685,57 @@
     accent-color: var(--db-color-primary);
   }
 
+  .db-editor .db-geometry {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--db-space-1);
+  }
+
+  .db-editor .db-geometry-field {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    border: 1px solid var(--db-color-border);
+    border-radius: var(--db-radius-small);
+    background: var(--db-color-surface);
+  }
+
+  .db-editor .db-geometry-field:focus-within {
+    border-color: var(--db-color-primary);
+  }
+
+  .db-editor .db-geometry-glyph {
+    flex: none;
+    width: 22px;
+    text-align: center;
+    font-size: 11px;
+    color: var(--db-color-text-muted);
+    user-select: none;
+    touch-action: none;
+  }
+
+  .db-editor .db-geometry-glyph[data-scrub] {
+    cursor: ew-resize;
+  }
+
+  .db-editor .db-geometry-field input {
+    flex: 1;
+    min-width: 0;
+    width: 100%;
+    padding: 4px 6px 4px 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    font: inherit;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    color: inherit;
+  }
+
+  .db-editor .db-geometry-field input:disabled {
+    color: var(--db-color-text-muted);
+  }
+
   .db-editor .db-fields {
     display: flex;
     flex-direction: column;
