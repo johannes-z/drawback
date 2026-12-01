@@ -55,8 +55,7 @@
   "dependencies": {
     "@drawback/canvas": "workspace:^",
     "@drawback/core": "workspace:^",
-    "@drawback/react": "workspace:^",
-    "lucide-react": "^1.84.0"
+    "@drawback/react": "workspace:^"
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "^21.0.4",

@@ -1223,15 +1223,6 @@
     flex: 1;
   }
 
-  /* At 16px, lucide's grid lines land on whole pixels, so 1px strokes straddle two pixel columns
-     and blur. On 1x screens, nudging icons half a pixel puts them on pixel centers instead;
-     higher densities already draw them crisply. */
-  @media (max-resolution: 1dppx) {
-    .db-editor svg.lucide {
-      transform: translate(0.5px, 0.5px);
-    }
-  }
-
   /* Link editor: a single-row popover above the selected element, like Excalidraw's. */
   .db-editor .db-link-popover {
     position: absolute;

@@ -41,7 +41,10 @@ export interface ContextMenuItem {
 
 export type IconComponent = ComponentType<{
   readonly size?: number;
-  /** Lucide-style stroke width on a 24-unit grid (1px on screen); custom icons may ignore it. */
+  /**
+   * Stroke width on a 24-unit grid (Lucide's convention, so Lucide icons can be registered as is);
+   * the built-in set converts it to its 20-unit grid. Custom icons may ignore it.
+   */
   readonly strokeWidth?: number;
   readonly 'aria-hidden'?: boolean;
 }>;
