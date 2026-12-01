@@ -8,7 +8,7 @@ The packages are on **0.x** while the API still changes often. On 0.x:
 
 - **Breaking changes are `minor`** (0.2.0 → 0.3.0) and everything else is `patch` (0.2.0 → 0.2.1).
 - **`major` changesets are rejected** by `bun run changesets:check` (part of `bun run check`). Changesets turns a major bump of 0.y.z into 1.0.0, so one wrong pick would leave 0.x. Going to 1.0 is a deliberate release (see below).
-- Versions 1.0.0, 1.0.1, 1.0.2 and 2.0.0 were published too early and unpublished. npm never allows a version number twice, so those four numbers can't be used again. A first stable release would be 1.0.3 or 1.1.0, not 1.0.0.
+- 0.0.0-stage, 1.0.0, 1.0.1, 1.0.2 and 2.0.0 were published too early and have been removed from npm. npm never accepts a version number twice, so those numbers can't be used again. A first stable release would be 1.0.3 or 1.1.0, not 1.0.0.
 
 `@drawback/fonts` lists `@drawback/core` as a peer dependency with the range `>=0.1.0`, together with `onlyUpdatePeerDependentsWhenOutOfRange` in `.changeset/config.json`. By default, changesets releases a package that peer-depends on a package getting a minor bump as a **major**. With `workspace:^` the range would be `^0.1.0`, which 0.2.0 leaves, and with `workspace:*` it would be the exact version. Either way, every minor change to core would have released all five packages as a major (that is how 2.0.0 happened).
 
@@ -43,6 +43,7 @@ Locally, `bun run release:dry` builds, packs and runs `npm publish --dry-run` to
 ### One-time setup
 
 - Create the npm organization `drawback` (or change the scope in every `package.json`).
+- Publish each package once from your machine (`bun run release`). npm only lets you configure trusted publishing on a package that exists, so CI can't make the first publish.
 - Configure [trusted publishing](https://docs.npmjs.com/trusted-publishers) for each package with this repository and `release.yml` (`npm trust github @drawback/<name> --repo johannes-z/drawback --file release.yml --allow-publish`). No npm token is stored in the repository. Release candidates and stable releases both publish from `release.yml` for this reason.
 - In the repository settings, allow GitHub Actions to create pull requests (Settings → Actions → General).
 - Add a `RELEASE_TOKEN` secret (fine-grained token: contents and pull requests read/write). Without it, the release pull request is pushed with the default token, CI doesn't run on it, and the required `ci` check blocks it.
