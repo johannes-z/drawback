@@ -180,8 +180,11 @@ test('matches the grid visual baselines', async ({ page }, testInfo) => {
   const configs = [
     ['square', { type: 'square', size: 20, majorEvery: 5, majorColor: '#495057' }],
     ['dot', { type: 'dot', size: 20, majorEvery: 4 }],
-    ['hex-pointy', { type: 'hex-pointy', size: 24 }],
-    ['hex-flat-rotated', { type: 'hex-flat', size: 30, rotation: 0.3, color: '#1971c2' }],
+    ['hex-pointy', { type: 'hex-pointy', size: 24, majorEvery: 2 }],
+    [
+      'hex-flat-rotated',
+      { type: 'hex-flat', size: 30, rotation: 0.3, color: '#1971c2', majorEvery: 1 },
+    ],
   ] as const;
 
   for (const [name, config] of configs) {
