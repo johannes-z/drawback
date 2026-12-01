@@ -198,6 +198,12 @@
     gap: 2px;
   }
 
+  .db-editor .db-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
   .db-editor .db-wrap {
     flex-wrap: wrap;
   }
@@ -1221,6 +1227,15 @@
 
   .db-editor .db-menu-label {
     flex: 1;
+  }
+
+  /* At 16px, the icons' 24-unit grid lines land on whole pixels, so 1px strokes straddle two pixel
+     columns and blur on 1x screens. Nudging them half a pixel puts them on pixel centers; higher
+     densities already draw them crisply. */
+  @media (max-resolution: 1dppx) {
+    .db-editor svg.db-icon {
+      transform: translate(0.5px, 0.5px);
+    }
   }
 
   /* Link editor: a single-row popover above the selected element, like Excalidraw's. */

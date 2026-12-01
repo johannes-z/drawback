@@ -271,7 +271,7 @@ test('arrowheads are icon choices pointing the way the arrow ends do', async ({ 
       .locator('[data-value="triangle"] svg > *')
       .first()
       .evaluate((node) => (node.tagName === 'g' ? node.getAttribute('transform') : null));
-  expect(await transform('startArrowhead')).toBe('matrix(-1 0 0 1 20 0)');
+  expect(await transform('startArrowhead')).toBe('matrix(-1 0 0 1 24 0)');
   expect(await transform('endArrowhead')).toBeNull();
 
   await panel.getByTestId('endArrowhead').getByRole('radio', { name: 'Triangle' }).click();
@@ -283,4 +283,38 @@ test('arrowheads are icon choices pointing the way the arrow ends do', async ({ 
   await expect(
     panel.getByTestId('endArrowhead').locator('[data-value="triangle"]'),
   ).toHaveAttribute('aria-checked', 'true');
+});
+
+test('actions are grouped into rows with separators, like the toolbar', async ({ page }) => {
+  const id = await createElement(page, { type: 'core.rectangle', x: 200, y: 200, w: 120, h: 80 });
+  await select(page, [id]);
+  const actions = editorA(page).getByTestId('properties-panel').getByTestId('actions');
+  const rows = actions.locator(':scope > .db-row');
+  await expect(rows).toHaveCount(2);
+  const groups = async (row: number) =>
+    rows
+      .nth(row)
+      .locator(':scope > *')
+      .evaluateAll((items) =>
+        items
+          .map((item) =>
+            item.classList.contains('db-separator') ? '|' : item.getAttribute('aria-label'),
+          )
+          .join(' '),
+      );
+  expect(await groups(0)).toBe('Duplicate Delete | Group selection Ungroup');
+  expect(await groups(1)).toBe(
+    'Flip horizontal Flip vertical | Lock or unlock Edit link… Crop image',
+  );
+
+  // Each row stays on one line in the panel.
+  for (let row = 0; row < 2; row += 1) {
+    const tops = await rows
+      .nth(row)
+      .locator('button')
+      .evaluateAll(
+        (buttons) => new Set(buttons.map((button) => button.getBoundingClientRect().top)).size,
+      );
+    expect(tops).toBe(1);
+  }
 });

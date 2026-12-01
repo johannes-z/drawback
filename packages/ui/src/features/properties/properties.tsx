@@ -278,54 +278,64 @@ function ElementActions({ count }: { readonly count: number }): ReactNode {
         </Section>
       )}
       <Section title={t('properties.actions')}>
-        <div className="db-row db-wrap">
-          <ActionButton
-            command="core.duplicate"
-            icon="copy"
-            label={t('action.duplicate')}
-          />
-          <ActionButton
-            command="core.delete"
-            icon="delete"
-            label={t('action.delete')}
-          />
-          <ActionButton
-            command="core.group"
-            icon="group"
-            label={t('action.group')}
-          />
-          <ActionButton
-            command="core.ungroup"
-            icon="ungroup"
-            label={t('action.ungroup')}
-          />
-          <ActionButton
-            command="core.flipHorizontal"
-            icon="flipHorizontal"
-            label={t('action.flipHorizontal')}
-          />
-          <ActionButton
-            command="core.flipVertical"
-            icon="flipVertical"
-            label={t('action.flipVertical')}
-          />
-          <ActionButton
-            command="core.lock.toggle"
-            icon="lock"
-            label={t('action.lock')}
-          />
-          {count === 1 && (
+        {/* Grouped like the toolbar: edit and grouping, then transform and element state. */}
+        <div
+          className="db-actions"
+          data-testid="actions"
+        >
+          <div className="db-row">
             <ActionButton
-              command={LINK_COMMAND}
-              icon="link"
-              label={t('link.edit')}
+              command="core.duplicate"
+              icon="copy"
+              label={t('action.duplicate')}
             />
-          )}
-          <ActionButton
-            command="core.image.crop"
-            icon="crop"
-            label={t('action.crop')}
-          />
+            <ActionButton
+              command="core.delete"
+              icon="delete"
+              label={t('action.delete')}
+            />
+            <div className="db-separator db-vertical" />
+            <ActionButton
+              command="core.group"
+              icon="group"
+              label={t('action.group')}
+            />
+            <ActionButton
+              command="core.ungroup"
+              icon="ungroup"
+              label={t('action.ungroup')}
+            />
+          </div>
+          <div className="db-row">
+            <ActionButton
+              command="core.flipHorizontal"
+              icon="flipHorizontal"
+              label={t('action.flipHorizontal')}
+            />
+            <ActionButton
+              command="core.flipVertical"
+              icon="flipVertical"
+              label={t('action.flipVertical')}
+            />
+            <div className="db-separator db-vertical" />
+            <ActionButton
+              command="core.lock.toggle"
+              icon="lock"
+              label={t('action.lock')}
+            />
+            {count === 1 && (
+              <ActionButton
+                command={LINK_COMMAND}
+                icon="link"
+                label={t('link.edit')}
+              />
+            )}
+            <ActionButton
+              command="core.image.crop"
+              icon="crop"
+              label={t('action.crop')}
+            />
+          </div>
         </div>
       </Section>
     </>

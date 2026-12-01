@@ -43,7 +43,7 @@ export type IconComponent = ComponentType<{
   readonly size?: number;
   /**
    * Stroke width on a 24-unit grid (Lucide's convention, so Lucide icons can be registered as is);
-   * the built-in set converts it to its 20-unit grid. Custom icons may ignore it.
+   * the built-in set uses the same grid. Custom icons may ignore it.
    */
   readonly strokeWidth?: number;
   readonly 'aria-hidden'?: boolean;
