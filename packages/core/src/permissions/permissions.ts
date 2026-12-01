@@ -709,6 +709,10 @@ export class PermissionController {
         }
 
         requirements.push({ capability: map[field] ?? fallback, target });
+
+        if (kind === 'layer' && field === 'name') {
+          requirements.push({ capability: 'core.rename', target });
+        }
       }
 
       if (kind === 'element' && after?.kind === 'element') {

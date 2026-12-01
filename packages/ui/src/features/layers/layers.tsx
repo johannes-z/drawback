@@ -122,6 +122,20 @@ function canLock(editor: AnyEditor, row: TreeRow): boolean {
   );
 }
 
+function canRename(editor: AnyEditor, row: TreeRow): boolean {
+  if (row.kind === 'layer') {
+    const target = { layer: row.record.id };
+    return (
+      editor.permissions.can('core.manage-layers', target) &&
+      editor.permissions.can('core.rename', target)
+    );
+  }
+
+  return row.kind === 'group'
+    ? editor.permissions.can('core.group', { group: row.record.id })
+    : editor.permissions.can('core.edit.content', row.record.id);
+}
+
 function toggleVisible(editor: AnyEditor, row: TreeRow): void {
   if (row.kind === 'layer') {
     editor.layers.setVisible(row.record.id, row.record.hidden);
@@ -396,7 +410,10 @@ export function LayersPanel({ thumbnails = false, onClose }: LayersPanelProps): 
 
     if (event.key === 'F2') {
       event.preventDefault();
-      setEditing(row.key);
+
+      if (canRename(editor, row)) {
+        setEditing(row.key);
+      }
     } else if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       select(row, event);
@@ -558,7 +575,11 @@ export function LayersPanel({ thumbnails = false, onClose }: LayersPanelProps): 
             listRef.current.scrollTop = TREE_PADDING + (index - row.depth) * ROW_STRIDE;
           }
         }}
-        onDoubleClick={() => setEditing(row.key)}
+        onDoubleClick={() => {
+          if (canRename(editor, row)) {
+            setEditing(row.key);
+          }
+        }}
         onKeyDown={(event) => onRowKeyDown(row, event)}
         onContextMenu={(event) => {
           event.preventDefault();

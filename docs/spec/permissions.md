@@ -23,6 +23,7 @@
 | `core.group`              | element, group, editor | `groupId`, group `name`/`parentId`, group creation                                                      |
 | `core.lock`               | element, layer, group  | `locked`, `hidden`                                                                                      |
 | `core.manage-layers`      | layer, editor          | layer creation, `name`, `parentId`, `opacity`                                                           |
+| `core.rename`             | layer                  | layer `name` (plus `core.manage-layers`)                                                                |
 | `core.manage-permissions` | all                    | `permissions`                                                                                           |
 | `core.interact`           | element                | custom element interaction hooks and custom handles                                                     |
 | `core.bind`               | element                | connector `props.start`/`props.end` bindings; required on the connector and on every newly bound target |
