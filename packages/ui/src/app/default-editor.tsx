@@ -4,7 +4,6 @@ import {
   EditorProvider,
   EditorView,
   useActiveTool,
-  useEditor,
   useEditorValue,
   useMode,
   usePresentation,
@@ -101,7 +100,6 @@ function Layout({
   DefaultEditorProps,
   'components' | 'slots' | 'canvas' | 'minimapRenderers' | 'fileName' | 'onMount'
 >): ReactNode {
-  const editor = useEditor();
   const { t, isHidden, isOpen, setOpen, theme } = useUi();
   const presentation = usePresentation();
   const mode = useMode();
@@ -209,19 +207,7 @@ function Layout({
             )}
             {slots.bottomLeft}
           </div>
-          <div className="db-bottom-center">
-            {show('scrollToContent') && <ScrollToContent />}
-            {zen && (
-              <button
-                type="button"
-                className="db-pill"
-                data-testid="exit-zen"
-                onClick={() => editor.modes.setPresentation({ zen: false })}
-              >
-                {t('zen.exit')}
-              </button>
-            )}
-          </div>
+          <div className="db-bottom-center">{show('scrollToContent') && <ScrollToContent />}</div>
           <div className="db-bottom-right">
             {slots.bottomRight}
             {!zen && show('help') && (

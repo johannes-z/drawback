@@ -272,11 +272,9 @@ test.describe('navigation', () => {
     await expect(editorA(page).getByTestId('minimap-island')).toHaveCount(0);
     await expect(editorA(page).getByTestId('layers-panel')).toHaveCount(0);
     await expect(editorA(page).getByTestId('toolbar')).toBeVisible();
-    await editorA(page).getByTestId('exit-zen').click();
-    await expect(editorA(page).getByTestId('properties-panel')).toBeVisible();
-    await editorA(page).getByTestId('canvas-root').focus();
-    await page.keyboard.press('Alt+z');
-    await expect(editorA(page).getByTestId('exit-zen')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await expect(editorA(page).getByTestId('layers-toggle')).toBeVisible();
   });
 });
 
