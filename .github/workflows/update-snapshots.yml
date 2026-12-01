@@ -1,14 +1,12 @@
 name: Update screenshots
 
-# Screenshot baselines are rendered on the CI runner image, because font rasterization differs
-# between Linux distributions. Run this after an intended visual change: it regenerates every
-# baseline and opens a pull request with the new images.
+# Baselines render on the CI runner image (font rasterization differs between distros). Run this
+# on a branch after an intended visual change: it commits the regenerated images to that branch.
 on:
   workflow_dispatch:
 
 permissions:
   contents: write
-  pull-requests: write
 
 jobs:
   update:
@@ -22,10 +20,9 @@ jobs:
           browsers: chromium firefox webkit
       # Tests that fail for other reasons must not block the new baselines.
       - run: bunx playwright test --update-snapshots --grep "visual baseline|baselines" || true
-      - uses: peter-evans/create-pull-request@v8
-        with:
-          branch: ci/update-screenshots
-          commit-message: 'test: update screenshot baselines'
-          title: 'test: update screenshot baselines'
-          body: Screenshot baselines regenerated on the CI runner by the "Update screenshots" workflow.
-          add-paths: tests/browser/**/*.png
+      # Pushed with GITHUB_TOKEN, so CI does not re-run on this commit.
+      - run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898283+github-actions[bot]@users.noreply.github.com'
+          git add 'tests/browser/**/*.png'
+          git diff --cached --quiet || { git commit -m 'test: update screenshot baselines' && git push; }
