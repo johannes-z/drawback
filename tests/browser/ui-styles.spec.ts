@@ -232,3 +232,55 @@ test('hovering an active option darkens it', async ({ page }) => {
   await active.hover();
   await expect.poll(background).not.toBe(idle);
 });
+
+test('arrowheads are icon choices pointing the way the arrow ends do', async ({ page }) => {
+  const id = await createElement(page, {
+    type: 'core.arrow',
+    x: 200,
+    y: 200,
+    w: 200,
+    h: 0,
+    props: {
+      points: [
+        [0, 0],
+        [200, 0],
+      ],
+    },
+  });
+  await select(page, [id]);
+  const panel = editorA(page).getByTestId('properties-panel');
+  const heads = ['none', 'arrow', 'triangle', 'bar', 'circle'];
+
+  for (const key of ['startArrowhead', 'endArrowhead']) {
+    const group = panel.getByTestId(key);
+    await expect(group.getByRole('radio')).toHaveCount(heads.length);
+
+    for (const head of heads) {
+      const option = group.locator(`[data-value="${head}"]`);
+      // An icon, no text; the name stays for assistive technology and the tooltip.
+      await expect(option.locator('svg')).toHaveCount(1);
+      expect((await option.textContent())?.trim()).toBe('');
+      await expect(option).toHaveAttribute('aria-label', /.+/);
+    }
+  }
+
+  // The start row is the end row mirrored.
+  const transform = (key: string) =>
+    panel
+      .getByTestId(key)
+      .locator('[data-value="triangle"] svg > *')
+      .first()
+      .evaluate((node) => (node.tagName === 'g' ? node.getAttribute('transform') : null));
+  expect(await transform('startArrowhead')).toBe('matrix(-1 0 0 1 20 0)');
+  expect(await transform('endArrowhead')).toBeNull();
+
+  await panel.getByTestId('endArrowhead').getByRole('radio', { name: 'Triangle' }).click();
+  await panel.getByTestId('startArrowhead').getByRole('radio', { name: 'Circle' }).click();
+  expect((await elementOf(page, id))?.style).toMatchObject({
+    endArrowhead: 'triangle',
+    startArrowhead: 'circle',
+  });
+  await expect(
+    panel.getByTestId('endArrowhead').locator('[data-value="triangle"]'),
+  ).toHaveAttribute('aria-checked', 'true');
+});

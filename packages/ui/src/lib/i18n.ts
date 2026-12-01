@@ -181,6 +181,7 @@ export const en = {
   'theme.system': 'System',
   'language.label': 'Language',
   'layers.label': 'Layers and objects',
+  'properties.toggle': 'Style',
   'layers.toggle': 'Layers',
   'layers.search': 'Search',
   'layers.add': 'Add layer',

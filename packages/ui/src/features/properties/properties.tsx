@@ -548,13 +548,12 @@ export function PropertiesPanel(): ReactNode {
                 key={key}
                 label={t(`properties.${key}`)}
                 value={asString(value(key))}
-                options={[
-                  { value: 'none', label: t('value.none') },
-                  { value: 'arrow', label: t('value.arrow') },
-                  { value: 'triangle', label: t('value.triangle') },
-                  { value: 'bar', label: t('value.bar') },
-                  { value: 'circle', label: t('value.circle') },
-                ]}
+                options={(['none', 'arrow', 'triangle', 'bar', 'circle'] as const).map((head) => ({
+                  value: head,
+                  label: t(`value.${head}`),
+                  // Start heads point left, end heads right, as on the arrow itself.
+                  icon: `arrowhead${key === 'startArrowhead' ? 'Start' : 'End'}${head[0]!.toUpperCase()}${head.slice(1)}`,
+                }))}
                 onChange={set(key)}
                 testId={key}
               />

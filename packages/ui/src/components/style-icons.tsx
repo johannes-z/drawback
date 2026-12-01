@@ -25,7 +25,66 @@ function svg(children: ReactNode, fill = false): IconComponent {
   };
 }
 
+/** Arrowhead shapes drawn at the right end of a horizontal line (the end arrowhead). */
+const ARROWHEADS: Readonly<Record<string, ReactNode>> = {
+  None: (
+    <path
+      d="M3 10h14"
+      strokeWidth={1.5}
+    />
+  ),
+  Arrow: (
+    <path
+      d="M3 10h13.5M12 5.5l4.5 4.5-4.5 4.5"
+      strokeWidth={1.5}
+    />
+  ),
+  Triangle: (
+    <>
+      <path
+        d="M3 10h9"
+        strokeWidth={1.5}
+      />
+      <path
+        d="M11.5 5.5 17 10l-5.5 4.5z"
+        fill="currentColor"
+        strokeWidth={1}
+      />
+    </>
+  ),
+  Bar: (
+    <path
+      d="M3 10h13.5M16.5 5v10"
+      strokeWidth={1.5}
+    />
+  ),
+  Circle: (
+    <>
+      <path
+        d="M3 10h8.5"
+        strokeWidth={1.5}
+      />
+      <circle
+        cx={14}
+        cy={10}
+        r={2.75}
+        fill="currentColor"
+        strokeWidth={1}
+      />
+    </>
+  ),
+};
+
+/** `arrowheadEnd<Shape>` and its mirror image `arrowheadStart<Shape>` for every arrowhead. */
+const arrowheadIcons: Readonly<Record<string, IconComponent>> = Object.fromEntries(
+  Object.entries(ARROWHEADS).flatMap(([name, shape]) => [
+    [`arrowheadEnd${name}`, svg(shape)],
+    [`arrowheadStart${name}`, svg(<g transform="matrix(-1 0 0 1 20 0)">{shape}</g>)],
+  ]),
+);
+
 export const styleIcons: Readonly<Record<string, IconComponent>> = {
+  ...arrowheadIcons,
   strokeThin: svg(
     <path
       d="M4 10h12"

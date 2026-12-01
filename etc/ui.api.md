@@ -501,6 +501,7 @@ export const en: {
     readonly 'theme.system': 'System';
     readonly 'language.label': 'Language';
     readonly 'layers.label': 'Layers and objects';
+    readonly 'properties.toggle': 'Style';
     readonly 'layers.toggle': 'Layers';
     readonly 'layers.search': 'Search';
     readonly 'layers.add': 'Add layer';
@@ -818,7 +819,7 @@ export function normalizeHex(input: string): string | undefined;
 export function openFile(editor: AnyEditor, file: Blob): Promise<void>;
 
 // @public (undocumented)
-export type PanelId = 'layers' | 'canvas' | 'shortcuts' | 'export' | 'mainMenu' | 'link' | 'minimap';
+export type PanelId = 'layers' | 'properties' | 'canvas' | 'shortcuts' | 'export' | 'mainMenu' | 'link' | 'minimap';
 
 // @public
 export function Popover(input: PopoverProps): ReactNode;
@@ -836,7 +837,7 @@ export interface PopoverProps {
     // (undocumented)
     readonly open: boolean;
     // (undocumented)
-    readonly placement?: 'bottom-start' | 'bottom-end' | 'right-start' | 'top-start';
+    readonly placement?: 'bottom-start' | 'bottom-end' | 'right-start' | 'top-start' | 'top-end';
     // (undocumented)
     readonly role?: 'dialog' | 'menu';
     // (undocumented)
@@ -939,6 +940,7 @@ export type TreeRow = LayerRow | GroupRow | ElementRow;
 
 // @public (undocumented)
 export interface UiContextValue {
+    readonly compact: boolean;
     // (undocumented)
     readonly contextMenu: ContextMenuRequest | undefined;
     // (undocumented)
@@ -988,6 +990,7 @@ export function UiProvider(input: UiProviderProps): ReactNode;
 export interface UiProviderProps {
     // (undocumented)
     readonly children?: ReactNode;
+    readonly compact?: boolean;
     // (undocumented)
     readonly dir?: 'ltr' | 'rtl';
     // (undocumented)

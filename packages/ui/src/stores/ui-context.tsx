@@ -18,11 +18,12 @@ import {
   type Translate,
 } from '../lib/i18n.js';
 import { createUiRegistry, type UiRegistry } from '../lib/registry.js';
+import { nextOpenPanels, withoutSheets } from '../lib/compact-layout.js';
 
 export type ThemeSetting = 'light' | 'dark' | 'system';
 export type ResolvedTheme = 'light' | 'dark';
 export type PanelId =
-  'layers' | 'canvas' | 'shortcuts' | 'export' | 'mainMenu' | 'link' | 'minimap';
+  'layers' | 'properties' | 'canvas' | 'shortcuts' | 'export' | 'mainMenu' | 'link' | 'minimap';
 
 export interface ContextMenuRequest {
   readonly clientX: number;
@@ -47,6 +48,12 @@ export interface UiContextValue {
   /** Element menus, tooltips and dialogs portal into. */
   readonly portalContainer: HTMLElement | null;
   readonly dir: 'ltr' | 'rtl';
+  /**
+   * Whether the editor uses the compact (phone) layout. There the properties and layers panels
+   * share a bottom sheet: properties open from a toggle instead of on selection, and opening one
+   * closes the other.
+   */
+  readonly compact: boolean;
   isOpen(panel: PanelId): boolean;
   setOpen(panel: PanelId, open: boolean): void;
   readonly contextMenu: ContextMenuRequest | undefined;
@@ -70,6 +77,8 @@ export interface UiProviderProps {
   readonly onThemeChange?: (theme: ThemeSetting) => void;
   readonly portalContainer?: HTMLElement | null;
   readonly initialOpen?: readonly PanelId[];
+  /** Compact (phone) layout; `DefaultEditor` measures it. Entering it closes the sheet panels. */
+  readonly compact?: boolean;
   readonly children?: ReactNode;
 }
 
@@ -105,6 +114,7 @@ export function UiProvider({
   onThemeChange,
   portalContainer = null,
   initialOpen = [],
+  compact = false,
   children,
 }: UiProviderProps): ReactNode {
   const [ownTheme, setOwnTheme] = useState<ThemeSetting>(theme ?? 'system');
@@ -179,23 +189,19 @@ export function UiProvider({
     },
     [onThemeChange],
   );
-  const setOpen = useCallback((panel: PanelId, value: boolean) => {
-    setOpenState((current) => {
-      if (current.has(panel) === value) {
-        return current;
-      }
+  const setOpen = useCallback(
+    (panel: PanelId, value: boolean) => {
+      setOpenState((current) => nextOpenPanels(current, panel, value, compact));
+    },
+    [compact],
+  );
 
-      const next = new Set(current);
-
-      if (value) {
-        next.add(panel);
-      } else {
-        next.delete(panel);
-      }
-
-      return next;
-    });
-  }, []);
+  // A side panel would cover most of a phone screen: start the compact layout with the sheet closed.
+  useEffect(() => {
+    if (compact) {
+      setOpenState(withoutSheets);
+    }
+  }, [compact]);
   const value = useMemo<UiContextValue>(
     () => ({
       t,
@@ -209,6 +215,7 @@ export function UiProvider({
       setLocale,
       portalContainer,
       dir,
+      compact,
       isOpen: (panel) => open.has(panel),
       setOpen,
       contextMenu,
@@ -226,6 +233,7 @@ export function UiProvider({
       setLocale,
       portalContainer,
       dir,
+      compact,
       open,
       setOpen,
       contextMenu,

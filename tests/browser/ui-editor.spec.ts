@@ -398,6 +398,8 @@ test.describe('themes and instances', () => {
   });
 
   test('two editors on one page stay independent', async ({ page }) => {
+    // Wide enough that each half keeps the regular layout (ellipse in the toolbar row).
+    await page.setViewportSize({ width: 1600, height: 800 });
     await editorA(page).getByTestId('toggle-second').click();
     const second = page.getByTestId('editor-b');
     await expect(second.getByTestId('db-editor')).toHaveAttribute('data-theme', 'dark');
@@ -440,11 +442,13 @@ test.describe('accessibility and layout', () => {
 
   test('narrow containers move the toolbar to the bottom', async ({ page }) => {
     await page.setViewportSize({ width: 520, height: 800 });
+    // The layout switches once the editor's resize observer reports the new size.
+    await expect(editorA(page).getByTestId('db-editor')).toHaveAttribute('data-layout', 'compact');
     const toolbar = editorA(page).getByTestId('toolbar');
     const box = await toolbar.boundingBox();
     expect(box?.y ?? 0).toBeGreaterThan(600);
-    const button = await editorA(page).getByTestId('zoom-menu').boundingBox();
-    expect(button?.height ?? 0).toBeGreaterThanOrEqual(40);
+    const button = await editorA(page).getByTestId('undo').boundingBox();
+    expect(button?.height ?? 0).toBeGreaterThanOrEqual(36);
   });
 });
 

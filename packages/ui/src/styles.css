@@ -42,6 +42,7 @@
     overflow: hidden;
     container-type: size;
     container-name: db-editor;
+    -webkit-tap-highlight-color: transparent;
     color: var(--db-color-text);
     font-family: var(--db-font-ui);
     font-size: var(--db-font-size);
@@ -727,7 +728,9 @@
     border-radius: 50%;
     background: var(--db-color-surface);
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
-    transition: transform 0.1s ease, box-shadow 0.1s ease;
+    transition:
+      transform 0.1s ease,
+      box-shadow 0.1s ease;
     -webkit-appearance: none;
   }
 
@@ -739,7 +742,9 @@
     border-radius: 50%;
     background: var(--db-color-surface);
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
-    transition: transform 0.1s ease, box-shadow 0.1s ease;
+    transition:
+      transform 0.1s ease,
+      box-shadow 0.1s ease;
   }
 
   .db-editor .db-range input:hover::-webkit-slider-thumb,
@@ -1090,6 +1095,15 @@
     min-width: 200px;
     max-height: calc(100% - 16px);
     overflow: auto;
+  }
+
+  /* Compact toolbar group popover (shapes, lines): a single row of tool buttons. */
+  .db-editor .db-popover:has(> .db-tool-group) {
+    min-width: 0;
+  }
+
+  .db-editor .db-tool-group {
+    gap: 2px;
   }
 
   .db-editor .db-menu-group {
@@ -1443,63 +1457,131 @@
     border-top: 1px solid var(--db-color-border);
   }
 
-  @container db-editor (max-width: 640px) {
-    .db-editor .db-overlay {
-      --db-button-size: 40px;
-    }
+  /* Compact (phone) layout: set by DefaultEditor on narrow editors and short touch editors
+     (`data-layout="compact"`, see lib/compact-layout.ts). The toolbar docks to the bottom edge, the
+     bottom controls sit above it, and the properties or layers panel opens as one sheet between
+     the top bar and the bottom controls. */
+  .db-editor[data-layout='compact'] .db-overlay {
+    /* Excalidraw's phone scale: compact rows that still leave a comfortable tap target. */
+    --db-button-size: 36px;
 
-    .db-editor .db-overlay .db-top {
-      grid-template-columns: auto 1fr;
-    }
+    gap: var(--db-space-2);
+    padding: max(var(--db-space-2), env(safe-area-inset-top))
+      max(var(--db-space-2), env(safe-area-inset-right))
+      max(var(--db-space-2), env(safe-area-inset-bottom))
+      max(var(--db-space-2), env(safe-area-inset-left));
+  }
 
-    .db-editor .db-overlay .db-toolbar {
-      position: absolute;
-      left: var(--db-space-2);
-      right: var(--db-space-2);
-      bottom: var(--db-space-2);
-      justify-content: center;
-      overflow-x: auto;
-    }
+  .db-editor[data-layout='compact'] .db-overlay .db-top {
+    grid-template-columns: auto 1fr;
+  }
 
-    .db-editor .db-overlay .db-toolbar-items {
-      flex-wrap: nowrap;
-    }
+  /* The dock: bottom controls on the first row, lined up with the toolbar's edges below them, the
+     whole block centered. */
+  .db-editor[data-layout='compact'] .db-overlay .db-dock {
+    grid-template-columns: auto 1fr auto;
+    align-self: center;
+    width: fit-content;
+    max-width: 100%;
+    min-width: 0;
+  }
 
-    .db-editor .db-overlay .db-bottom {
-      margin-bottom: calc(var(--db-button-size) + var(--db-space-4));
-    }
+  .db-editor[data-layout='compact'] .db-dock > .db-bottom-left {
+    grid-column: 1;
+  }
 
-    .db-editor .db-overlay .db-minimap,
-    .db-editor .db-overlay .db-minimap-toggle,
-    .db-editor .db-overlay .db-tool-key {
-      display: none;
-    }
+  .db-editor[data-layout='compact'] .db-dock > .db-bottom-center {
+    grid-column: 2;
+    justify-self: center;
+  }
 
-    .db-editor .db-overlay .db-middle {
-      position: absolute;
-      left: var(--db-space-2);
-      right: var(--db-space-2);
-      bottom: calc(var(--db-button-size) * 2 + var(--db-space-4) * 2);
-      max-height: 45%;
-      align-items: flex-end;
-    }
+  .db-editor[data-layout='compact'] .db-dock > .db-bottom-right {
+    grid-column: 3;
+  }
 
-    .db-editor .db-overlay .db-properties,
-    .db-editor .db-overlay .db-layers {
-      width: 100%;
-      max-height: 100%;
-    }
+  .db-editor[data-layout='compact'] .db-dock > .db-toolbar {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: stretch;
+    min-width: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
 
-    .db-editor .db-overlay .db-side:empty {
-      display: none;
-    }
+  .db-editor[data-layout='compact'] .db-dock > .db-toolbar::-webkit-scrollbar {
+    display: none;
+  }
 
-    .db-editor .db-overlay .db-side {
-      flex: 1;
-    }
+  /* Auto margins center the tools while they fit and fall back to start-aligned scrolling when
+     they do not (plain centering would cut off the first tools). */
+  .db-editor[data-layout='compact'] .db-overlay .db-toolbar-items {
+    flex-wrap: nowrap;
+    margin-inline: auto;
+  }
 
-    .db-editor .db-export {
-      grid-template-columns: 1fr;
-    }
+  .db-editor[data-layout='compact'] .db-overlay .db-tool {
+    flex: none;
+  }
+
+  .db-editor[data-layout='compact'] .db-dock .db-bottom-left {
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+
+  /* Undo/redo stay subtle on phones: bare icons over the canvas, lined up with the toolbar's last
+     tool (the right edge), instead of the desktop's flat bar. */
+  .db-editor[data-layout='compact'] .db-dock [data-testid='undo-redo'] {
+    height: auto;
+    padding: 0 var(--db-space-1);
+    gap: 2px;
+    border-radius: var(--db-radius);
+    background: transparent;
+    box-shadow: none;
+    color: var(--db-color-text-muted);
+  }
+
+  .db-editor[data-layout='compact'] .db-dock [data-testid='undo-redo'] .db-icon-button {
+    border-radius: var(--db-radius-small);
+  }
+
+  .db-editor[data-layout='compact']
+    .db-dock
+    [data-testid='undo-redo']
+    .db-icon-button:hover:not(:disabled) {
+    background: var(--db-color-surface-hover);
+  }
+
+  .db-editor[data-layout='compact'] .db-overlay .db-tool-key {
+    display: none;
+  }
+
+  .db-editor[data-layout='compact'] .db-overlay .db-middle {
+    align-items: flex-end;
+    justify-content: center;
+  }
+
+  .db-editor[data-layout='compact'] .db-overlay .db-side {
+    flex: 0 1 480px;
+    min-width: 0;
+  }
+
+  .db-editor[data-layout='compact'] .db-overlay .db-side:empty {
+    display: none;
+  }
+
+  .db-editor[data-layout='compact'] .db-overlay .db-properties,
+  .db-editor[data-layout='compact'] .db-overlay .db-layers {
+    width: 100%;
+    max-height: 100%;
+  }
+
+  .db-editor[data-layout='compact'] .db-export {
+    grid-template-columns: 1fr;
+  }
+
+  .db-editor[data-layout='compact'] .db-toast {
+    bottom: calc(2 * var(--db-button-size) + 5 * var(--db-space-2));
+    max-width: calc(100% - 2 * var(--db-space-2));
   }
 }

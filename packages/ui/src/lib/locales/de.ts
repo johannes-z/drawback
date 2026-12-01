@@ -183,6 +183,7 @@ export const de: { readonly [Key in MessageKey]: string } = {
   'theme.system': 'System',
   'language.label': 'Sprache',
   'layers.label': 'Ebenen und Objekte',
+  'properties.toggle': 'Stil',
   'layers.toggle': 'Ebenen',
   'layers.search': 'Suchen',
   'layers.add': 'Ebene hinzufügen',
