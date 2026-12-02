@@ -182,7 +182,15 @@ describe('registry', () => {
     const editor = () => null;
     registry.propertyEditors.register('example.token', editor);
     expect(registry.propertyEditors.get('example.token')).toBe(editor);
+    expect(registry.propertyEditors.placement('example.token')).toBe('end');
     expect(registry.version()).toBe(5);
+    const stopTop = registry.propertyEditors.register('example.card', editor, {
+      placement: 'start',
+    });
+    expect(registry.propertyEditors.placement('example.card')).toBe('start');
+    stopTop();
+    expect(registry.propertyEditors.get('example.card')).toBeUndefined();
+    expect(registry.propertyEditors.placement('example.card')).toBe('end');
   });
 });
 

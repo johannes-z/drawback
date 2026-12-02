@@ -66,6 +66,8 @@ View mode (Alt+R) hides drawing tools, properties and undo/redo; zen mode (Alt+Z
 const registry = createUiRegistry();
 registry.toolbar.register({ id: 'fumble.fog', order: 650, render: () => <FogButton /> });
 registry.propertyEditors.register('fumble.token', TokenProperties); // ({ editor, elements }) => ReactNode
+// Above the style sections; registered for several types, it shows once for all of them.
+registry.propertyEditors.register('core.rect', OwnerProperties, { placement: 'start' });
 registry.contextMenu.register({
   id: 'fumble.token.damage',
   group: 'edit',

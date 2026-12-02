@@ -1,5 +1,5 @@
 import { boxUnion, type AnyEditor, type Box, type ElementRecord, toError } from '@drawback/core';
-import type { CanvasRenderer } from '../renderer.js';
+import { builtinRenderers, type CanvasRenderer } from '../renderer.js';
 
 const BOXES_ONLY_ABOVE = 20_000;
 
@@ -18,7 +18,10 @@ export interface MinimapOptions {
   readonly include?: (element: ElementRecord) => boolean;
   /** Only these layers (default: all). */
   readonly layers?: readonly string[];
-  /** Renderers whose `minimap` hook draws simplified representations. */
+  /**
+   * Renderers whose `minimap` hook draws simplified representations; they add to (and, per type,
+   * replace) the built-in ones, which draw lines, arrows and freehand as strokes.
+   */
   readonly renderers?: readonly CanvasRenderer[];
   readonly colors?: Partial<MinimapColors>;
 }
@@ -166,29 +169,34 @@ export function mountMinimap(
     drawScale: number,
   ): void => {
     const renderers = new Map(
-      (options.renderers ?? []).map((renderer) => [renderer.type, renderer]),
+      [...builtinRenderers, ...(options.renderers ?? [])].map((renderer) => [
+        renderer.type,
+        renderer,
+      ]),
     );
     const boxesOnly = list.length > BOXES_ONLY_ABOVE;
     target.fillStyle = palette.element;
+    target.strokeStyle = palette.element;
     target.globalAlpha = 0.6;
 
     for (const element of list) {
       const hook = boxesOnly ? undefined : renderers.get(element.type)?.minimap;
 
       if (hook !== undefined) {
-        const matrix = editor.elements.geometryFor(element).matrix;
+        const { matrix, shape } = editor.elements.geometryFor(element);
         target.save();
         target.translate(-origin.x * drawScale, -origin.y * drawScale);
         target.scale(drawScale, drawScale);
         target.transform(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f);
 
         try {
-          hook(target, element, { scale: drawScale });
+          hook(target, element, { scale: drawScale, shape });
         } catch (error) {
           editor.events.reportError(toError(error), `minimap:${element.type}`);
         } finally {
           target.restore();
           target.fillStyle = palette.element;
+          target.strokeStyle = palette.element;
         }
 
         continue;

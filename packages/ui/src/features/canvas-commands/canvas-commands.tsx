@@ -22,9 +22,9 @@ export function CanvasCommands(): ReactNode {
   const editor = useEditor();
   const [notice, setNotice] = useState<string | undefined>(undefined);
   const view = useCanvasView();
-  const { t, isOpen, setOpen, isHidden } = useUi();
+  const { t, isOpen, setOpen, isHidden, compact } = useUi();
   // Not effect events: `canRun` also runs during render.
-  const latest = useLatest({ view, isOpen, setOpen, isHidden });
+  const latest = useLatest({ view, isOpen, setOpen, isHidden, compact });
   const latestView = () => latest.current.view;
   const panels = () => latest.current;
 
@@ -118,7 +118,8 @@ export function CanvasCommands(): ReactNode {
         {
           id: MINIMAP_COMMAND,
           label: t('minimap.label'),
-          canRun: () => !panels().isHidden('minimap'),
+          // The compact layout has no minimap (like Excalidraw on phones).
+          canRun: () => !panels().isHidden('minimap') && !panels().compact,
           run: () => panels().setOpen('minimap', !panels().isOpen('minimap')),
         },
         { replace: true },

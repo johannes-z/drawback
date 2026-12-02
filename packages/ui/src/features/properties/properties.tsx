@@ -8,7 +8,8 @@ import {
   useSelectedElements,
   useStyleSummary,
 } from '@drawback/react';
-import type { CSSProperties, ReactNode } from 'react';
+import type { ComponentType, CSSProperties, ReactNode } from 'react';
+import type { PropertyEditorProps } from '../../lib/registry.js';
 import { GeometryFields } from './geometry-fields.js';
 import { LinearProperties } from './linear-properties.js';
 import { LINK_COMMAND } from '../../lib/commands.js';
@@ -342,21 +343,40 @@ function ElementActions({ count }: { readonly count: number }): ReactNode {
   );
 }
 
-function CustomEditors({ elements }: { readonly elements: readonly ElementRecord[] }): ReactNode {
+/**
+ * The registered editors of the selection's types at one placement. A component registered for
+ * several types shows once, with every selected element of those types.
+ */
+function CustomEditors({
+  elements,
+  placement,
+}: {
+  readonly elements: readonly ElementRecord[];
+  readonly placement: 'start' | 'end';
+}): ReactNode {
   const editor = useEditor();
   const { registry } = useUi();
-  const types = [...new Set(elements.map((element) => element.type))];
-  return types.map((type) => {
-    const Component = registry.propertyEditors.get(type);
-    return Component === undefined ? null : (
+  const groups = new Map<ComponentType<PropertyEditorProps>, ElementRecord[]>();
+  for (const element of elements) {
+    const Component = registry.propertyEditors.get(element.type);
+    if (Component === undefined || registry.propertyEditors.placement(element.type) !== placement) {
+      continue;
+    }
+    const group = groups.get(Component);
+    if (group === undefined) groups.set(Component, [element]);
+    else group.push(element);
+  }
+  return [...groups].map(([Component, handled]) => {
+    const types = [...new Set(handled.map((element) => element.type))].join(' ');
+    return (
       <div
-        key={type}
+        key={types}
         className="db-custom-editor"
-        data-testid={`property-editor-${type}`}
+        data-testid={`property-editor-${types}`}
       >
         <Component
           editor={editor}
-          elements={elements.filter((element) => element.type === type)}
+          elements={handled}
         />
       </div>
     );
@@ -401,6 +421,10 @@ export function PropertiesPanel(): ReactNode {
         {selected.length > 1 && (
           <p className="db-caption">{t('properties.selected', { count: selected.length })}</p>
         )}
+        <CustomEditors
+          elements={selected}
+          placement="start"
+        />
         {has('textColor') && (selected.length > 0 || tool === TEXT_TOOL) && (
           <Section title={t('properties.textColor')}>
             <ColorField
@@ -620,7 +644,10 @@ export function PropertiesPanel(): ReactNode {
               <OpacityField elements={selected} />
             </Section>
             <ElementActions count={selected.length} />
-            <CustomEditors elements={selected} />
+            <CustomEditors
+              elements={selected}
+              placement="end"
+            />
             <Section title={t('properties.geometry')}>
               <GeometryFields elements={selected} />
             </Section>

@@ -362,6 +362,35 @@ test.describe('phone portrait', () => {
   });
 });
 
+test.describe('phone portrait: no minimap', () => {
+  test.use({ viewport: PHONE });
+
+  test.beforeEach(async ({ page }) => {
+    await openEditor(page);
+  });
+
+  test('offers no minimap toggle, in the controls or the context menu', async ({ page }) => {
+    await expect(editorA(page).getByTestId('minimap-toggle')).toHaveCount(0);
+    const origin = await canvasOrigin(page);
+    await page.mouse.click(origin.x + 200, origin.y + 300, { button: 'right' });
+    const menu = page.getByTestId('context-menu');
+    await expect(menu.getByTestId('menu-item-core.selectAll')).toBeVisible();
+    await expect(menu.getByTestId('menu-item-ui.minimap.toggle')).toHaveCount(0);
+  });
+
+  test('the minimap command cannot run', async ({ page }) => {
+    const result = await page.evaluate(() => {
+      const { editor } = window.__defaultEditor!;
+      return {
+        canExecute: editor.commands.canExecute('ui.minimap.toggle'),
+        executed: editor.commands.execute('ui.minimap.toggle'),
+      };
+    });
+    expect(result).toEqual({ canExecute: false, executed: false });
+    await expect(editorA(page).getByTestId('minimap')).toHaveCount(0);
+  });
+});
+
 test.describe('phone landscape (touch)', () => {
   test.use({ viewport: PHONE_LANDSCAPE, hasTouch: true });
 
@@ -407,5 +436,20 @@ test.describe('resizing', () => {
     await expect(root(page)).toHaveAttribute('data-layout', 'regular');
     await expect(propertiesPanel(page)).toBeVisible();
     await expect(propertiesToggle(page)).toHaveCount(0);
+  });
+
+  test('an open minimap hides in the compact layout and returns after', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openEditor(page);
+    await editorA(page).getByTestId('minimap-toggle').click();
+    await expect(editorA(page).getByTestId('minimap')).toBeVisible();
+
+    await page.setViewportSize(PHONE);
+    await expect(root(page)).toHaveAttribute('data-layout', 'compact');
+    await expect(editorA(page).getByTestId('minimap')).toHaveCount(0);
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(root(page)).toHaveAttribute('data-layout', 'regular');
+    await expect(editorA(page).getByTestId('minimap')).toBeVisible();
   });
 });
