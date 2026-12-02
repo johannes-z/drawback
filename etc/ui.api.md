@@ -655,7 +655,7 @@ export interface IconButtonProps {
 export type IconComponent = ComponentType<{
     readonly size?: number;
     readonly strokeWidth?: number;
-    readonly "aria-hidden"?: boolean;
+    readonly 'aria-hidden'?: boolean;
 }>;
 
 // @public (undocumented)
@@ -850,7 +850,7 @@ export function PropertiesPanel(): ReactNode;
 
 // @public (undocumented)
 export interface PropertyEditorOptions {
-    readonly placement?: "start" | "end";
+    readonly placement?: 'start' | 'end';
 }
 
 // @public (undocumented)
@@ -1029,7 +1029,7 @@ export interface UiRegistry {
     readonly propertyEditors: {
         register(type: string, component: ComponentType<PropertyEditorProps>, options?: PropertyEditorOptions): () => void;
         get(type: string): ComponentType<PropertyEditorProps> | undefined;
-        placement(type: string): "start" | "end";
+        placement(type: string): 'start' | 'end';
         types(): readonly string[];
     };
     // (undocumented)
