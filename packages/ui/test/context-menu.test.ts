@@ -31,4 +31,15 @@ describe('built-in context menu items', () => {
     expect(onCanvas).not.toContain('core.delete');
     expect(onCanvas).toContain('core.paste');
   });
+
+  test('the minimap item is left out in the compact layout', () => {
+    const editor = createEditor();
+    const context = { editor, selection: [], world: { x: 0, y: 0 }, t } as never;
+    const ids = (compact: boolean) =>
+      builtinContextMenuItems(t, { isOpen: () => false, compact })
+        .filter((item) => item.when?.(context) ?? true)
+        .map((item) => item.id);
+    expect(ids(false)).toContain('ui.minimap.toggle');
+    expect(ids(true)).not.toContain('ui.minimap.toggle');
+  });
 });

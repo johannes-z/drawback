@@ -69,6 +69,8 @@ const onCanvas = (context: ContextMenuContext): boolean => context.selection.len
 /** UI state the built-in toggles reflect; optional so hosts can build the list without it. */
 export interface BuiltinContextMenuState {
   isOpen(panel: PanelId): boolean;
+  /** Compact (phone) layout, which has no minimap. */
+  readonly compact?: boolean;
 }
 
 /** Built-in context menu entries in Excalidraw's order; `t` resolves labels at render time. */
@@ -183,7 +185,7 @@ export function builtinContextMenuItems(
       checked: (context) => context.editor.modes.current() === 'view',
     }),
     command(MINIMAP_COMMAND, MINIMAP_COMMAND, t('minimap.label'), 760, 'view', {
-      when: onCanvas,
+      when: (context) => onCanvas(context) && ui?.compact !== true,
       ...(ui === undefined ? {} : { checked: () => ui.isOpen('minimap') }),
     }),
     command(
@@ -211,7 +213,7 @@ function shortcutFor(editor: AnyEditor, item: ContextMenuItem): string | undefin
 /** Menu for the current context-menu request (right click on the canvas or a panel row). */
 export function ContextMenu(): ReactNode {
   const editor = useEditor();
-  const { t, registry, contextMenu, openContextMenu, portalContainer, isOpen } = useUi();
+  const { t, registry, contextMenu, openContextMenu, portalContainer, isOpen, compact } = useUi();
   const ref = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState({ left: 0, top: 0 });
   const close = (): void => openContextMenu(undefined);
@@ -231,7 +233,7 @@ export function ContextMenu(): ReactNode {
       t,
     };
     const items = byOrder([
-      ...builtinContextMenuItems(t, { isOpen }),
+      ...builtinContextMenuItems(t, { isOpen, compact }),
       ...registry.contextMenu.list(),
     ]).filter((item) => item.when?.(context) ?? true);
     let previousGroup: string | undefined;
@@ -249,7 +251,7 @@ export function ContextMenu(): ReactNode {
         onSelect: () => item.run(context),
       };
     });
-  }, [contextMenu, editor, registry, t, isOpen]);
+  }, [contextMenu, editor, registry, t, isOpen, compact]);
 
   useLayoutEffect(() => {
     if (contextMenu === undefined || portalContainer === null || ref.current === null) {
