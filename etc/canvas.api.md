@@ -460,6 +460,7 @@ export interface MinimapOptions {
 // @public (undocumented)
 export interface MinimapRenderInfo {
     readonly scale: number;
+    readonly shape: Shape;
 }
 
 // @public (undocumented)

@@ -125,6 +125,8 @@ export interface RendererDefinition<Record extends ElementRecord = ElementRecord
 export interface MinimapRenderInfo {
   /** Minimap pixels per world unit. */
   readonly scale: number;
+  /** The element's geometry, in element-local space. */
+  readonly shape: Shape;
 }
 
 export interface CanvasRenderer {
@@ -421,13 +423,27 @@ export function drawFallback(context: CanvasRenderingContext2D, element: Element
   context.restore();
 }
 
+/** Minimap hook for open strokes (lines, arrows, freehand): a thin line along the geometry. */
+export function drawStrokeMinimap(
+  context: CanvasRenderingContext2D,
+  _element: ElementRecord,
+  info: MinimapRenderInfo,
+): void {
+  context.save();
+  context.lineWidth = 1.5 / Math.max(info.scale, 1e-6);
+  context.lineCap = 'round';
+  context.lineJoin = 'round';
+  context.stroke(createPath2D(info.shape));
+  context.restore();
+}
+
 export const builtinRenderers: readonly CanvasRenderer[] = Object.freeze([
   ...['core.rectangle', 'core.ellipse', 'core.diamond'].map((type) =>
     defineRenderer(type, { draw: drawStyledPath }),
   ),
-  defineRenderer('core.line', { draw: drawLinear }),
-  defineRenderer('core.arrow', { draw: drawLinear }),
-  defineRenderer('core.freedraw', { draw: drawFreedraw }),
+  defineRenderer('core.line', { draw: drawLinear, minimap: drawStrokeMinimap }),
+  defineRenderer('core.arrow', { draw: drawLinear, minimap: drawStrokeMinimap }),
+  defineRenderer('core.freedraw', { draw: drawFreedraw, minimap: drawStrokeMinimap }),
   defineRenderer('core.text', { draw: drawText }),
   defineRenderer('core.image', { draw: drawImageElement }),
   defineRenderer('core.frame', { draw: drawFrame, minimap: drawFrameMinimap }),
