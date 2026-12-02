@@ -1,5 +1,17 @@
 # @drawback/ui
 
+## 0.4.0
+
+### Minor Changes
+
+- 14d5bc9: `registry.propertyEditors.register(type, component, { placement: 'start' })` shows a property editor above the style sections instead of below them; `registry.propertyEditors.placement(type)` reads it back. A component registered for several element types now shows once, with every selected element of those types, instead of once per type.
+
+### Patch Changes
+
+- @drawback/core@0.4.0
+- @drawback/canvas@0.4.0
+- @drawback/react@0.4.0
+
 ## 0.3.0
 
 ### Minor Changes
