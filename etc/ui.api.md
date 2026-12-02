@@ -38,6 +38,7 @@ export function builtinContextMenuItems(t: Translate, ui?: BuiltinContextMenuSta
 
 // @public
 export interface BuiltinContextMenuState {
+    readonly compact?: boolean;
     // (undocumented)
     isOpen(panel: PanelId): boolean;
 }
@@ -654,7 +655,7 @@ export interface IconButtonProps {
 export type IconComponent = ComponentType<{
     readonly size?: number;
     readonly strokeWidth?: number;
-    readonly 'aria-hidden'?: boolean;
+    readonly "aria-hidden"?: boolean;
 }>;
 
 // @public (undocumented)
@@ -848,6 +849,11 @@ export interface PopoverProps {
 export function PropertiesPanel(): ReactNode;
 
 // @public (undocumented)
+export interface PropertyEditorOptions {
+    readonly placement?: "start" | "end";
+}
+
+// @public (undocumented)
 export interface PropertyEditorProps {
     // (undocumented)
     readonly editor: AnyEditor;
@@ -1021,8 +1027,9 @@ export interface UiRegistry {
     };
     // (undocumented)
     readonly propertyEditors: {
-        register(type: string, component: ComponentType<PropertyEditorProps>): () => void;
+        register(type: string, component: ComponentType<PropertyEditorProps>, options?: PropertyEditorOptions): () => void;
         get(type: string): ComponentType<PropertyEditorProps> | undefined;
+        placement(type: string): "start" | "end";
         types(): readonly string[];
     };
     // (undocumented)

@@ -36,6 +36,7 @@ export {
   type ContextMenuContext,
   type ContextMenuItem,
   type IconComponent,
+  type PropertyEditorOptions,
   type PropertyEditorProps,
   type ToolbarItem,
   type UiRegistry,

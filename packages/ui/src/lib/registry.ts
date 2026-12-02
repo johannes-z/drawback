@@ -15,6 +15,11 @@ export interface PropertyEditorProps {
   readonly elements: readonly ElementRecord[];
 }
 
+export interface PropertyEditorOptions {
+  /** Above the style sections, or below them (the default) with the other actions. */
+  readonly placement?: 'start' | 'end';
+}
+
 export interface ContextMenuContext {
   readonly editor: AnyEditor;
   /** Element under the pointer, if any (already selected by the menu). */
@@ -58,8 +63,17 @@ export interface UiRegistry {
   readonly toolbar: Collection<ToolbarItem>;
   readonly contextMenu: Collection<ContextMenuItem>;
   readonly propertyEditors: {
-    register(type: string, component: ComponentType<PropertyEditorProps>): () => void;
+    /**
+     * One component may serve several types: it then shows once, with every selected element of
+     * those types.
+     */
+    register(
+      type: string,
+      component: ComponentType<PropertyEditorProps>,
+      options?: PropertyEditorOptions,
+    ): () => void;
     get(type: string): ComponentType<PropertyEditorProps> | undefined;
+    placement(type: string): 'start' | 'end';
     types(): readonly string[];
   };
   readonly icons: {
@@ -115,13 +129,23 @@ export function createUiRegistry(): UiRegistry {
       keys: () => [...values.keys()],
     };
   };
-  const editors = map<ComponentType<PropertyEditorProps>>();
+  // One entry per type, so registering notifies once.
+  const editors = map<{
+    readonly component: ComponentType<PropertyEditorProps>;
+    readonly placement: 'start' | 'end';
+  }>();
   const icons = map<IconComponent>();
 
   return {
     toolbar: collection<ToolbarItem>(),
     contextMenu: collection<ContextMenuItem>(),
-    propertyEditors: { register: editors.register, get: editors.get, types: editors.keys },
+    propertyEditors: {
+      register: (type, component, options) =>
+        editors.register(type, { component, placement: options?.placement ?? 'end' }),
+      get: (type) => editors.get(type)?.component,
+      placement: (type) => editors.get(type)?.placement ?? 'end',
+      types: editors.keys,
+    },
     icons: { register: icons.register, get: icons.get },
     version: () => version,
     subscribe: (listener) => {
