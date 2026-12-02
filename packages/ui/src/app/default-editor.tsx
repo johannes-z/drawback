@@ -239,7 +239,8 @@ function Layout({
             {/* Phones: undo/redo line up with the toolbar's right edge. */}
             {compact && history}
             {!zen && !compact && show('help') && (
-              <Island className="db-row">
+              // A bar like zoom and history, so the bottom row reads as one.
+              <Island className="db-row db-help">
                 <IconButton
                   icon="help"
                   label={t('menu.shortcuts')}

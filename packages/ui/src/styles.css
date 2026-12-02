@@ -318,6 +318,7 @@
   }
 
   .db-editor .db-bottom-left > .db-island,
+  .db-editor .db-bottom-right > .db-help,
   .db-editor .db-zoom > .db-island {
     height: calc(var(--db-button-size) + 2px);
     padding: 1px;
@@ -328,6 +329,7 @@
   }
 
   .db-editor .db-bottom-left > .db-island .db-icon-button,
+  .db-editor .db-bottom-right > .db-help .db-icon-button,
   .db-editor .db-zoom > .db-island .db-icon-button {
     border-radius: 7px;
   }
@@ -336,6 +338,10 @@
   .db-editor
     .db-bottom-left
     > .db-island
+    .db-icon-button:hover:not(:disabled, [aria-pressed='true']),
+  .db-editor
+    .db-bottom-right
+    > .db-help
     .db-icon-button:hover:not(:disabled, [aria-pressed='true']),
   .db-editor .db-zoom > .db-island .db-icon-button:hover:not(:disabled, [aria-pressed='true']) {
     background: var(--db-color-bar-hover);
