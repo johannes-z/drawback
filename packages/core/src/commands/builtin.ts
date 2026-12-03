@@ -82,8 +82,22 @@ function hasSelection(editor: AnyEditor): boolean {
 function eligibleSelection(
   editor: AnyEditor,
   capability: 'move' | 'flip' | 'duplicate' | 'delete',
+  count = 1,
 ): boolean {
-  return editor.transform.eligible(editor.selection.get(), capability).length > 0;
+  let left = count;
+
+  // Checked after every document change, so stop at the first matches.
+  for (const id of editor.selection.get()) {
+    if (editor.transform.eligible([id], capability).length > 0) {
+      left -= 1;
+
+      if (left <= 0) {
+        return true;
+      }
+    }
+  }
+
+  return false;
 }
 
 function groupTargets(editor: AnyEditor): readonly string[] {
@@ -143,7 +157,8 @@ function orderCommand(
     id,
     label,
     run: (_args, { editor }) => run(editor, editor.selection.get()),
-    canRun: (_args, { editor }) => editor.order.eligible(editor.selection.get()).length > 0,
+    canRun: (_args, { editor }) =>
+      editor.selection.get().some((id) => editor.order.eligible([id]).length > 0),
   };
 }
 
@@ -289,8 +304,7 @@ export function builtinCommands(): readonly CommandDefinition[] {
           editor.transform.align(editor.selection.get(), edge as AlignEdge);
         }
       },
-      canRun: (_args, { editor }) =>
-        editor.transform.eligible(editor.selection.get(), 'move').length >= 2,
+      canRun: (_args, { editor }) => eligibleSelection(editor, 'move', 2),
     },
     {
       id: 'core.distribute',
@@ -302,8 +316,7 @@ export function builtinCommands(): readonly CommandDefinition[] {
           editor.transform.distribute(editor.selection.get(), axis satisfies DistributeAxis);
         }
       },
-      canRun: (_args, { editor }) =>
-        editor.transform.eligible(editor.selection.get(), 'move').length >= 3,
+      canRun: (_args, { editor }) => eligibleSelection(editor, 'move', 3),
     },
     {
       id: 'core.cancel',

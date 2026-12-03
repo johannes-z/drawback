@@ -1,6 +1,7 @@
 import {
   boxIntersects,
   expandBox,
+  isFrame,
   type Box,
   type Editor,
   type ElementDefinition,
@@ -32,6 +33,16 @@ import {
 import { attachInput } from './input/dom-input.js';
 import { planHtmlBands, SINGLE_BAND, type BandPlan } from './view/bands.js';
 import { createHtmlLayer } from './view/html-layer.js';
+import {
+  boxToPixels,
+  exposedRects,
+  inkMargin,
+  mergeRects,
+  pixelsToBox,
+  rectArea,
+  shiftFrame,
+  type PixelRect,
+} from './view/retained.js';
 import { drawLinkBadge, drawLinkTooltip, LINK_BADGE_SIZE } from './view/link-badges.js';
 import { createTextEditor } from './text/editor.js';
 import { createFrameNameEditor } from './text/frame-name-editor.js';
@@ -39,7 +50,12 @@ import { createFontFaceLoader } from './text/font-loader.js';
 import { createCanvasMeasurer } from './text/measurer.js';
 import { createImageCache } from './assets/image-cache.js';
 import { drawGrid } from './grid/grid-renderer.js';
-import { createRenderEditor, drawElement, frameOfElement } from './export/render-scene.js';
+import {
+  createRenderEditor,
+  drawElement,
+  frameOfElement,
+  type DrawElementDependencies,
+} from './export/render-scene.js';
 import { exportImage } from './export/export-image.js';
 import { createFilePicker } from './input/transfer.js';
 import { attachClipboard } from './clipboard/system-clipboard.js';
@@ -52,11 +68,6 @@ import {
 } from './overlays/overlay-renderers.js';
 
 const OVERLAY_BANDS = ['below-selection', 'selection', 'above', 'top'] as const;
-
-interface CachedPath {
-  readonly path: Path2D;
-  readonly shape: Shape;
-}
 
 interface SceneBand {
   readonly canvas: HTMLCanvasElement;
@@ -78,6 +89,27 @@ const DEFAULT_DETAIL_THRESHOLD = 2;
 /** Above every band canvas and HTML view; the text editor's textarea sits at 1,000,000. */
 const OVERLAY_Z_INDEX = 2_000_000;
 const CULL_MARGIN_SCREEN = 100;
+/** With at least this many elements on screen, unchanged parts of the last frame are kept. */
+const RETAIN_MIN_ELEMENTS = 200;
+/** With at least this many, the last frame is scaled while zooming. */
+const SCALE_MIN_ELEMENTS = 1_000;
+/** Quiet time after which a partly kept frame is redrawn exactly. */
+const SETTLE_MS = 250;
+/** Changed areas tracked between two frames before the whole scene is redrawn instead. */
+const MAX_DAMAGE = 10_000;
+/** Share of the canvas above which redrawing everything is no more work. */
+const MAX_REPAINT_SHARE = 0.7;
+
+/** What the scene canvas shows. */
+interface PaintedFrame {
+  readonly camera: ViewportState;
+  /** Elements drawn when the whole scene was last painted. */
+  readonly elements: number;
+  readonly previews: ReadonlyMap<ElementId, ElementRecord>;
+  readonly marked: ReadonlySet<ElementId>;
+  /** Camera of the copied frame that zooming scales. */
+  readonly scaledFrom?: ViewportState;
+}
 
 function setCanvasStyle(canvas: HTMLCanvasElement, zIndex: number): void {
   canvas.style.position = 'absolute';
@@ -209,13 +241,20 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
     renderers.set(renderer.type, renderer);
   }
 
-  let pathCache = new WeakMap<ElementRecord, CachedPath>();
+  /** Keyed by shape: moved elements keep theirs. */
+  let pathCache = new WeakMap<Shape, Path2D>();
   const state: ViewState = { sceneDirty: true, htmlDirty: true, overlayDirty: true };
   let animationFrame: number | undefined;
   let disposed = false;
   let cssWidth = 0;
   let cssHeight = 0;
   let pixelRatio = 1;
+  /** `undefined` when the whole scene must be painted. */
+  let painted: PaintedFrame | undefined;
+  /** World areas changed since the last frame. */
+  let damage: Box[] = [];
+  let zoomSource: HTMLCanvasElement | undefined;
+  let settleTimer: number | undefined;
   let totalElements = editor.elements.query({ includeHidden: true }).length;
   let lastStats: CanvasStats = {
     frameTimeMs: 0,
@@ -238,6 +277,20 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
   );
 
   const invalidate = (dirty: Partial<ViewState> = {}): void => {
+    if (disposed) {
+      return;
+    }
+
+    if (dirty.sceneDirty ?? true) {
+      painted = undefined;
+      damage = [];
+    }
+
+    refresh(dirty);
+  };
+
+  /** Like `invalidate`, but keeps the parts of the scene outside `damage`. */
+  const refresh = (dirty: Partial<ViewState> = {}): void => {
     if (disposed) {
       return;
     }
@@ -274,19 +327,19 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
       return undefined;
     }
 
-    let cached = pathCache.get(element);
+    let path = pathCache.get(geometry.shape);
 
-    if (cached === undefined) {
-      cached = { path: createPath2D(geometry.shape), shape: geometry.shape };
-      pathCache.set(element, cached);
+    if (path === undefined) {
+      path = createPath2D(geometry.shape);
+      pathCache.set(geometry.shape, path);
     }
 
     const viewport = editor.viewport.get();
     return makeRenderContext(
       renderEditor,
       element,
-      cached.shape,
-      cached.path,
+      geometry.shape,
+      path,
       viewport.zoom,
       pixelRatio,
       paint,
@@ -448,14 +501,18 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
     const showSelection = editor.tools.activeDefinition().selection === true;
 
     try {
+      const interacting = editor.interactions.active() !== undefined;
       selectionRenderer.draw(overlayContext, {
         outline: editor.selection.outline(),
         outlines: editor.selection.outlines(),
-        handles: showSelection ? editor.selection.handles() : [],
+        // Only computed when drawn: they are hidden during gestures and costly for many elements.
+        get handles() {
+          return showSelection ? editor.selection.handles() : [];
+        },
         marquee: editor.interactions.marquee(),
         handleSize: editor.selection.options().handleSize,
         padding: editor.selection.options().padding,
-        interacting: editor.interactions.active() !== undefined,
+        interacting,
         viewport: camera,
       });
     } catch (error) {
@@ -655,10 +712,7 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
     return true;
   };
 
-  const renderScene = (
-    elements: readonly ElementRecord[],
-  ): { readonly drawn: number; readonly culled: number } => {
-    const camera = editor.viewport.get();
+  const renderScene = (elements: readonly ElementRecord[], camera: ViewportState): number => {
     const used = plan.canvasZ.length;
 
     for (let index = 0; index < Math.max(used, bands.length); index += 1) {
@@ -705,8 +759,19 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
     }
 
     let drawn = 0;
-    imageCache.beginFrame();
     const marked = new Set(editor.interactions.marked());
+    const dependencies: DrawElementDependencies = {
+      editor,
+      renderers,
+      renderContext: (record, geometry) => getRenderContext(record, geometry),
+      fallbackRenderer: options.fallbackRenderer,
+      reportError,
+      requestFont,
+      opacity: (record) => (marked.has(record.id) ? MARKED_OPACITY : 1),
+      // Clip to the frame as previewed, so children stay clipped while it is dragged.
+      frameOf: (record) =>
+        frameOfElement(editor, record, (id) => editor.interactions.effective(id)),
+    };
 
     for (const element of elements) {
       const target = bandAt(plan.canvasBand.get(element.id) ?? 0).context;
@@ -716,20 +781,7 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
         continue;
       }
 
-      if (
-        drawElement(target, element, {
-          editor,
-          renderers,
-          renderContext: (record, geometry) => getRenderContext(record, geometry),
-          fallbackRenderer: options.fallbackRenderer,
-          reportError,
-          requestFont,
-          opacity: (record) => (marked.has(record.id) ? MARKED_OPACITY : 1),
-          // Clip to the frame as previewed, so children stay clipped while it is dragged.
-          frameOf: (record) =>
-            frameOfElement(editor, record, (id) => editor.interactions.effective(id)),
-        })
-      ) {
+      if (drawElement(target, element, dependencies)) {
         drawn += 1;
       }
     }
@@ -738,8 +790,181 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
       bandAt(index).context.restore();
     }
 
-    return { drawn, culled: Math.max(0, totalElements - drawn) };
+    return drawn;
   };
+
+  const elementsIn = (box: Box, camera: ViewportState): readonly ElementRecord[] =>
+    effectiveElements(expandBox(box, CULL_MARGIN_SCREEN / camera.zoom));
+
+  /** Everything an element may have drawn, including ink outside its bounds. */
+  const inkBounds = (element: ElementRecord, zoom: number): Box =>
+    expandBox(
+      editor.elements.boundsFor(element, 'visual'),
+      inkMargin(element, zoom, CULL_MARGIN_SCREEN),
+    );
+
+  const changedArea = (element: ElementRecord | undefined): void => {
+    if (element !== undefined) {
+      damage.push(inkBounds(element, editor.viewport.get().zoom));
+    }
+  };
+
+  /** Adds the areas of elements whose gesture previews or marks changed since `frame`. */
+  const collectPreviewDamage = (
+    frame: PaintedFrame,
+    previews: PaintedFrame['previews'],
+    marked: PaintedFrame['marked'],
+  ): void => {
+    for (const [id, record] of previews) {
+      const before = frame.previews.get(id);
+
+      if (before !== record) {
+        changedArea(before ?? editor.elements.get(id));
+        changedArea(record);
+      }
+    }
+
+    for (const [id, record] of frame.previews) {
+      if (!previews.has(id)) {
+        changedArea(record);
+        changedArea(editor.elements.get(id));
+      }
+    }
+
+    for (const id of new Set([...marked, ...frame.marked])) {
+      if (marked.has(id) !== frame.marked.has(id)) {
+        changedArea(editor.interactions.effective(id));
+      }
+    }
+  };
+
+  const previewsById = (): PaintedFrame['previews'] =>
+    new Map(editor.interactions.rendered().map((element) => [element.id, element]));
+
+  const settleLater = (): void => {
+    window.clearTimeout(settleTimer);
+    settleTimer = window.setTimeout(
+      () => invalidate({ sceneDirty: true, htmlDirty: false, overlayDirty: false }),
+      SETTLE_MS,
+    );
+  };
+
+  /** Copies `source` onto the scene canvas, moved and scaled. */
+  const copyFrame = (
+    target: CanvasRenderingContext2D,
+    source: HTMLCanvasElement,
+    shift: { readonly scale: number; readonly x: number; readonly y: number },
+  ): void => {
+    target.save();
+    target.setTransform(1, 0, 0, 1, 0, 0);
+    target.globalCompositeOperation = 'copy';
+    target.drawImage(
+      source,
+      shift.x,
+      shift.y,
+      source.width * shift.scale,
+      source.height * shift.scale,
+    );
+    target.restore();
+  };
+
+  /**
+   * Paints only what changed since the last frame. Returns the number of elements drawn, or
+   * `undefined` when the whole scene must be painted.
+   */
+  const renderChanges = (): number | undefined => {
+    const frame = painted;
+
+    if (frame === undefined || frame.elements < RETAIN_MIN_ELEMENTS || plan !== SINGLE_BAND) {
+      return undefined;
+    }
+
+    const camera = editor.viewport.get();
+    const size = { width: sceneCanvas.width, height: sceneCanvas.height };
+    const previews = previewsById();
+    const marked = new Set(editor.interactions.marked());
+    collectPreviewDamage(frame, previews, marked);
+    const scaling = frame.scaledFrom !== undefined || camera.zoom !== frame.camera.zoom;
+
+    if (scaling && (damage.length > 0 || frame.elements < SCALE_MIN_ELEMENTS)) {
+      return undefined;
+    }
+
+    const source = frame.scaledFrom ?? frame.camera;
+    const shift = shiftFrame(source, camera, pixelRatio, size);
+
+    if (shift === undefined) {
+      return undefined;
+    }
+
+    // The camera the kept pixels are drawn for, so repainted parts line up with them.
+    const pixels = camera.zoom * pixelRatio;
+    const aligned =
+      shift.scale === 1
+        ? { ...camera, x: source.x - shift.x / pixels, y: source.y - shift.y / pixels }
+        : camera;
+    const rects = [
+      ...exposedRects(shift, size),
+      ...mergeRects(
+        damage
+          .map((box) => boxToPixels(box, aligned, pixelRatio, size))
+          .filter((rect): rect is PixelRect => rect !== undefined),
+      ),
+    ];
+    const area = rects.reduce((total, rect) => total + rectArea(rect), 0);
+
+    if (area > size.width * size.height * MAX_REPAINT_SHARE) {
+      return undefined;
+    }
+
+    if (scaling) {
+      if (frame.scaledFrom === undefined) {
+        zoomSource ??= document.createElement('canvas');
+        zoomSource.width = size.width;
+        zoomSource.height = size.height;
+        zoomSource.getContext('2d')?.drawImage(sceneCanvas, 0, 0);
+      }
+
+      copyFrame(sceneContext, zoomSource as HTMLCanvasElement, shift);
+    } else if (shift.x !== 0 || shift.y !== 0) {
+      copyFrame(sceneContext, sceneCanvas, shift);
+    }
+
+    let drawn = 0;
+
+    for (const rect of rects) {
+      const box = pixelsToBox(rect, aligned, pixelRatio);
+      const elements = elementsIn(box, aligned).filter((element) =>
+        boxIntersects(inkBounds(element, aligned.zoom), box),
+      );
+      sceneContext.save();
+      sceneContext.setTransform(1, 0, 0, 1, 0, 0);
+      sceneContext.beginPath();
+      sceneContext.rect(rect.x, rect.y, rect.width, rect.height);
+      sceneContext.clip();
+      drawn += renderScene(elements, aligned);
+      sceneContext.restore();
+    }
+
+    painted = {
+      camera: aligned,
+      elements: frame.elements,
+      previews,
+      marked,
+      ...(scaling ? { scaledFrom: source } : {}),
+    };
+    settleLater();
+    return drawn;
+  };
+
+  /** Whether the document (or a gesture) has elements that mount HTML views. */
+  const usesHtml = (): boolean =>
+    [...renderers.values()].some(
+      (renderer) =>
+        renderer.html !== undefined &&
+        (editor.elements.inRenderOrder({ type: renderer.type }).length > 0 ||
+          editor.interactions.rendered().some((element) => element.type === renderer.type)),
+    );
 
   const renderFrame = (): void => {
     animationFrame = undefined;
@@ -752,13 +977,19 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
     let drawn = lastStats.drawn;
     let culled = lastStats.culled;
 
-    const hasHtml = [...renderers.values()].some((renderer) => renderer.html !== undefined);
+    const hasHtml = usesHtml();
+    const changes = state.sceneDirty && !hasHtml ? renderChanges() : undefined;
+
+    if (changes !== undefined) {
+      state.sceneDirty = false;
+      damage = [];
+      drawn = changes;
+      culled = Math.max(0, totalElements - drawn);
+    }
 
     if (state.sceneDirty || (state.htmlDirty && hasHtml)) {
       const camera = editor.viewport.get();
-      const elements = effectiveElements(
-        expandBox(editor.viewport.visibleBounds(), CULL_MARGIN_SCREEN / camera.zoom),
-      );
+      const elements = elementsIn(editor.viewport.visibleBounds(), camera);
       const next = hasHtml ? planBands(elements) : SINGLE_BAND;
 
       // Canvas bands and HTML z-indexes must change together.
@@ -771,9 +1002,17 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
 
       if (state.sceneDirty) {
         state.sceneDirty = false;
-        const sceneStats = renderScene(elements);
-        drawn = sceneStats.drawn;
-        culled = sceneStats.culled;
+        window.clearTimeout(settleTimer);
+        imageCache.beginFrame();
+        damage = [];
+        drawn = renderScene(elements, camera);
+        culled = Math.max(0, totalElements - drawn);
+        painted = {
+          camera,
+          elements: drawn,
+          previews: previewsById(),
+          marked: new Set(editor.interactions.marked()),
+        };
       }
 
       if (state.htmlDirty) {
@@ -828,6 +1067,7 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
       return;
     }
 
+    painted = undefined;
     state.sceneDirty = true;
     state.htmlDirty = true;
     state.overlayDirty = true;
@@ -934,6 +1174,24 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
   const textEditor = createTextEditor(editor, htmlLayer, root, sceneFilter);
   const frameNameEditor = createFrameNameEditor(editor, htmlLayer, root);
   void editor.fonts.load(options.fonts?.preload ?? []);
+  const elementChanged = (element: ElementRecord, previous?: ElementRecord): void => {
+    if (element.link !== undefined || previous?.link !== undefined) {
+      linkedElements = undefined;
+    }
+
+    // Frames also clip their children. Changes pile up while the page is in the background.
+    if (isFrame(element) || damage.length > MAX_DAMAGE) {
+      invalidate();
+      return;
+    }
+
+    if (painted !== undefined && painted.elements >= RETAIN_MIN_ELEMENTS) {
+      changedArea(previous);
+      changedArea(element);
+    }
+
+    refresh();
+  };
   const unsubscribe = [
     editor.events.on('plugin.change', (event) => {
       if (event.change === 'install') {
@@ -949,9 +1207,19 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
 
       invalidate();
     }),
-    editor.events.on('document.change', () => {
-      linkedElements = undefined;
-      invalidate();
+    editor.events.on('document.change', ({ changeSet }) => {
+      const elementsOnly = changeSet.ops.every(
+        (operation) =>
+          (operation.op === 'put' ? operation.record.kind : operation.kind) === 'element',
+      );
+
+      if (elementsOnly) {
+        // The element events below add the changed areas.
+        refresh();
+      } else {
+        linkedElements = undefined;
+        invalidate();
+      }
     }),
     editor.events.on('document.load', () => {
       linkedElements = undefined;
@@ -959,13 +1227,16 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
       totalElements = editor.elements.query({ includeHidden: true }).length;
       invalidate();
     }),
-    editor.events.on('element.create', () => {
+    editor.events.on('element.create', ({ element }) => {
       totalElements += 1;
-      invalidate();
+      elementChanged(element);
     }),
-    editor.events.on('element.delete', () => {
+    editor.events.on('element.update', ({ element, previous }) =>
+      elementChanged(element, previous),
+    ),
+    editor.events.on('element.delete', ({ element }) => {
       totalElements = Math.max(0, totalElements - 1);
-      invalidate();
+      elementChanged(element);
     }),
     editor.events.on('element.runtime', () => invalidate()),
     editor.events.on('element.type', () => {
@@ -973,7 +1244,7 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
       invalidate();
     }),
     editor.events.on('layer.change', () => invalidate()),
-    editor.events.on('viewport.change', () => invalidate()),
+    editor.events.on('viewport.change', () => refresh()),
     editor.events.on('selection.change', () =>
       invalidate({ sceneDirty: false, htmlDirty: true, overlayDirty: true }),
     ),
@@ -992,12 +1263,12 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
     editor.events.on('laser.change', () =>
       invalidate({ sceneDirty: false, htmlDirty: false, overlayDirty: true }),
     ),
-    editor.events.on('interaction.remote', () => invalidate()),
+    editor.events.on('interaction.remote', () => refresh()),
     editor.events.on('mode.change', () => invalidate()),
-    editor.events.on('interaction.start', () => invalidate()),
-    editor.events.on('interaction.update', () => invalidate()),
-    editor.events.on('interaction.commit', () => invalidate()),
-    editor.events.on('interaction.cancel', () => invalidate()),
+    editor.events.on('interaction.start', () => refresh()),
+    editor.events.on('interaction.update', () => refresh()),
+    editor.events.on('interaction.commit', () => refresh()),
+    editor.events.on('interaction.cancel', () => refresh()),
     editor.events.on('text.editing', () => {
       textEditor.sync();
       invalidate();
@@ -1096,6 +1367,7 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
       }
 
       disposed = true;
+      window.clearTimeout(settleTimer);
 
       if (animationFrame !== undefined) {
         window.cancelAnimationFrame(animationFrame);

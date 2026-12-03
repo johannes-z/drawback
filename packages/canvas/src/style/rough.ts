@@ -217,7 +217,33 @@ export function roughPaths(
   return entry.paths.value;
 }
 
-/** Hand-drawn outline (and optional solid fill) for small marks such as arrowheads; not cached. */
+const MAX_MARKS = 5_000;
+const marks = new Map<string, RoughPaths>();
+let marksFactory: unknown;
+
+/** Arrowheads are drawn every frame from fresh points, so their paths are cached by value. */
+function cachedMark(key: string, create: () => RoughPaths): RoughPaths {
+  // SVG export swaps `Path2D` for a recorder.
+  if (marksFactory !== globalThis.Path2D) {
+    marksFactory = globalThis.Path2D;
+    marks.clear();
+  }
+
+  let mark = marks.get(key);
+
+  if (mark === undefined) {
+    if (marks.size >= MAX_MARKS) {
+      marks.clear();
+    }
+
+    mark = create();
+    marks.set(key, mark);
+  }
+
+  return mark;
+}
+
+/** Hand-drawn outline (and optional solid fill) for small marks such as arrowheads. */
 export function roughMark(
   points: readonly Point[],
   closed: boolean,
@@ -232,14 +258,17 @@ export function roughMark(
     preserveVertices: true,
     ...(filled ? { fill: '#000', fillStyle: 'solid' } : {}),
   };
-  const sets = closed
-    ? generator.polygon(pairs(points), config).sets
-    : generator.linearPath(pairs(points), config).sets;
-  return {
-    fill: merge(sets, 'fillPath'),
-    sketch: undefined,
-    stroke: merge(sets, 'path'),
-  };
+  const key = `${config.seed},${config.roughness},${config.strokeWidth},${closed},${filled},${points.map(({ x, y }) => `${x},${y}`).join()}`;
+  return cachedMark(key, () => {
+    const sets = closed
+      ? generator.polygon(pairs(points), config).sets
+      : generator.linearPath(pairs(points), config).sets;
+    return {
+      fill: merge(sets, 'fillPath'),
+      sketch: undefined,
+      stroke: merge(sets, 'path'),
+    };
+  });
 }
 
 /** Hand-drawn circle for round marks such as arrowheads; not cached. */

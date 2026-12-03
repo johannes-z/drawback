@@ -1060,7 +1060,13 @@ export class EditorInstance<
           { id: 'frames', run: () => this.#framesController.rebuild(this.#records.values()) },
           { id: 'groups', run: () => this.#groupController.rebuild(this.#records.values()) },
           { id: 'linear', run: () => this.linear.exit() },
-          { id: 'permissions', run: () => this.#permissionController.clearCache() },
+          {
+            id: 'permissions',
+            run: () => {
+              this.#permissionController.clearCache();
+              this.#scene.invalidate();
+            },
+          },
           { id: 'layers', run: () => this.#layerController.reset() },
           { id: 'interactions', run: () => this.interactions.cancel() },
           { id: 'selection', run: () => this.#selectionController.clearSilently() },

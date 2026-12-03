@@ -208,3 +208,23 @@ Same machine, full suite (`bench-results/m13-*.json`). Every bench scene now ren
 Rough paths are generated once per element revision. The view keys the cache by its per-record shape, and PNG export by the record. Generating rough paths on every frame made the first measurement 1.6× slower for full renders and 2.5× slower for hachure pans. The remaining cost comes from rasterizing the Bézier strokes and hachure lines that roughjs produces. Drawing each hachure line only once made no measurable difference, so fills keep Excalidraw's look. Exports generate rough paths for every element once, which explains the export rows. Architect (`roughness: 0`) draws the clean M12 geometry at M12 cost.
 
 `exportBundle20Images` varied between 5 and 17 ms across runs without code in its path changing. It runs after the 10k PNG export, so the variation is attributed to garbage collection.
+
+## Interaction benchmark (2026-12-03)
+
+`bun run bench:interaction [old-checkout] .` drives the default editor with DOM events at an uncapped frame rate on the real GPU (1920x1080, DPR 1, 10,000-element document) and compares checkouts in interleaved runs. Times are the mean per frame of the fastest of 4–5 runs; "drop" is the main-thread work after releasing the pointer.
+
+| Scenario            |  Before |   After | Factor |
+| ------------------- | ------: | ------: | -----: |
+| Pan, 10k on screen  | 62.1 ms |  2.4 ms |  25.8x |
+| Pan, 1k on screen   |  9.2 ms |  1.2 ms |   7.7x |
+| Zoom, 10k on screen | 37.8 ms |  6.0 ms |   6.3x |
+| Zoom, 1k on screen  |  4.7 ms |  2.6 ms |   1.8x |
+| Marquee select      |  8.3 ms |  0.3 ms |  24.2x |
+| Move 1 element      |  8.5 ms |  0.5 ms |  18.7x |
+| Draw freehand       |  8.3 ms |  0.6 ms |  14.3x |
+| Move 500 elements   | 26.4 ms | 10.8 ms |   2.5x |
+| Resize 500 elements | 28.6 ms | 22.9 ms |   1.3x |
+| Drop 500 elements   |  133 ms |   87 ms |   1.5x |
+| Drop 1 element      | 29.6 ms | 21.8 ms |   1.4x |
+
+Crowded scenes keep the last frame and repaint only what changed (`view/retained.ts`). 250 ms after the last change one exact full repaint runs, which costs as much as a frame did before.

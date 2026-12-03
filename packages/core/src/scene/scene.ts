@@ -71,6 +71,21 @@ function operationId(operation: ChangeOperation): string {
   return operation.op === 'put' ? operation.record.id : operation.id;
 }
 
+/** Fields a local shape may depend on. */
+const SHAPE_FIELDS = [
+  'type',
+  'typeVersion',
+  'w',
+  'h',
+  'flipX',
+  'flipY',
+  'props',
+  'style',
+  'label',
+  'refs',
+  'data',
+] as const;
+
 export class SceneIndex {
   readonly layers = new LayerOrder();
 
@@ -89,10 +104,15 @@ export class SceneIndex {
   #boundsCache = new WeakMap<ElementRecord, Partial<Record<BoundsKind, Box>>>();
   /** Whole-document results (queries, content bounds) for the current document version. */
   #memo = new Map<string, unknown>();
+  /** Every element in render order; kept sorted across changes. */
+  #sorted: ElementRecord[] | undefined;
+  /** View filter results per immutable record, until visibility rules, layers or groups change. */
+  #viewable = new WeakMap<ElementRecord, boolean>();
 
   /** Drops memoized whole-document results; call when visibility rules change. */
   invalidate(): void {
     this.#memo.clear();
+    this.#viewable = new WeakMap();
   }
 
   /** A whole-document result, computed once per document version (and visibility rules). */
@@ -151,6 +171,11 @@ export class SceneIndex {
 
     if (changedLayers) {
       this.layers.rebuild(next.values());
+      this.#sorted = undefined;
+    }
+
+    if (changeSet.ops.some((operation) => operationKind(operation) !== 'element')) {
+      this.#viewable = new WeakMap();
     }
 
     const changedElements = new Set<ElementId>();
@@ -171,6 +196,9 @@ export class SceneIndex {
       if (before === after) {
         continue;
       }
+
+      this.#keepShape(before, after);
+      this.#keepSorted(before, after);
 
       this.#spatial.set(id, isElementRecord(after) ? this.#boundsOf(after, 'visual') : undefined);
 
@@ -228,25 +256,26 @@ export class SceneIndex {
     readonly includeHidden?: boolean;
     readonly includeRestricted?: boolean;
   }): Box | undefined {
-    let bounds: Box | undefined;
+    const elements = this.inRenderOrder(options);
 
-    for (const record of this.#records.values()) {
-      if (!isElementRecord(record)) {
-        continue;
-      }
-
-      if (!options.includeHidden && this.#isHidden(record)) {
-        continue;
-      }
-
-      if (!options.includeRestricted && !this.isViewable(record)) {
-        continue;
-      }
-
-      bounds = boxUnion(bounds, this.#boundsOf(record, 'visual'));
+    if (elements.length === 0) {
+      return undefined;
     }
 
-    return bounds;
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+
+    for (const element of elements) {
+      const bounds = this.#boundsOf(element, 'visual');
+      minX = Math.min(minX, bounds.minX);
+      minY = Math.min(minY, bounds.minY);
+      maxX = Math.max(maxX, bounds.maxX);
+      maxY = Math.max(maxY, bounds.maxY);
+    }
+
+    return { minX, minY, maxX, maxY };
   }
 
   inRenderOrder(
@@ -269,11 +298,11 @@ export class SceneIndex {
     readonly includeHidden?: boolean;
     readonly includeRestricted?: boolean;
   }): ElementRecord[] {
-    const elements = [...this.#records.values()].filter((record): record is ElementRecord => {
-      if (!isElementRecord(record)) {
-        return false;
-      }
+    this.#sorted ??= [...this.#records.values()]
+      .filter(isElementRecord)
+      .sort((left, right) => this.layers.compareElements(left, right));
 
+    return this.#sorted.filter((record) => {
       if (filter.type !== undefined && record.type !== filter.type) {
         return false;
       }
@@ -287,8 +316,49 @@ export class SceneIndex {
         (filter.includeRestricted === true || this.isViewable(record))
       );
     });
+  }
 
-    return elements.sort((left, right) => this.layers.compareElements(left, right));
+  /** First position in `#sorted` whose element is not below `element`. */
+  #sortedIndex(sorted: readonly ElementRecord[], element: ElementRecord): number {
+    let low = 0;
+    let high = sorted.length;
+
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      const other = sorted[middle];
+
+      if (other !== undefined && this.layers.compareElements(other, element) < 0) {
+        low = middle + 1;
+      } else {
+        high = middle;
+      }
+    }
+
+    return low;
+  }
+
+  #keepSorted(before: DocumentRecord | undefined, after: DocumentRecord | undefined): void {
+    const sorted = this.#sorted;
+
+    if (sorted === undefined) {
+      return;
+    }
+
+    if (
+      isElementRecord(before) &&
+      isElementRecord(after) &&
+      this.layers.compareElements(before, after) === 0
+    ) {
+      const index = this.#sortedIndex(sorted, before);
+
+      if (sorted[index]?.id === after.id) {
+        sorted[index] = after;
+        return;
+      }
+    }
+
+    // Created, deleted or restacked: sort again on the next read.
+    this.#sorted = undefined;
   }
 
   hitTest(worldPoint: Point, options: HitTestOptions = {}): readonly ElementId[] {
@@ -362,8 +432,22 @@ export class SceneIndex {
     return candidates;
   }
 
+  /** Committing a move keeps the shape object, and with it every path cached for it. */
+  #keepShape(before: DocumentRecord | undefined, after: DocumentRecord | undefined): void {
+    if (!isElementRecord(before) || !isElementRecord(after)) {
+      return;
+    }
+
+    const shape = this.#geometryCache.get(before)?.shape;
+
+    if (shape !== undefined && SHAPE_FIELDS.every((field) => before[field] === after[field])) {
+      this.#geometryCache.set(after, { shape, matrix: elementMatrix(after) });
+    }
+  }
+
   #clearCaches(): void {
-    this.#memo.clear();
+    this.invalidate();
+    this.#sorted = undefined;
     this.#geometryCache = new WeakMap();
     this.#boundsCache = new WeakMap();
   }
@@ -379,7 +463,24 @@ export class SceneIndex {
     return geometry;
   }
 
+  /** Shapes are local, so a moved or restacked element keeps its committed shape (and paths). */
+  #movedShape(element: ElementRecord): Shape | undefined {
+    const committed = this.getElement(element.id);
+
+    return committed !== undefined &&
+      committed !== element &&
+      SHAPE_FIELDS.every((field) => committed[field] === element[field])
+      ? this.#geometryCache.get(committed)?.shape
+      : undefined;
+  }
+
   #computeGeometry(element: ElementRecord): ElementGeometryResult {
+    const moved = this.#movedShape(element);
+
+    if (moved !== undefined) {
+      return { shape: moved, matrix: elementMatrix(element) };
+    }
+
     const definition = this.#getDefinition(element);
     const fallback: Shape = {
       kind: 'rect',
@@ -474,11 +575,22 @@ export class SceneIndex {
 
   setViewFilter(filter: ((element: ElementRecord) => boolean) | undefined): void {
     this.#viewFilter = filter;
-    this.#memo.clear();
+    this.invalidate();
   }
 
   isViewable(element: ElementRecord): boolean {
-    return this.#viewFilter === undefined || this.#viewFilter(element);
+    if (this.#viewFilter === undefined) {
+      return true;
+    }
+
+    let viewable = this.#viewable.get(element);
+
+    if (viewable === undefined) {
+      viewable = this.#viewFilter(element);
+      this.#viewable.set(element, viewable);
+    }
+
+    return viewable;
   }
 
   isLocked(element: ElementRecord): boolean {
