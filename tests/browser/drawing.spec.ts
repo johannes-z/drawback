@@ -1,6 +1,8 @@
 import { expect, test, type Page } from './fixtures.js';
 
 test.beforeEach(async ({ page }) => {
+  // The whole canvas has to be on screen; its position depends on the browser's fonts.
+  await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/');
   await expect(page.locator('[data-testid="canvas-root"]')).toHaveCount(2);
   await page.evaluate(() => {
