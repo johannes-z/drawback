@@ -1284,7 +1284,8 @@
   /* Link editor: a single-row popover above the selected element, like Excalidraw's. */
   .db-editor .db-link-popover {
     position: absolute;
-    z-index: 11;
+    /* Above the canvas, below the toolbar and side panels (.db-overlay). */
+    z-index: 9;
     align-items: center;
     gap: 2px;
     width: 320px;
