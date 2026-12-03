@@ -419,6 +419,7 @@ export interface ImageCache extends AssetLoader {
 // @public (undocumented)
 export interface ImageCacheOptions {
     readonly memoryBudget?: number;
+    readonly onLevel?: (assetId: AssetId) => void;
 }
 
 // @public

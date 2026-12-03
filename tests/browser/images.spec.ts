@@ -327,3 +327,59 @@ test('matches the image visual baseline', async ({ page }, testInfo) => {
   );
   await expect(page.locator('#canvas-a')).toHaveScreenshot('m8-images.png');
 });
+
+test('visible images over the memory budget load only once', async ({ page }) => {
+  const loads = await page.evaluate(async () => {
+    const hooks = window.__canvasPlayground!;
+    hooks.remountB({ memoryBudget: 60_000_000 });
+    const editor = hooks.editorB;
+    await editor.viewport.set({ x: 0, y: 0, zoom: 1 });
+    let count = 0;
+    editor.events.on('asset.state', ({ state }) => {
+      count += state === 'loading' ? 1 : 0;
+    });
+    // 16 MB each when fully decoded, shown small.
+    editor.transact((transaction) => {
+      for (let index = 0; index < 12; index += 1) {
+        const assetId = transaction.assets.create({
+          type: 'image',
+          status: 'ready',
+          src: `/samples/large.png?copy=${index}`,
+          width: 2048,
+          height: 2048,
+        });
+        transaction.elements.create({
+          type: 'core.image',
+          x: 60 + (index % 4) * 80,
+          y: 60 + Math.floor(index / 4) * 80,
+          w: 70,
+          h: 70,
+          props: { assetId, naturalWidth: 2048, naturalHeight: 2048 },
+        } as never);
+      }
+    });
+    await new Promise((done) => setTimeout(done, 4000));
+    return count;
+  });
+  expect(loads).toBe(12);
+});
+
+test('an uploaded file is not downloaded again', async ({ page }) => {
+  const downloads: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'GET' && request.url().includes('/uploads/')) {
+      downloads.push(request.url());
+    }
+  });
+  const state = await page.evaluate(async () => {
+    const { editorA } = window.__canvasPlayground!;
+    const file = await (await fetch('/samples/checker.png')).blob();
+    const id = await editorA.images.insert({ file: file as never, x: 200, y: 200, w: 200 });
+    await new Promise((done) => setTimeout(done, 1500));
+    const props = editorA.elements.get(id)?.props as { assetId: string } | undefined;
+    return editorA.assets.state(props?.assetId as never);
+  });
+  expect(state).toBe('ready');
+  // The second editor has its own document, so nothing else requests the file.
+  expect(downloads).toEqual([]);
+});

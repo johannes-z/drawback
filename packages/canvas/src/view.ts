@@ -205,10 +205,12 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
   sceneCanvas.style.filter = sceneFilter();
 
   const renderEditor = createRenderEditor(editor);
-  const imageCache = createImageCache(
-    document,
-    options.images?.memoryBudget === undefined ? {} : { memoryBudget: options.images.memoryBudget },
-  );
+  const imageCache = createImageCache(document, {
+    onLevel: (assetId) => assetChanged(assetId),
+    ...(options.images?.memoryBudget === undefined
+      ? {}
+      : { memoryBudget: options.images.memoryBudget }),
+  });
   const renderAssets: RenderAssets = {
     image: (assetId, size) => {
       const id = assetId as AssetId;
@@ -1192,6 +1194,24 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
 
     refresh();
   };
+  /** Repaints the elements showing an asset; types without an `assets` hook repaint everything. */
+  const assetChanged = (id: AssetId): void => {
+    const dirty = { sceneDirty: true, htmlDirty: false, overlayDirty: false };
+    const elements = editor.assets.references(id);
+
+    if (elements.length === 0 || damage.length > MAX_DAMAGE) {
+      invalidate(dirty);
+      return;
+    }
+
+    if (painted !== undefined && painted.elements >= RETAIN_MIN_ELEMENTS) {
+      for (const element of elements) {
+        changedArea(editor.interactions.effective(element));
+      }
+    }
+
+    refresh(dirty);
+  };
   const unsubscribe = [
     editor.events.on('plugin.change', (event) => {
       if (event.change === 'install') {
@@ -1284,9 +1304,7 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
       invalidate({ sceneDirty: true, htmlDirty: false, overlayDirty: false });
     }),
     editor.events.on('interaction.update', () => frameNameEditor.sync()),
-    editor.events.on('asset.state', () =>
-      invalidate({ sceneDirty: true, htmlDirty: false, overlayDirty: false }),
-    ),
+    editor.events.on('asset.state', ({ id }) => assetChanged(id)),
     editor.events.on('image.crop', () => invalidate()),
     editor.events.on('grid.change', () =>
       invalidate({ sceneDirty: true, htmlDirty: false, overlayDirty: false }),

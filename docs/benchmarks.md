@@ -228,3 +228,17 @@ Rough paths are generated once per element revision. The view keys the cache by 
 | Drop 1 element      | 29.6 ms | 21.8 ms |   1.4x |
 
 Crowded scenes keep the last frame and repaint only what changed (`view/retained.ts`). 250 ms after the last change one exact full repaint runs, which costs as much as a frame did before.
+
+## Image loading (2026-12-03)
+
+Same machine, default editor at 1920x1080, best of 3 runs. The value is the longest frame while the images load; 17 ms is a normal frame at 60 Hz.
+
+| Scenario                      | Chromium before | After | Factor | Firefox before | After | Factor |
+| ----------------------------- | --------------: | ----: | -----: | -------------: | ----: | -----: |
+| Drop a 24 MP photo            |           67 ms | 17 ms |   3.9x |         193 ms | 40 ms |   4.8x |
+| Drop a 48 MP map              |          115 ms | 19 ms |   6.1x |         363 ms | 18 ms |    20x |
+| Drop 12 photos                |           57 ms | 35 ms |   1.6x |          95 ms | 68 ms |   1.4x |
+| Open a board with 24 images   |           55 ms | 17 ms |   3.2x |          58 ms | 22 ms |   2.6x |
+| Zoom into the map (full size) |          213 ms | 28 ms |   7.6x |          65 ms | 71 ms |   0.9x |
+
+Images are decoded and shrunk off the main thread (`assets/decoder.ts`), only as large as they appear on screen.
