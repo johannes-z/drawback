@@ -32,6 +32,7 @@ import {
   type TreeRow,
 } from './layers-tree.js';
 import { IconButton, Island, cx } from '../../components/primitives.js';
+import { canDeleteLayer, deleteLayer, layerMenuItems, runLayerShortcut } from '../../lib/layers.js';
 
 const ROW_HEIGHT = 30;
 const ROW_GAP = 1;
@@ -307,7 +308,7 @@ export interface LayersPanelProps {
 /** Virtualized layers tree with rename, toggles, search and drag-and-drop. */
 export function LayersPanel({ thumbnails = false, onClose }: LayersPanelProps): ReactNode {
   const editor = useEditor();
-  const { t, openContextMenu, isHidden } = useUi();
+  const { t, openContextMenu, isHidden, registry } = useUi();
   const selection = useSelection();
   const selected = useMemo(() => new Set<string>(selection), [selection]);
   // Permission changes (a new resolver or actor) re-render rows: hide and lock depend on them.
@@ -437,6 +438,22 @@ export function LayersPanel({ thumbnails = false, onClose }: LayersPanelProps): 
 
   const onRowKeyDown = (row: TreeRow, event: KeyboardEvent<HTMLDivElement>): void => {
     if (editing !== undefined) {
+      return;
+    }
+
+    // The layer menu's shortcuts act on the focused layer row.
+    if (
+      row.kind === 'layer' &&
+      runLayerShortcut(event, [...layerMenuItems(t, isHidden), ...registry.contextMenu.list()], {
+        editor,
+        layer: row.record,
+        selection: editor.selection.get(),
+        world: editor.viewport.screenToWorld({ x: 0, y: 0 }),
+        t,
+      })
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
       return;
     }
 
@@ -624,6 +641,7 @@ export function LayersPanel({ thumbnails = false, onClose }: LayersPanelProps): 
             clientX: event.clientX,
             clientY: event.clientY,
             ...(row.kind === 'element' ? { elementId: row.record.id } : {}),
+            ...(row.kind === 'layer' ? { layerId: row.record.id } : {}),
           });
         }}
         onDragStart={(event) => {
@@ -740,6 +758,24 @@ export function LayersPanel({ thumbnails = false, onClose }: LayersPanelProps): 
               testId={`layer-visibility-${row.record.id}`}
             />
           )}
+          {row.kind === 'layer' &&
+            !isHidden('layers:delete') &&
+            canDeleteLayer(editor, row.record.id) && (
+              <IconButton
+                icon="delete"
+                label={t('layers.delete')}
+                onClick={() =>
+                  deleteLayer(
+                    editor,
+                    row.record.id,
+                    t('layers.deleteConfirm', { name: row.record.name }),
+                  )
+                }
+                className="db-row-action"
+                tabIndex={-1}
+                testId={`layer-delete-${row.record.id}`}
+              />
+            )}
           <IconButton
             icon={isLocked(row) ? 'lock' : 'unlock'}
             label={isLocked(row) ? t('layers.unlock') : t('layers.lock')}

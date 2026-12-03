@@ -1099,10 +1099,16 @@ export const CLIPBOARD_FORMAT_VERSION = 1;
 export interface ClipboardApi {
     // (undocumented)
     copy(ids?: readonly ElementId[]): ClipboardPayload;
+    copyLayer(id: LayerId): ClipboardPayload;
+    // (undocumented)
+    copyLayerToSystem(id: LayerId): Promise<ClipboardPayload>;
     copyToSystem(ids?: readonly ElementId[]): Promise<ClipboardPayload>;
     current(): ClipboardPayload | undefined;
     // (undocumented)
     cut(ids?: readonly ElementId[]): CutResult;
+    cutLayer(id: LayerId): ClipboardPayload;
+    // (undocumented)
+    cutLayerToSystem(id: LayerId): Promise<ClipboardPayload>;
     // (undocumented)
     cutToSystem(ids?: readonly ElementId[]): Promise<CutResult>;
     deserialize(input: unknown): ClipboardPayload;
@@ -1159,6 +1165,7 @@ export interface ClipboardPayload {
     readonly assets: readonly AssetRecord[];
     // (undocumented)
     readonly bounds: Box;
+    readonly copiedLayers?: readonly LayerRecord[];
     readonly elements: readonly ElementRecord[];
     // (undocumented)
     readonly format: typeof CLIPBOARD_FORMAT;
@@ -4484,6 +4491,7 @@ export interface PasteResult {
     readonly createdAssets: InsertResult['createdAssets'];
     // (undocumented)
     readonly elementIds: readonly ElementId[];
+    readonly layerIds?: readonly LayerId[];
     // Warning: (ae-forgotten-export) The symbol "InsertResult" needs to be exported by the entry point index.d.mts
     //
     // (undocumented)

@@ -12,6 +12,11 @@ other.clipboard.paste(payload); // another editor: new ids, assets reused by src
 const json = JSON.stringify(editor.clipboard.serialize(ids)); // no clipboard side effects
 const checked = editor.clipboard.deserialize(untrustedText); // throws ValidationError
 await editor.clipboard.pasteText('Hello'); // text element; image URLs become images
+
+editor.clipboard.copyLayer(layerId); // the layer, its nested layers and their elements
+editor.clipboard.cutLayer(layerId); // copies, then deletes them
+const { layerIds } = editor.clipboard.paste(undefined, { layerId: other }); // new layers above `other`
+await editor.clipboard.copyLayerToSystem(layerId); // also cutLayerToSystem
 ```
 
 Every paste is one transaction and one undo entry. It needs `core.create` on the target layer (plus `core.group` for groups and `core.edit.assets` for new assets); a denied paste throws and changes nothing.

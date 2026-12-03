@@ -195,6 +195,7 @@ export const en = {
   'layers.collapse': 'Collapse',
   'layers.rename': 'Rename',
   'layers.delete': 'Delete layer',
+  'layers.deleteConfirm': 'Delete “{name}” with all its layers and elements?',
   'layers.group': 'Group',
   'layers.empty': 'Nothing here yet',
   'layers.noMatches': 'No matches',

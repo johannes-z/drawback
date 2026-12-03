@@ -24,16 +24,16 @@ The editor fills its container and owns no page layout: the toolbar, panels and 
 
 ## Controls
 
-| Area         | Content                                                                                        | Hide with                                          |
-| ------------ | ---------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| Top left     | Main menu: open/save, save with images, export image, canvas settings, shortcuts, theme, reset | `mainMenu`, items with `menu:<id>`                 |
-| Top center   | Toolbar with tool lock and registered items                                                    | `toolbar`, `toolLock`, `tool:<id>`, `toolbar:<id>` |
-| Top right    | Laser, layers toggle, `slots.topRight`                                                         | `laser`, `layers`                                  |
-| Left         | Properties panel (selection, or the active drawing tool's defaults)                            | `properties`                                       |
-| Right        | Layers and objects panel                                                                       | `layers`, its add button with `layers:add`         |
-| Bottom left  | Zoom menu with minimap toggle, undo/redo, grid toggle                                          | `zoom`, `minimap`, `undoRedo`, `grid`              |
-| Bottom right | Zen toggle, `slots.bottomRight`                                                                | `zen`                                              |
-| Canvas       | Context menu (right click)                                                                     | `contextMenu`                                      |
+| Area         | Content                                                                                        | Hide with                                                            |
+| ------------ | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Top left     | Main menu: open/save, save with images, export image, canvas settings, shortcuts, theme, reset | `mainMenu`, items with `menu:<id>`                                   |
+| Top center   | Toolbar with tool lock and registered items                                                    | `toolbar`, `toolLock`, `tool:<id>`, `toolbar:<id>`                   |
+| Top right    | Laser, layers toggle, `slots.topRight`                                                         | `laser`, `layers`                                                    |
+| Left         | Properties panel (selection, or the active drawing tool's defaults)                            | `properties`                                                         |
+| Right        | Layers and objects panel                                                                       | `layers`, add buttons with `layers:add`, delete with `layers:delete` |
+| Bottom left  | Zoom menu with minimap toggle, undo/redo, grid toggle                                          | `zoom`, `minimap`, `undoRedo`, `grid`                                |
+| Bottom right | Zen toggle, `slots.bottomRight`                                                                | `zen`                                                                |
+| Canvas       | Context menu (right click)                                                                     | `contextMenu`                                                        |
 
 The zoom percentage opens a menu (zoom in, zoom out, zoom to fit, zoom to selection, reset zoom). The map button next to it (or "Minimap" in the canvas context menu) shows the minimap above the bar (`initialOpen: ['minimap']` opens it on first render). A custom `components.ZoomControls` receives the minimap node as its `minimap` prop.
 
@@ -76,6 +76,13 @@ registry.contextMenu.register({
   when: (context) => context.element?.type === 'fumble.token',
   run: (context) => openDamageDialog(context.element),
 });
+// Right-clicking a layer row opens a menu of `target: 'layer'` items only, with `context.layer` set.
+registry.contextMenu.register({
+  id: 'fumble.layer.fog',
+  target: 'layer',
+  label: 'Cover with fog',
+  run: (context) => coverWithFog(context.layer!.id),
+});
 registry.icons.register('token', TokenIcon); // icon ids come from element `describe`
 ```
 
@@ -96,4 +103,6 @@ Every component works inside an `EditorProvider` and a `UiProvider`. `EditorRoot
 
 ## Layers panel
 
-The tree shows layers (top first), groups and elements (topmost first). Click selects (Shift for ranges, Ctrl/Cmd to toggle), double-click or F2 renames, the eye and lock buttons toggle visibility and locking, and dragging reorders elements, moves them onto another layer, or reorders and nests layers. Alt+↑/↓ reorders from the keyboard. `thumbnails` shows small previews.
+The tree shows layers (top first), groups and elements (topmost first). Click selects (Shift for ranges, Ctrl/Cmd to toggle), double-click or F2 renames, the eye and lock buttons toggle visibility and locking, the trash button deletes a layer with its nested layers and their elements, asking first when it is not empty, and dragging reorders elements, moves them onto another layer, or reorders and nests layers. Alt+↑/↓ reorders from the keyboard. `thumbnails` shows small previews.
+
+Right-clicking a layer row opens the layer menu: cut, copy and paste (a layer with its nested layers and elements; paste puts copied elements into the layer and a copied layer above it), duplicate, lock or unlock, hide or show, and delete. While a layer row has focus its shortcuts work too: Mod+X/C/V, Mod+D, Mod+Shift+L (lock), Mod+Shift+H (hide) and Delete or Backspace. Registered `target: 'layer'` items with a `shortcut` get the same treatment.

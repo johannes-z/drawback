@@ -38,6 +38,8 @@ export interface InsertOptions {
   readonly layerFor: (element: ElementRecord) => LayerId;
   /** Parent for a layer whose parent is not part of `layers` (default: the top level). */
   readonly parentFor?: (layer: LayerRecord) => LayerId | undefined;
+  /** New layers under this layer's parent go directly above it instead of on top. */
+  readonly above?: LayerId;
   readonly sameDocument: boolean;
   readonly transaction?: TransactionOptions;
   readonly label?: string;
@@ -268,15 +270,32 @@ export function insertRecords(
     layers: layerMap,
   };
   options.beforeCommit?.(maps);
-  // New layers whose parent is not new go on top of that parent's children.
+  // New layers whose parent is not new go on top of that parent's children, or above `options.above`.
   const lastChildOrder = new Map<LayerId | undefined, OrderKey | null>();
   const appendTo = (parentId: LayerId | undefined): OrderKey => {
+    const children = editor.layers.list().filter((layer) => layer.parentId === parentId);
+
     if (!lastChildOrder.has(parentId)) {
-      const children = editor.layers.list().filter((layer) => layer.parentId === parentId);
-      lastChildOrder.set(parentId, children.at(-1)?.order ?? null);
+      const anchor = children.find((layer) => layer.id === options.above);
+      lastChildOrder.set(
+        parentId,
+        anchor?.order ??
+          children.reduce<OrderKey | null>(
+            (top, layer) => (top === null || layer.order > top ? layer.order : top),
+            null,
+          ),
+      );
     }
 
-    const order = orderKeyBetween(lastChildOrder.get(parentId) ?? null, null);
+    const lower = lastChildOrder.get(parentId) ?? null;
+    const upper = children.reduce<OrderKey | null>(
+      (next, layer) =>
+        (lower === null || layer.order > lower) && (next === null || layer.order < next)
+          ? layer.order
+          : next,
+      null,
+    );
+    const order = orderKeyBetween(lower, upper);
     lastChildOrder.set(parentId, order);
     return order;
   };

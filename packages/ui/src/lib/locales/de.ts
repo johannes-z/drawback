@@ -197,6 +197,7 @@ export const de: { readonly [Key in MessageKey]: string } = {
   'layers.collapse': 'Zuklappen',
   'layers.rename': 'Umbenennen',
   'layers.delete': 'Ebene löschen',
+  'layers.deleteConfirm': '„{name}“ mit allen enthaltenen Ebenen und Elementen löschen?',
   'layers.group': 'Gruppe',
   'layers.empty': 'Noch nichts hier',
   'layers.noMatches': 'Keine Treffer',

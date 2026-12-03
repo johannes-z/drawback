@@ -28,6 +28,7 @@ import {
   handleRovingKeys,
   type MenuEntry,
 } from '../../components/primitives.js';
+import { layerMenuItems } from '../../lib/layers.js';
 import { byOrder, type ContextMenuContext, type ContextMenuItem } from '../../lib/registry.js';
 
 function command(
@@ -71,6 +72,8 @@ export interface BuiltinContextMenuState {
   isOpen(panel: PanelId): boolean;
   /** Compact (phone) layout, which has no minimap. */
   readonly compact?: boolean;
+  /** Host-hidden control ids; `layers:delete` drops the layer menu's delete item. */
+  isHidden?(id: string): boolean;
 }
 
 /** Built-in context menu entries in Excalidraw's order; `t` resolves labels at render time. */
@@ -203,6 +206,7 @@ export function builtinContextMenuItems(
       when: onElement,
       danger: true,
     }),
+    ...layerMenuItems(t, ui?.isHidden),
   ];
 }
 
@@ -213,7 +217,8 @@ function shortcutFor(editor: AnyEditor, item: ContextMenuItem): string | undefin
 /** Menu for the current context-menu request (right click on the canvas or a panel row). */
 export function ContextMenu(): ReactNode {
   const editor = useEditor();
-  const { t, registry, contextMenu, openContextMenu, portalContainer, isOpen, compact } = useUi();
+  const { t, registry, contextMenu, openContextMenu, portalContainer, isOpen, isHidden, compact } =
+    useUi();
   const ref = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState({ left: 0, top: 0 });
   const close = (): void => openContextMenu(undefined);
@@ -225,17 +230,21 @@ export function ContextMenu(): ReactNode {
 
     const element =
       contextMenu.elementId === undefined ? undefined : editor.elements.get(contextMenu.elementId);
+    const layer =
+      contextMenu.layerId === undefined ? undefined : editor.layers.get(contextMenu.layerId);
+    const target = contextMenu.layerId === undefined ? 'canvas' : 'layer';
     const context: ContextMenuContext = {
       editor,
       ...(element === undefined ? {} : { element }),
+      ...(layer === undefined ? {} : { layer }),
       selection: editor.selection.get(),
       world: contextMenu.world ?? editor.viewport.screenToWorld({ x: 0, y: 0 }),
       t,
     };
     const items = byOrder([
-      ...builtinContextMenuItems(t, { isOpen, compact }),
+      ...builtinContextMenuItems(t, { isOpen, isHidden, compact }),
       ...registry.contextMenu.list(),
-    ]).filter((item) => item.when?.(context) ?? true);
+    ]).filter((item) => (item.target ?? 'canvas') === target && (item.when?.(context) ?? true));
     let previousGroup: string | undefined;
     return items.map((item, index) => {
       const separatorBefore = index > 0 && item.group !== previousGroup;
@@ -251,7 +260,7 @@ export function ContextMenu(): ReactNode {
         onSelect: () => item.run(context),
       };
     });
-  }, [contextMenu, editor, registry, t, isOpen, compact]);
+  }, [contextMenu, editor, registry, t, isOpen, isHidden, compact]);
 
   useLayoutEffect(() => {
     if (contextMenu === undefined || portalContainer === null || ref.current === null) {

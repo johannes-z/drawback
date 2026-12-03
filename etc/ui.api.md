@@ -39,6 +39,7 @@ export function builtinContextMenuItems(t: Translate, ui?: BuiltinContextMenuSta
 // @public
 export interface BuiltinContextMenuState {
     readonly compact?: boolean;
+    isHidden?(id: string): boolean;
     // (undocumented)
     isOpen(panel: PanelId): boolean;
 }
@@ -140,6 +141,7 @@ export interface ContextMenuContext {
     // (undocumented)
     readonly editor: AnyEditor;
     readonly element?: ElementRecord;
+    readonly layer?: LayerRecord;
     // (undocumented)
     readonly selection: readonly ElementId[];
     // (undocumented)
@@ -166,6 +168,7 @@ export interface ContextMenuItem {
     run(context: ContextMenuContext): void;
     // (undocumented)
     readonly shortcut?: string;
+    readonly target?: 'canvas' | 'layer';
     // (undocumented)
     when?(context: ContextMenuContext): boolean;
 }
@@ -177,6 +180,7 @@ export interface ContextMenuRequest {
     // (undocumented)
     readonly clientY: number;
     readonly elementId?: ElementId;
+    readonly layerId?: LayerId;
     // (undocumented)
     readonly world?: Point;
 }
@@ -517,6 +521,7 @@ export const en: {
     readonly 'layers.collapse': 'Collapse';
     readonly 'layers.rename': 'Rename';
     readonly 'layers.delete': 'Delete layer';
+    readonly 'layers.deleteConfirm': 'Delete “{name}” with all its layers and elements?';
     readonly 'layers.group': 'Group';
     readonly 'layers.empty': 'Nothing here yet';
     readonly 'layers.noMatches': 'No matches';

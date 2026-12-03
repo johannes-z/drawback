@@ -143,6 +143,60 @@ describe('clipboard', () => {
     expect(editor.elements.get(forced.elementIds[0]!)?.layerId).toBe(editor.layers.list()[0]!.id);
   });
 
+  test('a copied layer pastes as new layers with its nested layers and elements', () => {
+    const { editor } = setupEditor();
+    const base = editor.layers.list()[0]!.id;
+    const top = editor.layers.create({ name: 'Top' });
+    const map = editor.layers.create({ name: 'Map', after: base });
+    const fog = editor.layers.create({ name: 'Fog', parentId: map, hidden: true });
+    const wall = rect(editor, 10, 20, { layerId: map });
+    rect(editor, 30, 40, { layerId: fog });
+    editor.selection.set([wall]);
+
+    const payload = editor.clipboard.copyLayer(map);
+    expect(payload.copiedLayers?.map((layer) => layer.name)).toEqual(['Map', 'Fog']);
+    expect(payload.elements).toHaveLength(2);
+
+    const result = editor.clipboard.paste(undefined, { layerId: map });
+    const [newMap, newFog] = result.layerIds ?? [];
+    expect(editor.layers.get(newMap!)).toMatchObject({ name: 'Map' });
+    expect(editor.layers.get(newMap!)?.parentId).toBeUndefined();
+    expect(editor.layers.get(newFog!)).toMatchObject({
+      name: 'Fog',
+      parentId: newMap,
+      hidden: true,
+    });
+    // Directly above the copied layer, below the one that was above it.
+    const order = (id: string) => editor.layers.get(id as never)!.order;
+    expect(order(newMap!) > order(map)).toBe(true);
+    expect(order(newMap!) < order(top)).toBe(true);
+    const pasted = result.elementIds.map((id) => editor.elements.get(id)!);
+    expect(pasted.map((element) => `${element.layerId}@${element.x},${element.y}`)).toEqual([
+      `${newMap}@10,20`,
+      `${newFog}@30,40`,
+    ]);
+    expect(editor.selection.get()).toEqual([wall]);
+  });
+
+  test('cutting a layer deletes it and pasting brings it back', () => {
+    const { editor } = setupEditor();
+    const map = editor.layers.create({ name: 'Map' });
+    rect(editor, 0, 0, { layerId: map });
+
+    editor.clipboard.cutLayer(map);
+    expect(editor.layers.get(map)).toBeUndefined();
+    expect(all(editor)).toHaveLength(0);
+
+    const result = editor.clipboard.paste();
+    expect(editor.layers.get(result.layerIds![0]!)?.name).toBe('Map');
+    expect(all(editor).map((element) => element.layerId as string)).toEqual([result.layerIds![0]!]);
+
+    editor.clipboard.cutLayer(result.layerIds![0]!);
+    const last = editor.layers.list()[0]!.id;
+    expect(() => editor.clipboard.cutLayer(last)).toThrow();
+    expect(editor.clipboard.current()?.copiedLayers?.[0]?.name).toBe('Map');
+  });
+
   test('permissions, hooks and cut', () => {
     const { editor } = setupEditor();
     const a = rect(editor, 0, 0);

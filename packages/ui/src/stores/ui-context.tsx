@@ -8,7 +8,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
-import type { ElementId, Point } from '@drawback/core';
+import type { ElementId, LayerId, Point } from '@drawback/core';
 import {
   builtinMessages,
   createTranslator,
@@ -30,6 +30,8 @@ export interface ContextMenuRequest {
   readonly clientY: number;
   /** Element the menu is about; it is selected when the menu opens. */
   readonly elementId?: ElementId;
+  /** Layer the menu is about (a row in the layers panel); it shows only layer items. */
+  readonly layerId?: LayerId;
   readonly world?: Point;
 }
 
