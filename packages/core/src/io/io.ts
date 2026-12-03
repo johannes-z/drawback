@@ -1,8 +1,8 @@
-import { PermissionDeniedError, ValidationError } from '../errors.js';
+import { NotFoundError, PermissionDeniedError, ValidationError } from '../errors.js';
 import type { EditingHost, EditorSlice } from '../editing-host.js';
 import type { AnyEditor } from '../editor.js';
 import type { ElementDefinition } from '../model/elements.js';
-import type { AssetId } from '../model/ids.js';
+import type { AssetId, LayerId } from '../model/ids.js';
 import type {
   AssetRecord,
   DocumentRecord,
@@ -20,7 +20,7 @@ import { validateStyleDefaults, type ElementStyleDefaults } from '../model/style
 type HostEditor = EditorSlice<{
   assets: 'get' | 'prepareFile' | 'settings';
   document: 'load' | 'serialize';
-  layers: 'active';
+  layers: 'active' | 'get';
   permissions: 'can';
   snapping: 'configure' | 'settings';
   styles: 'defaults' | 'setDefaults';
@@ -91,6 +91,16 @@ export interface ImportOptions {
   readonly applyView?: boolean;
   /** Merge only: also take the file's grid. */
   readonly mergeSettings?: boolean;
+  /**
+   * Merge only: the layer that takes the file. Its top-level layers nest inside it and elements
+   * on no imported layer go there (default: the active layer, with the file's layers on top).
+   */
+  readonly into?: LayerId;
+  /**
+   * Merge only: file layers whose id the document already has are not added again; what is on and
+   * in them goes into the document's layer of that id.
+   */
+  readonly reuseLayers?: boolean;
   /** Replace only: keep local history (default cleared). */
   readonly keepHistory?: boolean;
 }
@@ -492,10 +502,19 @@ export class IoController {
   ): { skipped: string[] } {
     const editor = this.#host.editor;
     const elements = records.filter((record): record is ElementRecord => record.kind === 'element');
-    const layers = records.filter((record): record is LayerRecord => record.kind === 'layer');
+    const exists = (id: LayerId): boolean =>
+      options.reuseLayers === true && editor.layers.get(id) !== undefined;
+    const layers = records.filter(
+      (record): record is LayerRecord => record.kind === 'layer' && !exists(record.id),
+    );
     const groups = records.filter((record): record is GroupRecord => record.kind === 'group');
     const assets = records.filter((record): record is AssetRecord => record.kind === 'asset');
-    const active = editor.layers.active();
+    const target = options.into ?? editor.layers.active();
+
+    if (options.into !== undefined && editor.layers.get(options.into) === undefined) {
+      throw new NotFoundError(`Layer "${options.into}" does not exist.`);
+    }
+
     const result = insertRecords(
       this.#host.extensionEditor,
       (type) => this.#dependencies.definitionOf(type),
@@ -505,13 +524,19 @@ export class IoController {
         offset: { x: 0, y: 0 },
         sameDocument: false,
         label: 'Import',
-        layerFor: () => {
-          if (active === undefined) {
+        layerFor: (element) => {
+          if (exists(element.layerId)) {
+            return element.layerId;
+          }
+
+          if (target === undefined) {
             throw new ValidationError('There is no layer to import into.');
           }
 
-          return active;
+          return target;
         },
+        parentFor: (layer) =>
+          layer.parentId !== undefined && exists(layer.parentId) ? layer.parentId : options.into,
         ...(beforeCommit === undefined
           ? {}
           : { beforeCommit: (maps) => beforeCommit(maps.assets) }),

@@ -85,6 +85,8 @@ export interface DefaultEditorProps {
   readonly initialOpen?: readonly PanelId[];
   /** Base name for saved and exported files. */
   readonly fileName?: string;
+  /** Opens a file the user picked in the main menu, instead of `openFile`. Errors show in a toast. */
+  readonly onOpenFile?: (file: File) => Promise<void>;
   readonly className?: string;
   /** Called once the canvas view is mounted and sized. */
   readonly onMount?: (view: CanvasView) => void;
@@ -96,10 +98,11 @@ function Layout({
   canvas,
   minimapRenderers,
   fileName,
+  onOpenFile,
   onMount,
 }: Pick<
   DefaultEditorProps,
-  'components' | 'slots' | 'canvas' | 'minimapRenderers' | 'fileName' | 'onMount'
+  'components' | 'slots' | 'canvas' | 'minimapRenderers' | 'fileName' | 'onOpenFile' | 'onMount'
 >): ReactNode {
   const { t, isHidden, isOpen, setOpen, theme, compact } = useUi();
   const presentation = usePresentation();
@@ -171,6 +174,8 @@ function Layout({
             {show('mainMenu') && !zen && (
               <Menu
                 {...(slots.mainMenuItems === undefined ? {} : { items: slots.mainMenuItems })}
+                {...(fileName === undefined ? {} : { fileName })}
+                {...(onOpenFile === undefined ? {} : { onOpenFile })}
               />
             )}
             {slots.topLeft}
@@ -281,6 +286,7 @@ export function DefaultEditor({
   minimapRenderers,
   initialOpen,
   fileName,
+  onOpenFile,
   className,
   onMount,
 }: DefaultEditorProps): ReactNode {
@@ -320,6 +326,7 @@ export function DefaultEditor({
             {...(canvas === undefined ? {} : { canvas })}
             {...(minimapRenderers === undefined ? {} : { minimapRenderers })}
             {...(fileName === undefined ? {} : { fileName })}
+            {...(onOpenFile === undefined ? {} : { onOpenFile })}
             {...(onMount === undefined ? {} : { onMount })}
           />
         </EditorRoot>

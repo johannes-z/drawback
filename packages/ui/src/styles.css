@@ -1498,6 +1498,15 @@
     color: var(--db-color-surface);
   }
 
+  /* On the toast's own color: the surface hover would put a light patch behind a light icon. */
+  .db-editor .db-toast .db-icon-button {
+    color: inherit;
+  }
+
+  .db-editor .db-toast .db-icon-button:hover:not(:disabled) {
+    background: color-mix(in srgb, currentColor 18%, transparent);
+  }
+
   .db-editor .db-anchor {
     display: inline-flex;
   }

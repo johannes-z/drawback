@@ -35,10 +35,12 @@ export async function openFile(editor: AnyEditor, file: Blob): Promise<void> {
 export interface MainMenuProps {
   readonly items?: ReactNode;
   readonly fileName?: string;
+  /** Opens the picked file instead of `openFile`. Errors show in a toast. */
+  readonly onOpenFile?: (file: File) => Promise<void>;
 }
 
 /** Hamburger menu: open and save files, export, shortcuts, reset, then theme and canvas settings inline. */
-export function MainMenu({ items, fileName = 'canvas' }: MainMenuProps): ReactNode {
+export function MainMenu({ items, fileName = 'canvas', onOpenFile }: MainMenuProps): ReactNode {
   const editor = useEditor();
   const { t, isOpen, setOpen, setTheme, themeSetting, locale, setLocale, isHidden } = useUi();
   const anchor = useRef<HTMLSpanElement>(null);
@@ -131,7 +133,7 @@ export function MainMenu({ items, fileName = 'canvas' }: MainMenuProps): ReactNo
 
           if (file !== undefined) {
             setError(undefined);
-            void openFile(editor, file).catch(fail);
+            void (onOpenFile ?? ((picked: File) => openFile(editor, picked)))(file).catch(fail);
           }
         }}
       />

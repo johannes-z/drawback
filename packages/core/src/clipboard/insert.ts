@@ -36,6 +36,8 @@ export interface InsertOptions {
   readonly offset: Point;
   /** Target layer for an element whose layer is not part of `layers`. */
   readonly layerFor: (element: ElementRecord) => LayerId;
+  /** Parent for a layer whose parent is not part of `layers` (default: the top level). */
+  readonly parentFor?: (layer: LayerRecord) => LayerId | undefined;
   readonly sameDocument: boolean;
   readonly transaction?: TransactionOptions;
   readonly label?: string;
@@ -266,8 +268,18 @@ export function insertRecords(
     layers: layerMap,
   };
   options.beforeCommit?.(maps);
-  const topLayers = editor.layers.list().filter((layer) => layer.parentId === undefined);
-  let layerOrder: OrderKey | null = topLayers.at(-1)?.order ?? null;
+  // New layers whose parent is not new go on top of that parent's children.
+  const lastChildOrder = new Map<LayerId | undefined, OrderKey | null>();
+  const appendTo = (parentId: LayerId | undefined): OrderKey => {
+    if (!lastChildOrder.has(parentId)) {
+      const children = editor.layers.list().filter((layer) => layer.parentId === parentId);
+      lastChildOrder.set(parentId, children.at(-1)?.order ?? null);
+    }
+
+    const order = orderKeyBetween(lastChildOrder.get(parentId) ?? null, null);
+    lastChildOrder.set(parentId, order);
+    return order;
+  };
   const sortedLayers = [...layers].sort(
     (left, right) =>
       depthOfLayer(left, layerById) - depthOfLayer(right, layerById) ||
@@ -284,12 +296,9 @@ export function insertRecords(
       }
 
       for (const layer of sortedLayers) {
-        const parentId = layer.parentId === undefined ? undefined : layerMap.get(layer.parentId);
-        const order = parentId === undefined ? orderKeyBetween(layerOrder, null) : layer.order;
-
-        if (parentId === undefined) {
-          layerOrder = order;
-        }
+        const newParent = layer.parentId === undefined ? undefined : layerMap.get(layer.parentId);
+        const parentId = newParent ?? options.parentFor?.(layer);
+        const order = newParent === undefined ? appendTo(parentId) : layer.order;
 
         transaction.layers.create({
           id: layerMap.get(layer.id) as LayerId,

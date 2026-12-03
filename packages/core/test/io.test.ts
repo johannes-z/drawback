@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import {
+  asLayerId,
+  NotFoundError,
   PermissionDeniedError,
   ValidationError,
   type AnyEditor,
@@ -116,6 +118,64 @@ describe('document files', () => {
     expect(editor.history.entries().at(-2)?.label).toBe('Import');
     const ids = new Set(editor.elements.query().map((element) => element.id));
     expect(ids.size).toBe(7);
+  });
+
+  test('merge import nests the file inside a given layer', () => {
+    const { editor: source } = setupEditor();
+    source.elements.create({ type: 'core.rectangle', x: 0, y: 0, w: 40, h: 40 });
+    const extra = source.layers.create({ name: 'Notes' });
+    source.layers.create({ name: 'Inner', parentId: extra });
+    source.layers.setActive(extra);
+    source.elements.create({ type: 'core.ellipse', x: 0, y: 0, w: 10, h: 10 });
+    const file = source.io.exportDocument();
+    const { editor } = setupEditor({ idGenerator: idGenerator('into') });
+    const host = editor.layers.create({ name: 'Imported' });
+    const existing = editor.layers.create({ name: 'Existing', parentId: host });
+    const topBefore = editor.layers.list().filter((layer) => layer.parentId === undefined);
+
+    editor.io.importDocument(file, { mode: 'merge', into: host });
+
+    expect(editor.layers.list().filter((layer) => layer.parentId === undefined)).toEqual(topBefore);
+    const children = editor.layers.list().filter((layer) => layer.parentId === host);
+    expect(children.map((layer) => layer.id)[0]).toBe(existing);
+    expect(children.slice(1).map((layer) => layer.name)).toEqual(
+      source.layers
+        .list()
+        .filter((layer) => layer.parentId === undefined)
+        .map((layer) => layer.name),
+    );
+    const notes = children.find((layer) => layer.name === 'Notes');
+    expect(editor.layers.list().find((layer) => layer.name === 'Inner')?.parentId).toBe(notes?.id);
+    expect(editor.elements.query()).toHaveLength(2);
+    expect(() =>
+      editor.io.importDocument(file, { mode: 'merge', into: asLayerId('missing') }),
+    ).toThrow(NotFoundError);
+  });
+
+  test('merge import can put content into the layers the document already has', () => {
+    const { editor: source } = setupEditor();
+    const base = source.layers.list()[0]!.id;
+    const sub = source.layers.create({ name: 'Sub', parentId: base });
+    source.elements.create({ type: 'core.rectangle', x: 0, y: 0, w: 40, h: 40 });
+    source.layers.setActive(sub);
+    source.elements.create({ type: 'core.ellipse', x: 0, y: 0, w: 10, h: 10 });
+    const file = source.io.exportDocument();
+    const { editor } = setupEditor({ idGenerator: idGenerator('reuse') });
+    editor.transact((transaction) => transaction.layers.create({ id: base, name: 'Base' }));
+    const layersBefore = editor.layers.list().length;
+
+    editor.io.importDocument(file, { mode: 'merge', reuseLayers: true });
+
+    expect(editor.layers.list()).toHaveLength(layersBefore + 1);
+    const imported = editor.layers.list().find((layer) => layer.name === 'Sub');
+    expect(imported?.parentId).toBe(base);
+    expect(imported?.id).not.toBe(sub);
+    expect(editor.elements.query({ layerId: base }).map((element) => element.type)).toEqual([
+      'core.rectangle',
+    ]);
+    expect(editor.elements.query({ layerId: imported!.id }).map((element) => element.type)).toEqual(
+      ['core.ellipse'],
+    );
   });
 
   test('unknown element types survive and migrations upgrade old files', () => {

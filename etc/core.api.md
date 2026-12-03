@@ -3293,10 +3293,12 @@ export interface ImportOptions {
     readonly applyPreferences?: boolean;
     // (undocumented)
     readonly applyView?: boolean;
+    readonly into?: LayerId;
     readonly keepHistory?: boolean;
     readonly mergeSettings?: boolean;
     // (undocumented)
     readonly mode?: 'replace' | 'merge';
+    readonly reuseLayers?: boolean;
 }
 
 // @public (undocumented)

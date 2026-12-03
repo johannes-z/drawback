@@ -248,6 +248,7 @@ export interface DefaultEditorProps {
     // (undocumented)
     readonly onLocaleChange?: (locale: string) => void;
     readonly onMount?: (view: CanvasView) => void;
+    readonly onOpenFile?: (file: File) => Promise<void>;
     // (undocumented)
     readonly onThemeChange?: (theme: ThemeSetting) => void;
     // (undocumented)
@@ -758,6 +759,7 @@ export interface MainMenuProps {
     readonly fileName?: string;
     // (undocumented)
     readonly items?: ReactNode;
+    readonly onOpenFile?: (file: File) => Promise<void>;
 }
 
 // @public (undocumented)
