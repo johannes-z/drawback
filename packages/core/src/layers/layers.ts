@@ -11,8 +11,14 @@ import {
 } from '../model/ids.js';
 import { orderKeyBetween, orderKeysBetween } from '../model/order.js';
 import type { GroupCreateInput, LayerCreateInput, LayerPatch } from '../model/record-inputs.js';
-import type { ElementRecord, JsonObject, LayerRecord, OrderKey } from '../model/types.js';
-import { remapReferences } from '../transform/transform.js';
+import type {
+  ElementRecord,
+  JsonObject,
+  JsonValue,
+  LayerRecord,
+  OrderKey,
+} from '../model/types.js';
+import { copiedConnectorProps, remapReferences } from '../transform/transform.js';
 
 /** The part of the editor this module uses. */
 type HostEditor = EditorSlice<{
@@ -423,7 +429,8 @@ export class LayerController {
             hidden: element.hidden,
             locked: element.locked,
             opacity: element.opacity,
-            props: element.props,
+            props: this.#copiedProps(element, elementMap),
+            ...(element.aspectLocked === undefined ? {} : { aspectLocked: element.aspectLocked }),
             ...(element.groupId === undefined
               ? {}
               : { groupId: groupMap.get(element.groupId) ?? element.groupId }),
@@ -451,6 +458,19 @@ export class LayerController {
     );
 
     return rootId;
+  }
+
+  #copiedProps(element: ElementRecord, idMap: ReadonlyMap<string, string>): JsonValue {
+    try {
+      return copiedConnectorProps(
+        this.#host.editor.elements.definitionOf(element.type)?.connector,
+        element,
+        idMap,
+      );
+    } catch (error) {
+      this.#host.report(error, `connector duplicate:${element.type}`);
+      return element.props;
+    }
   }
 
   #moveElements(ids: readonly ElementId[], layerId: LayerId, position: 'top' | 'bottom'): void {

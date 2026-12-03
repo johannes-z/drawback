@@ -3,6 +3,7 @@ import { applyMatrix, elementMatrix, invertMatrix } from '../geometry/matrix.js'
 import { shapeBounds } from '../geometry/shapes.js';
 import type { Box, Matrix2D, Point, Shape } from '../geometry/types.js';
 import type { ElementUpdate } from '../editor.js';
+import { elementCenter } from '../transform/math.js';
 import type { ConnectorHooks, ElementAnchor, ElementDefinition } from '../model/elements.js';
 import type { ElementId } from '../model/ids.js';
 import type { ElementRecord } from '../model/types.js';
@@ -120,10 +121,6 @@ export function elementAnchors(
       ...(direction === undefined ? {} : { direction }),
     };
   });
-}
-
-export function elementCenter(element: ElementRecord): Point {
-  return applyMatrix(elementMatrix(element), { x: element.w / 2, y: element.h / 2 });
 }
 
 /** True when the binding resolves to a point independent of the connector's other points. */

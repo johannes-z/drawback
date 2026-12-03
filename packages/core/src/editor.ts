@@ -26,10 +26,8 @@ import {
   type LayerId,
   asGroupId,
   asAssetId,
-  type AssetId,
-  type GroupId,
 } from './model/ids.js';
-import { cloneJsonObject, deepFreeze } from './model/json.js';
+import { cloneJsonObject, deepFreeze, freezeJson } from './model/json.js';
 import {
   DOCUMENT_FORMAT,
   DOCUMENT_FORMAT_VERSION,
@@ -69,7 +67,7 @@ import {
   stageOperations,
   type StageNormalizers,
 } from './tx/stage.js';
-import { RecordWriter, RECORD_LABELS, type RuntimeCreateInput } from './tx/record-writer.js';
+import { RecordWriter } from './tx/record-writer.js';
 import {
   runCommitDerivations,
   type CommitDerivation,
@@ -142,13 +140,6 @@ import { LayerController, type LayerApi } from './layers/layers.js';
 import { GroupController, type GroupsApi } from './groups/groups.js';
 import { OrderController, type OrderApi } from './order/ordering.js';
 import type {
-  AssetCreateInput,
-  AssetPatch,
-  GroupCreateInput,
-  GroupPatch,
-  LayerCreateInput,
-  LayerPatch,
-  SettingsPatch,
   TransactionAssetsApi,
   TransactionGroupsApi,
   TransactionLayersApi,
@@ -265,6 +256,10 @@ export interface ElementQuery {
   readonly type?: string;
   readonly layerId?: LayerId;
   readonly includeHidden?: boolean;
+  /**
+   * @deprecated Has no effect: `query` is a raw data API and always includes elements hidden by
+   * `core.view` (ADR 0004). Use `inRenderOrder` for permission-filtered results.
+   */
   readonly includeRestricted?: boolean;
 }
 
@@ -594,80 +589,48 @@ class TransactionDraft<Definitions extends readonly ElementDefinition[]> {
   readonly records: DraftRecordMap;
   readonly api: TransactionApi<Definitions>;
 
-  constructor(
-    initialRecords: ReadonlyMap<string, DocumentRecord>,
-    createElement: (input: RuntimeCreateInput, records: DraftRecordMap) => ElementId,
-    updateElement: (id: ElementId, patch: ElementUpdate, records: DraftRecordMap) => void,
-    deleteElement: (id: ElementId, records: DraftRecordMap) => void,
-    recordOperations: DraftRecordOperations,
-  ) {
-    this.records = new DraftRecordMap(initialRecords);
-    const records = (): DraftRecordMap => this.records;
-
-    const elements: TransactionElementsApi<Definitions> = {
-      create: (input) => createElement(input, this.records),
-      createMany: (inputs) => inputs.map((input) => createElement(input, this.records)),
-      update: (id, patch) => updateElement(id, patch, this.records),
-      delete: (id) => deleteElement(id, this.records),
-      get: (id) => {
-        const record = this.records.get(recordKey('element', id));
-        return record?.kind === 'element' ? record : undefined;
-      },
+  constructor(initialRecords: ReadonlyMap<string, DocumentRecord>, writer: RecordWriter) {
+    const records = new DraftRecordMap(initialRecords);
+    this.records = records;
+    const get = <Kind extends DocumentRecord['kind']>(kind: Kind, id: string) => {
+      const record = records.get(recordKey(kind, id));
+      return record?.kind === kind
+        ? (record as Extract<DocumentRecord, { kind: Kind }>)
+        : undefined;
     };
 
-    const layers: TransactionLayersApi = {
-      create: (input) => recordOperations.createLayer(input, records()),
-      update: (id, patch) => recordOperations.updateRecord('layer', id, patch, records()),
-      delete: (id) => recordOperations.deleteRecord('layer', id, records()),
-      get: (id) => {
-        const record = this.records.get(recordKey('layer', id));
-        return record?.kind === 'layer' ? record : undefined;
+    this.api = {
+      elements: {
+        create: (input) => writer.createElement(input, records),
+        createMany: (inputs) => inputs.map((input) => writer.createElement(input, records)),
+        update: (id, patch) => writer.updateElement(id, patch, records),
+        delete: (id) => writer.deleteElement(id, records),
+        get: (id) => get('element', id),
+      },
+      layers: {
+        create: (input) => writer.createLayer(input, records),
+        update: (id, patch) => writer.updateFields('layer', id, patch, records),
+        delete: (id) => writer.deleteRecord('layer', id, records),
+        get: (id) => get('layer', id),
+      },
+      groups: {
+        create: (input = {}) => writer.createGroup(input, records),
+        update: (id, patch) => writer.updateFields('group', id, patch, records),
+        delete: (id) => writer.deleteRecord('group', id, records),
+        get: (id) => get('group', id),
+      },
+      assets: {
+        create: (input) => writer.createAsset(input, records),
+        update: (id, patch) => writer.updateFields('asset', id, patch, records),
+        delete: (id) => writer.deleteRecord('asset', id, records),
+        get: (id) => get('asset', id),
+      },
+      settings: {
+        get: () => get('settings', SETTINGS_ID),
+        update: (patch) => writer.updateFields('settings', SETTINGS_ID, patch, records),
       },
     };
-    const groups: TransactionGroupsApi = {
-      create: (input = {}) => recordOperations.createGroup(input, records()),
-      update: (id, patch) => recordOperations.updateRecord('group', id, patch, records()),
-      delete: (id) => recordOperations.deleteRecord('group', id, records()),
-      get: (id) => {
-        const record = this.records.get(recordKey('group', id));
-        return record?.kind === 'group' ? record : undefined;
-      },
-    };
-
-    const assets: TransactionAssetsApi = {
-      create: (input) => recordOperations.createAsset(input, records()),
-      update: (id, patch) => recordOperations.updateRecord('asset', id, patch, records()),
-      delete: (id) => recordOperations.deleteRecord('asset', id, records()),
-      get: (id) => {
-        const record = this.records.get(recordKey('asset', id));
-        return record?.kind === 'asset' ? record : undefined;
-      },
-    };
-
-    const settings: TransactionSettingsApi = {
-      get: () => {
-        const record = this.records.get(recordKey('settings', SETTINGS_ID));
-        return record?.kind === 'settings' ? record : undefined;
-      },
-      update: (patch) => recordOperations.updateSettings(patch, records()),
-    };
-
-    this.api = { elements, layers, groups, assets, settings };
   }
-}
-
-interface DraftRecordOperations {
-  createLayer(input: LayerCreateInput, records: DraftRecordMap): LayerId;
-  createGroup(input: GroupCreateInput, records: DraftRecordMap): GroupId;
-  createAsset(input: AssetCreateInput, records: DraftRecordMap): AssetId;
-  updateSettings(patch: SettingsPatch, records: DraftRecordMap): void;
-  updateRecord(
-    kind: 'layer' | 'group' | 'asset',
-    id: string,
-    patch: LayerPatch | GroupPatch | AssetPatch,
-    records: DraftRecordMap,
-  ): void;
-  deleteRecord(kind: 'layer' | 'group' | 'asset', id: string, records: DraftRecordMap): void;
 }
 
 const ENFORCED_ORIGINS = new Set(['local-user', 'local-api', 'plugin', 'history']);
@@ -1287,50 +1250,36 @@ export class EditorInstance<
   #createElementApi(): ElementApi<Definitions> {
     const runtime: ElementRuntimeApi = {
       set: (id, value) => {
+        if (!this.#eventHub.isDispatching) {
+          this.#setRuntime(id, value);
+          return;
+        }
+
+        // Fail now, not in the deferred call; that call checks again.
         this.#assertActive();
 
         if (this.#records.get(recordKey('element', id))?.kind !== 'element') {
           throw new NotFoundError(`Element "${id}" does not exist.`);
         }
 
-        if (this.#eventHub.isDispatching) {
-          this.#eventHub.afterDispatch(() => this.#setRuntime(id, value));
-          return;
-        }
-
-        this.#runtimeStore.set(id, value);
-        this.#publishRuntime([id]);
+        this.#eventHub.afterDispatch(() => this.#setRuntime(id, value));
       },
       get: (id) => {
         this.#assertActive();
         return this.#runtimeStore.get(id);
       },
       delete: (id) => {
+        if (!this.#eventHub.isDispatching) {
+          return this.#deleteRuntime(id);
+        }
+
         this.#assertActive();
-
-        if (this.#eventHub.isDispatching) {
-          const existed = this.#runtimeStore.has(id);
-          this.#eventHub.afterDispatch(() => this.#deleteRuntime(id));
-          return existed;
-        }
-
-        const deleted = this.#runtimeStore.delete(id);
-
-        if (deleted) {
-          this.#publishRuntime([id]);
-        }
-
-        return deleted;
+        this.#eventHub.afterDispatch(() => this.#deleteRuntime(id));
+        return this.#runtimeStore.has(id);
       },
       invalidate: (target) => {
         this.#assertActive();
-        const ids = this.#runtimeStore.invalidate(target, this.#records);
-
-        if (this.#eventHub.isDispatching) {
-          this.#eventHub.afterDispatch(() => this.#publishRuntime(ids));
-        } else {
-          this.#publishRuntime(ids);
-        }
+        this.#publishRuntime(this.#runtimeStore.invalidate(target, this.#records));
       },
     };
 
@@ -1559,9 +1508,13 @@ export class EditorInstance<
   }
 
   #snapshotFor(actor: JsonValue | undefined, options?: ProjectionOptions): DocumentSnapshot {
-    const snapshot = this.#createSnapshot();
-    const records = sortRecords(projectRecords(this.#projectionHost(), actor, options));
-    return deepFreeze({ ...snapshot, records });
+    this.#assertActive();
+    const records = projectRecords(this.#projectionHost(), actor, options);
+    // A host transform may return records that are not deeply frozen yet.
+    return this.#createSnapshot(
+      records,
+      options?.transform === undefined ? freezeJson : deepFreeze,
+    );
   }
 
   #runCommitHooks(changeSet: ChangeSet, context: CommitContext, remote: boolean): void {
@@ -1656,44 +1609,7 @@ export class EditorInstance<
   }
 
   #createDraft(): TransactionDraft<Definitions> {
-    return new TransactionDraft(
-      this.#records,
-      (input, records) => this.#writer.createElement(input, records),
-      (id, patch, records) => this.#writer.updateElement(id, patch, records),
-      (id, records) => this.#writer.deleteElement(id, records),
-      {
-        createLayer: (input, records) => this.#writer.createLayer(input, records),
-        createGroup: (input, records) => this.#writer.createGroup(input, records),
-        createAsset: (input, records) => this.#writer.createAsset(input, records),
-        updateSettings: (patch, records) => {
-          const key = recordKey('settings', SETTINGS_ID);
-          const current = records.get(key);
-          const next: Record<string, unknown> =
-            current?.kind === 'settings' ? { ...current } : { kind: 'settings', id: SETTINGS_ID };
-
-          for (const [field, value] of Object.entries(patch)) {
-            if (field !== 'grid' && field !== 'data' && field !== 'background') {
-              throw new ValidationError(`Property "${field}" cannot be patched on settings.`);
-            }
-
-            if (value === undefined) {
-              delete next[field];
-            } else {
-              next[field] = value;
-            }
-          }
-
-          records.set(key, this.#normalizeRecord(next));
-        },
-        updateRecord: (kind, id, patch, records) =>
-          this.#writer.updateFields(kind, id, patch, records),
-        deleteRecord: (kind, id, records) => {
-          if (!records.delete(recordKey(kind, id))) {
-            throw new NotFoundError(`${RECORD_LABELS[kind]} "${id}" does not exist.`);
-          }
-        },
-      },
-    );
+    return new TransactionDraft(this.#records, this.#writer);
   }
 
   #derivationContext(
@@ -2044,16 +1960,19 @@ export class EditorInstance<
           next,
           as,
         );
-        this.#runCommitHooks(
-          appliedChangeSet,
-          {
-            origin,
-            actor: as === undefined ? this.permissions.actor() : as.actor,
-            previous,
-            next,
-          },
-          !ENFORCED_ORIGINS.has(origin.kind),
-        );
+        // A queued change set comes back through here, so its hooks run once, when it commits.
+        if (!this.#eventHub.isDispatching) {
+          this.#runCommitHooks(
+            appliedChangeSet,
+            {
+              origin,
+              actor: as === undefined ? this.permissions.actor() : as.actor,
+              previous,
+              next,
+            },
+            !ENFORCED_ORIGINS.has(origin.kind),
+          );
+        }
       }
 
       if (
@@ -2398,7 +2317,10 @@ export class EditorInstance<
     return Object.freeze({ ...snapshot, records: Object.freeze(records) });
   }
 
-  #createSnapshot(): DocumentSnapshot {
+  #createSnapshot(
+    records: Iterable<DocumentRecord> = this.#records.values(),
+    freeze: <T>(value: T) => T = freezeJson,
+  ): DocumentSnapshot {
     this.#assertActive();
 
     const snapshot: {
@@ -2412,7 +2334,7 @@ export class EditorInstance<
       format: DOCUMENT_FORMAT,
       formatVersion: DOCUMENT_FORMAT_VERSION,
       id: this.#documentId,
-      records: sortRecords([...this.#records.values()]),
+      records: sortRecords([...records]),
     };
 
     if (this.#metadata.meta !== undefined) {
@@ -2423,7 +2345,8 @@ export class EditorInstance<
       snapshot.types = this.#metadata.types;
     }
 
-    return deepFreeze(snapshot);
+    // Stored records are already deeply frozen, and freezeJson stops at them.
+    return freeze(snapshot);
   }
 
   #metadataFromSnapshot(snapshot: DocumentSnapshot): DocumentMetadata {

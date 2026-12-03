@@ -67,4 +67,54 @@ describe('ordering', () => {
     editor.elements.update(ids[0]!, { permissions: { deny: ['core.reorder'] } });
     expect(() => editor.order.bringToFront([ids[0]!])).toThrow(CapabilityError);
   });
+
+  test('render order stays sorted through random creates, deletes, restacks and layer moves', () => {
+    const { editor } = setupEditor();
+    const base = editor.layers.list()[0]?.id as LayerId;
+    const other = editor.layers.create({ name: 'Other' });
+    let seed = 7;
+    const random = (): number => {
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647;
+    };
+    const pick = () => {
+      const all = editor.elements.query();
+      return all[Math.floor(random() * all.length)]?.id;
+    };
+    const expected = () => {
+      const ranks = new Map(editor.layers.list().map((layer, index) => [layer.id, index]));
+      return [...editor.elements.query()]
+        .sort(
+          (left, right) =>
+            (ranks.get(left.layerId) ?? 0) - (ranks.get(right.layerId) ?? 0) ||
+            (left.order < right.order ? -1 : left.order > right.order ? 1 : 0) ||
+            (left.id < right.id ? -1 : 1),
+        )
+        .map((element) => element.id);
+    };
+
+    for (let step = 0; step < 300; step += 1) {
+      editor.elements.inRenderOrder();
+      const roll = random();
+      const id = pick();
+
+      if (roll < 0.35 || id === undefined) {
+        editor.elements.create({ type: 'core.rectangle', x: step, y: 0, w: 5, h: 5 });
+      } else if (roll < 0.5) {
+        editor.elements.delete(id);
+      } else if (roll < 0.6) {
+        editor.order.bringToFront([id]);
+      } else if (roll < 0.7) {
+        editor.order.sendToBack([id]);
+      } else if (roll < 0.8) {
+        editor.order.bringForward([id]);
+      } else if (roll < 0.9) {
+        editor.elements.update(id, { layerId: random() < 0.5 ? base : other });
+      } else {
+        editor.elements.update(id, { x: random() * 100 });
+      }
+
+      expect(editor.elements.inRenderOrder().map((element) => element.id)).toEqual(expected());
+    }
+  });
 });

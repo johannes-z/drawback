@@ -208,11 +208,7 @@ export class HistoryController {
       redo: () => this.#step('redo'),
       canUndo: () => this.#undoStack.length > 0,
       canRedo: () => this.#redoStack.length > 0,
-      clear: () => {
-        this.#undoStack = [];
-        this.#redoStack = [];
-        this.#publish();
-      },
+      clear: () => this.clear(),
       setLimit: (limit) => {
         if (!Number.isInteger(limit) || limit < 0) {
           throw new ValidationError('History limit must be a non-negative integer.');

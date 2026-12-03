@@ -33,6 +33,27 @@ describe('style model', () => {
     editor.dispose();
   });
 
+  test('rejects unknown style keys in transactions that also change groups', () => {
+    const editor = createEditor();
+
+    expect(() =>
+      editor.transact((transaction) => {
+        const group = transaction.groups.create({});
+        transaction.elements.create({
+          type: 'core.rectangle',
+          x: 0,
+          y: 0,
+          w: 20,
+          h: 20,
+          groupId: group,
+          style: { futureStyle: 'x' } as never,
+        });
+      }),
+    ).toThrow(ValidationError);
+    expect(editor.elements.query()).toHaveLength(0);
+    editor.dispose();
+  });
+
   test('preserves unknown keys on load and resolves tolerantly at render time', () => {
     const source = createEditor();
     const id = rectangle(source);

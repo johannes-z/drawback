@@ -91,6 +91,44 @@ describe('layer write API', () => {
     ]);
   });
 
+  test('duplicating a layer rebinds copied arrows to the copies and keeps aspect locks', () => {
+    const { editor } = setupEditor();
+    const source = editor.layers.create({ name: 'Map' });
+    const target = editor.elements.create({
+      type: 'core.rectangle',
+      layerId: source,
+      x: 0,
+      y: 0,
+      w: 50,
+      h: 50,
+      aspectLocked: true,
+    });
+    const arrow = editor.elements.create({
+      type: 'core.arrow',
+      layerId: source,
+      x: 100,
+      y: 20,
+      w: 100,
+      h: 0,
+      props: {
+        points: [
+          [0, 0],
+          [100, 0],
+        ],
+      },
+    });
+    editor.bindings.bind(arrow, 'start', { elementId: target, mode: 'element', gap: 4 });
+
+    const copy = editor.layers.duplicate(source, { withElements: true });
+    const copies = editor.elements.query({ layerId: copy });
+    const copiedTarget = copies.find((element) => element.type === 'core.rectangle');
+    const copiedArrow = copies.find((element) => element.type === 'core.arrow');
+
+    expect(copiedTarget?.aspectLocked).toBe(true);
+    expect(editor.bindings.get(copiedArrow?.id ?? arrow).start?.elementId).toBe(copiedTarget?.id);
+    expect(editor.bindings.get(arrow).start?.elementId).toBe(target);
+  });
+
   test('tracks the active layer for new elements and falls back when it becomes ineligible', () => {
     const { editor } = setupEditor();
     const base = editor.layers.list()[0]?.id as LayerId;

@@ -268,25 +268,22 @@ function Thumbnail({ id }: { readonly id: ElementId }): ReactNode {
       return undefined;
     }
 
-    let objectUrl: string | undefined;
     let cancelled = false;
     void view
       .exportImage({ ids: [id], padding: 2, scale: 0.25, background: 'transparent' })
       .then((result) => {
         if (!cancelled && result.blob !== undefined) {
-          objectUrl = URL.createObjectURL(result.blob);
-          setUrl(objectUrl);
+          setUrl(URL.createObjectURL(result.blob));
         }
       })
       .catch(() => undefined);
     return () => {
       cancelled = true;
-
-      if (objectUrl !== undefined) {
-        URL.revokeObjectURL(objectUrl);
-      }
     };
   }, [view, id, revision]);
+
+  // Revoke a URL only once its replacement shows (or on unmount), so the image never breaks.
+  useEffect(() => (url === undefined ? undefined : () => URL.revokeObjectURL(url)), [url]);
 
   return url === undefined ? (
     <span className="db-thumb" />

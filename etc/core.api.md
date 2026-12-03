@@ -2249,7 +2249,7 @@ export type ElementProps<Type extends string> = Type extends keyof ElementTypes 
 export interface ElementQuery {
     // (undocumented)
     readonly includeHidden?: boolean;
-    // (undocumented)
+    // @deprecated (undocumented)
     readonly includeRestricted?: boolean;
     // (undocumented)
     readonly layerId?: LayerId;

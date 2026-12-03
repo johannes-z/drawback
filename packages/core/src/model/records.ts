@@ -622,21 +622,20 @@ export function validateRecordChanges(
   changedKeys: Iterable<string>,
 ): void {
   const keys = [...changedKeys];
+  // Layer and group changes can break references anywhere, so check the whole collection.
+  const structural = keys.some((key) => {
+    const before = previous.get(key);
+    const after = next.get(key);
+    return (
+      before?.kind === 'layer' ||
+      before?.kind === 'group' ||
+      after?.kind === 'layer' ||
+      after?.kind === 'group'
+    );
+  });
 
-  if (
-    keys.some((key) => {
-      const before = previous.get(key);
-      const after = next.get(key);
-      return (
-        before?.kind === 'layer' ||
-        before?.kind === 'group' ||
-        after?.kind === 'layer' ||
-        after?.kind === 'group'
-      );
-    })
-  ) {
+  if (structural) {
     validateRecordCollection(next.values());
-    return;
   }
 
   for (const key of keys) {
@@ -647,6 +646,10 @@ export function validateRecordChanges(
     }
 
     rejectNewUnknownStyleKeys(previous.get(key), record);
+
+    if (structural) {
+      continue;
+    }
 
     if (next.get(recordKey('layer', record.layerId))?.kind !== 'layer') {
       throw new ValidationError(
@@ -759,8 +762,4 @@ export function asElementRecord(record: DocumentRecord): ElementRecord {
   }
 
   return record;
-}
-
-export function isJsonRecord(value: JsonValue): value is JsonObject {
-  return isObject(value);
 }

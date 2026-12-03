@@ -228,7 +228,6 @@ export const COMMAND_EVENTS: readonly EditorEventName[] = Object.freeze([
   'grid.change',
   'snapping.change',
   'style.defaults.change',
-  'viewport.change',
 ]);
 
 /** A command's state; `enabled` re-checks `canRun` after {@link COMMAND_EVENTS} or `events`. */

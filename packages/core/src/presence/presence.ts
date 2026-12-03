@@ -411,6 +411,12 @@ export class PresenceController {
           this.#syncOverlays(peerId);
         }
 
+        // The pending check was timed for the old timeout.
+        if (this.#staleFrame !== undefined) {
+          this.#host.scheduler.cancel(this.#staleFrame);
+          this.#staleFrame = undefined;
+        }
+
         this.#scheduleStaleCheck();
         return this.#remoteOptions;
       },
@@ -725,7 +731,7 @@ export class PresenceController {
       return;
     }
 
-    this.#staleFrame = this.#host.scheduler.request(() => {
+    const run = (): void => {
       this.#staleFrame = undefined;
       const now = this.#host.scheduler.now();
 
@@ -736,6 +742,22 @@ export class PresenceController {
       }
 
       this.#scheduleStaleCheck();
-    });
+    };
+    const delay = this.#host.scheduler.delay;
+
+    if (delay === undefined) {
+      this.#staleFrame = this.#host.scheduler.request(run);
+      return;
+    }
+
+    // Wake when the oldest peer could go stale instead of polling every frame.
+    let oldest = Number.POSITIVE_INFINITY;
+
+    for (const entry of this.#peers.values()) {
+      oldest = Math.min(oldest, entry.updatedAt);
+    }
+
+    const wait = oldest + timeout - this.#host.scheduler.now();
+    this.#staleFrame = delay.call(this.#host.scheduler, run, Math.max(0, wait) + 1);
   }
 }

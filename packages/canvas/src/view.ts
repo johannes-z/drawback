@@ -1294,24 +1294,28 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
 
     refresh();
   };
-  /** Repaints the elements showing an asset; types without an `assets` hook repaint everything. */
-  const assetChanged = (id: AssetId): void => {
-    const dirty = { sceneDirty: true, htmlDirty: false, overlayDirty: false };
-    const elements = editor.assets.references(id);
-
-    if (elements.length === 0 || damage.length > MAX_DAMAGE) {
+  /** Repaints just the areas of `ids` when the retained frame allows it, else everything. */
+  const elementsChanged = (ids: readonly ElementId[], dirty?: Partial<ViewState>): void => {
+    if (ids.length === 0 || damage.length > MAX_DAMAGE) {
       invalidate(dirty);
       return;
     }
 
     if (painted !== undefined && painted.elements >= RETAIN_MIN_ELEMENTS) {
-      for (const element of elements) {
-        changedArea(editor.interactions.effective(element));
+      for (const id of ids) {
+        changedArea(editor.interactions.effective(id));
       }
     }
 
     refresh(dirty);
   };
+  /** Repaints the elements showing an asset; types without an `assets` hook repaint everything. */
+  const assetChanged = (id: AssetId): void =>
+    elementsChanged(editor.assets.references(id), {
+      sceneDirty: true,
+      htmlDirty: false,
+      overlayDirty: false,
+    });
   const unsubscribe = [
     editor.events.on('plugin.change', (event) => {
       if (event.change === 'install') {
@@ -1358,7 +1362,7 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
       totalElements = Math.max(0, totalElements - 1);
       elementChanged(element);
     }),
-    editor.events.on('element.runtime', () => invalidate()),
+    editor.events.on('element.runtime', (event) => elementsChanged(event.ids)),
     editor.events.on('element.type', () => {
       pathCache = new WeakMap();
       invalidate();
@@ -1437,20 +1441,27 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
     renderers: registry,
     root,
     setOptions: (next) => {
-      if ('background' in next) {
+      // Hosts re-send every option on each render: repaint only for a change that is drawn.
+      let repaint = false;
+
+      if ('background' in next && next.background !== live.background) {
         live.background = next.background;
+        repaint = true;
       }
 
-      if ('defaultBackground' in next) {
+      if ('defaultBackground' in next && next.defaultBackground !== live.defaultBackground) {
         live.defaultBackground = next.defaultBackground;
+        repaint = true;
       }
 
-      if ('grid' in next) {
+      if ('grid' in next && next.grid !== live.grid) {
         live.grid = next.grid;
+        repaint = true;
       }
 
-      if ('theme' in next) {
+      if ('theme' in next && next.theme !== live.theme) {
         live.theme = next.theme;
+        repaint = true;
 
         for (const band of bands) {
           band.canvas.style.filter = sceneFilter();
@@ -1463,7 +1474,9 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
         live.onContextMenu = next.onContextMenu;
       }
 
-      invalidate({ sceneDirty: true, htmlDirty: false, overlayDirty: false });
+      if (repaint) {
+        invalidate({ sceneDirty: true, htmlDirty: false, overlayDirty: false });
+      }
     },
     hitTestClient,
     exportImage: (exportOptions = {}) =>

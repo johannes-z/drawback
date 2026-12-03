@@ -35,9 +35,7 @@ export function deleteLayer(editor: AnyEditor, id: LayerId, question: string): v
   const subtree = layerSubtree(editor, id);
   const filled =
     subtree.size > 1 ||
-    editor.elements
-      .query({ includeHidden: true, includeRestricted: true })
-      .some((element) => subtree.has(element.layerId));
+    editor.elements.query({ includeHidden: true }).some((element) => subtree.has(element.layerId));
 
   if (filled && typeof confirm === 'function' && !confirm(question)) {
     return;

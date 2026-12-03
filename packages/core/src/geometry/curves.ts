@@ -1,4 +1,4 @@
-import { DEFAULT_CURVE_TOLERANCE, distance, pointLineDistance, shapeSubpaths } from './shapes.js';
+import { DEFAULT_CURVE_TOLERANCE, distance, shapeSubpaths } from './shapes.js';
 
 import type { PathSegment, Point, Shape } from './types.js';
 
@@ -265,65 +265,4 @@ export function rayOutlineIntersections(
   }
 
   return hits.sort((left, right) => left - right);
-}
-
-function segmentSegmentDistance(a: Point, b: Point, c: Point, d: Point): number {
-  const denominator = (b.x - a.x) * (d.y - c.y) - (b.y - a.y) * (d.x - c.x);
-
-  if (denominator !== 0) {
-    const t = ((c.x - a.x) * (d.y - c.y) - (c.y - a.y) * (d.x - c.x)) / denominator;
-    const u = ((c.x - a.x) * (b.y - a.y) - (c.y - a.y) * (b.x - a.x)) / denominator;
-
-    if (t >= 0 && t <= 1 && u >= 0 && u <= 1) {
-      return 0;
-    }
-  }
-
-  return Math.min(
-    pointLineDistance(a, c, d),
-    pointLineDistance(b, c, d),
-    pointLineDistance(c, a, b),
-    pointLineDistance(d, a, b),
-  );
-}
-
-/** Minimum distance between a segment and a shape outline (0 when they cross). */
-export function segmentDistanceToOutline(
-  shape: Shape,
-  start: Point,
-  end: Point,
-  tolerance = DEFAULT_CURVE_TOLERANCE,
-): number {
-  let minimum = Number.POSITIVE_INFINITY;
-
-  for (const subpath of shapeSubpaths(shape, tolerance)) {
-    const points = subpath.points;
-
-    if (points.length === 1) {
-      const only = points[0];
-
-      if (only !== undefined) {
-        minimum = Math.min(minimum, pointLineDistance(only, start, end));
-      }
-    }
-
-    const count = subpath.closed ? points.length : points.length - 1;
-
-    for (let index = 0; index < count; index += 1) {
-      const a = points[index];
-      const b = points[(index + 1) % points.length];
-
-      if (a === undefined || b === undefined) {
-        continue;
-      }
-
-      minimum = Math.min(minimum, segmentSegmentDistance(start, end, a, b));
-
-      if (minimum === 0) {
-        return 0;
-      }
-    }
-  }
-
-  return minimum;
 }

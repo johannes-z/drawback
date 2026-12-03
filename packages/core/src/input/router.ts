@@ -9,6 +9,7 @@ import type { ElementRecord } from '../model/types.js';
 import type { SelectionApi, SelectionHandle } from '../selection/selection.js';
 import type { ToolController } from '../tools/tools.js';
 import { projectOnSegment } from '../geometry/curves.js';
+import { distance } from '../geometry/shapes.js';
 import type { Keymap } from './keymap.js';
 import { startHandleSession } from './handle-sessions.js';
 import type {
@@ -69,10 +70,6 @@ interface ClickRecord {
 
 const NOT_HANDLED: InputDispatchResult = Object.freeze({ handled: false });
 const HANDLED: InputDispatchResult = Object.freeze({ handled: true });
-
-function distance(left: Point, right: Point): number {
-  return Math.hypot(left.x - right.x, left.y - right.y);
-}
 
 function midpoint(left: Point, right: Point): Point {
   return { x: (left.x + right.x) / 2, y: (left.y + right.y) / 2 };

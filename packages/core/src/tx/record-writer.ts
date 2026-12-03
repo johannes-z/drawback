@@ -37,6 +37,7 @@ import type {
   GroupPatch,
   LayerCreateInput,
   LayerPatch,
+  SettingsPatch,
 } from '../model/record-inputs.js';
 
 import { DraftRecordMap, type ElementRecordStore } from '../tx/staging.js';
@@ -59,7 +60,7 @@ export interface RecordWriterDependencies {
   /** Unknown elements whose type was registered but whose props did not validate. */
   readonly unresolvedUnknown: ReadonlySet<string>;
   nextId(): string;
-  /** Extra `data` merged into every element created while set (`elements.withCreationData`). */
+  /** Extra `data` merged into every element created while set (`elements.setCreateData`). */
   createData(): JsonObject | undefined;
   materializeStyle(type: string, style: JsonObject | undefined): JsonObject | undefined;
   isKnownElement(record: ElementRecord): boolean;
@@ -174,20 +175,21 @@ export class RecordWriter {
     return id;
   }
 
+  /** Patches a layer, group, asset or the settings record (which a first patch creates). */
   updateFields(
-    kind: 'layer' | 'group' | 'asset',
+    kind: 'layer' | 'group' | 'asset' | 'settings',
     id: string,
-    patch: LayerPatch | GroupPatch | AssetPatch,
+    patch: LayerPatch | GroupPatch | AssetPatch | SettingsPatch,
     records: DraftRecordMap,
   ): void {
     const key = recordKey(kind, id);
     const current = records.get(key);
 
-    if (current?.kind !== kind) {
+    if (current?.kind !== kind && kind !== 'settings') {
       throw new NotFoundError(`${RECORD_LABELS[kind]} "${id}" does not exist.`);
     }
 
-    const next: Record<string, unknown> = { ...current };
+    const next: Record<string, unknown> = current === undefined ? { kind, id } : { ...current };
     const allowed = RECORD_PATCH_KEYS[kind];
 
     for (const [field, value] of Object.entries(patch)) {
@@ -203,6 +205,12 @@ export class RecordWriter {
     }
 
     records.set(key, normalizeRecord(next, this.#deps.definitions));
+  }
+
+  deleteRecord(kind: 'layer' | 'group' | 'asset', id: string, records: DraftRecordMap): void {
+    if (!records.delete(recordKey(kind, id))) {
+      throw new NotFoundError(`${RECORD_LABELS[kind]} "${id}" does not exist.`);
+    }
   }
 
   createElement(input: RuntimeCreateInput, records: ElementRecordStore): ElementId {

@@ -183,6 +183,7 @@ export function ScrollToContent(): ReactNode {
   const revision = useEditorValue((current) => current.document.revision, {
     events: ['document.change', 'document.load', 'permissions.change', 'layer.change'],
   });
+  // Selectors run on every event; compute O(n) bounds at most once per render instead.
   const content = useMemo(
     () => (revision >= 0 ? editor.elements.contentBounds() : undefined),
     [editor, revision],

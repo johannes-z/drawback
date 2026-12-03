@@ -384,7 +384,8 @@ export class ClipboardController {
     this.#cascade = undefined;
     const copied = payload.elements.map((element) => element.id);
     const deletable = editor.transform.eligible(copied, 'delete').map((element) => element.id);
-    const kept = copied.filter((id) => !deletable.includes(id));
+    const gone = new Set(deletable);
+    const kept = copied.filter((id) => !gone.has(id));
 
     if (deletable.length > 0) {
       editor.transform.delete(deletable, { label: 'Cut' });
@@ -420,7 +421,11 @@ export class ClipboardController {
       return { elementIds: [], skipped: [], createdAssets: [] };
     }
 
-    let payload = parseClipboardPayload(raw, this.#dependencies.normalize);
+    // Our own buffer was built from valid records: only outside input needs parsing.
+    let payload =
+      raw === this.#buffer
+        ? this.#buffer
+        : parseClipboardPayload(raw, this.#dependencies.normalize);
     const sameDocument = payload.source.documentId === editor.document.id;
     const source = options.source ?? (input === undefined ? 'internal' : 'api');
 

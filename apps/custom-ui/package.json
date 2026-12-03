@@ -8,9 +8,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@drawback/canvas": "workspace:*",
     "@drawback/core": "workspace:*",
-    "@drawback/fonts": "workspace:*",
     "@drawback/react": "workspace:*",
     "@drawback/ui": "workspace:*",
     "react": "^19.3.1",

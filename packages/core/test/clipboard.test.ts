@@ -21,6 +21,17 @@ function all(editor: AnyEditor): readonly ElementRecord[] {
 }
 
 describe('clipboard', () => {
+  test('pastes an internal copy larger than the outside clipboard limit', () => {
+    const { editor } = setupEditor();
+    const ids = Array.from({ length: 6 }, (_, index) =>
+      rect(editor, index * 50, 0, { data: { blob: 'x'.repeat(1024 * 1024) } }),
+    );
+    editor.selection.set(ids);
+    editor.clipboard.copy();
+
+    expect(editor.clipboard.paste().elementIds).toHaveLength(6);
+  });
+
   test('copy and paste regenerate ids and cascade repeated pastes', () => {
     const { editor } = setupEditor();
     const a = rect(editor, 0, 0);

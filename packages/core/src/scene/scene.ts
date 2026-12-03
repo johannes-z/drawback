@@ -14,7 +14,7 @@ import {
   transformBox,
 } from '../geometry/index.js';
 import type { Box, BoundsKind, Point, Shape } from '../geometry/types.js';
-import { NotFoundError, ValidationError, toError } from '../errors.js';
+import { ValidationError, toError } from '../errors.js';
 import type { ElementDefinition } from '../model/elements.js';
 import { asElementId, type ElementId, type LayerId } from '../model/ids.js';
 import { resolveStyle, type ElementStyleDefaults } from '../model/style.js';
@@ -85,6 +85,9 @@ const SHAPE_FIELDS = [
   'refs',
   'data',
 ] as const;
+
+/** Above this many inserts or removals in one change, sorting again beats splicing. */
+const MAX_SORTED_SPLICES = 256;
 
 export class SceneIndex {
   readonly layers = new LayerOrder();
@@ -189,6 +192,8 @@ export class SceneIndex {
       changedElements.add(id);
     }
 
+    let splices = 0;
+
     for (const id of changedElements) {
       const before = previous.get(recordKey('element', id));
       const after = next.get(recordKey('element', id));
@@ -198,7 +203,10 @@ export class SceneIndex {
       }
 
       this.#keepShape(before, after);
-      this.#keepSorted(before, after);
+
+      if (!this.#keepSorted(before, after) && ++splices > MAX_SORTED_SPLICES) {
+        this.#sorted = undefined;
+      }
 
       this.#spatial.set(id, isElementRecord(after) ? this.#boundsOf(after, 'visual') : undefined);
 
@@ -219,10 +227,6 @@ export class SceneIndex {
         this.#spatial.set(record.id, this.#boundsOf(record, 'visual'));
       }
     }
-  }
-
-  getRecord(kind: RecordKind, id: string): DocumentRecord | undefined {
-    return this.#records.get(recordKey(kind, id));
   }
 
   getElement(id: ElementId): ElementRecord | undefined {
@@ -337,28 +341,35 @@ export class SceneIndex {
     return low;
   }
 
-  #keepSorted(before: DocumentRecord | undefined, after: DocumentRecord | undefined): void {
+  /** Keeps `#sorted` current; returns false when it had to splice (each moves O(n) entries). */
+  #keepSorted(before: DocumentRecord | undefined, after: DocumentRecord | undefined): boolean {
     const sorted = this.#sorted;
 
     if (sorted === undefined) {
-      return;
+      return true;
     }
 
-    if (
-      isElementRecord(before) &&
-      isElementRecord(after) &&
-      this.layers.compareElements(before, after) === 0
-    ) {
+    if (isElementRecord(before)) {
       const index = this.#sortedIndex(sorted, before);
 
-      if (sorted[index]?.id === after.id) {
-        sorted[index] = after;
-        return;
+      if (sorted[index]?.id !== before.id) {
+        this.#sorted = undefined;
+        return true;
       }
+
+      if (isElementRecord(after) && this.layers.compareElements(before, after) === 0) {
+        sorted[index] = after;
+        return true;
+      }
+
+      sorted.splice(index, 1);
     }
 
-    // Created, deleted or restacked: sort again on the next read.
-    this.#sorted = undefined;
+    if (isElementRecord(after)) {
+      sorted.splice(this.#sortedIndex(sorted, after), 0, after);
+    }
+
+    return false;
   }
 
   hitTest(worldPoint: Point, options: HitTestOptions = {}): readonly ElementId[] {
@@ -720,16 +731,6 @@ export class SceneIndex {
   }
 }
 
-export function requireElement(scene: SceneIndex, id: ElementId): ElementRecord {
-  const element = scene.getElement(id);
-
-  if (element === undefined) {
-    throw new NotFoundError(`Element "${id}" does not exist.`);
-  }
-
-  return element;
-}
-
 export function isBoxValid(box: Box): boolean {
   return (
     Number.isFinite(box.minX) &&
@@ -739,8 +740,4 @@ export function isBoxValid(box: Box): boolean {
     box.minX <= box.maxX &&
     box.minY <= box.maxY
   );
-}
-
-export function isBoxVisible(box: Box, visibleBounds: Box): boolean {
-  return boxIntersects(box, visibleBounds);
 }

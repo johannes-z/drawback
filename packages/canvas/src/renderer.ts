@@ -1,5 +1,4 @@
 import {
-  DEFAULT_ELEMENT_STYLE,
   resolveStyle,
   type Box,
   type ElementId,
@@ -14,8 +13,6 @@ import {
   type TextApi,
   type Shape,
   type ViewportApi,
-  type ViewportState,
-  type ViewportSize,
 } from '@drawback/core';
 import type { SelectionRenderer } from './selection-renderer.js';
 import type { ExportImageOptions, ExportImageResult } from './export/export-image.js';
@@ -243,14 +240,6 @@ export interface MountCanvasOptions extends CanvasLiveOptions {
   /** Elements below this screen size draw as a stroke-colored box (default 2; `0` off). */
   readonly detailThreshold?: number;
 }
-
-export interface MountedHtmlView {
-  readonly wrapper: HTMLElement;
-  readonly handle: HtmlViewHandle;
-  readonly renderer: HtmlRenderer;
-}
-
-export const DEFAULT_RENDER_STYLE = DEFAULT_ELEMENT_STYLE;
 
 export function defineRenderer<Record extends ElementRecord = ElementRecord>(
   type: string,
@@ -483,13 +472,3 @@ function withSeed(style: ElementStyle, id: string): ElementStyle {
 const NO_ASSETS: RenderAssets = {
   image: () => ({ state: 'idle', scale: 1, width: 0, height: 0 }),
 };
-
-export function viewportStateToSize(
-  viewport: ViewportState,
-  size: ViewportSize,
-): { readonly width: number; readonly height: number } {
-  return {
-    width: size.width / viewport.zoom,
-    height: size.height / viewport.zoom,
-  };
-}
