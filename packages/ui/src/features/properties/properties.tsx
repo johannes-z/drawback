@@ -1,4 +1,10 @@
-import type { AnyEditor, ElementRecord, JsonValue, StyleKey } from '@drawback/core';
+import {
+  isImageElement,
+  type AnyEditor,
+  type ElementRecord,
+  type JsonValue,
+  type StyleKey,
+} from '@drawback/core';
 import {
   deepEqual,
   useActiveTool,
@@ -192,8 +198,9 @@ function ActionButton({
   );
 }
 
-function ElementActions({ count }: { readonly count: number }): ReactNode {
+function ElementActions({ elements }: { readonly elements: readonly ElementRecord[] }): ReactNode {
   const { t } = useUi();
+  const count = elements.length;
   return (
     <>
       <Section title={t('properties.layers')}>
@@ -331,11 +338,13 @@ function ElementActions({ count }: { readonly count: number }): ReactNode {
                 label={t('link.edit')}
               />
             )}
-            <ActionButton
-              command="core.image.crop"
-              icon="crop"
-              label={t('action.crop')}
-            />
+            {count === 1 && elements.every(isImageElement) && (
+              <ActionButton
+                command="core.image.crop"
+                icon="crop"
+                label={t('action.crop')}
+              />
+            )}
           </div>
         </div>
       </Section>
@@ -643,7 +652,7 @@ export function PropertiesPanel(): ReactNode {
             <Section title={t('properties.opacity')}>
               <OpacityField elements={selected} />
             </Section>
-            <ElementActions count={selected.length} />
+            <ElementActions elements={selected} />
             <CustomEditors
               elements={selected}
               placement="end"
