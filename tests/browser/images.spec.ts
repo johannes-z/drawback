@@ -383,3 +383,36 @@ test('an uploaded file is not downloaded again', async ({ page }) => {
   // The second editor has its own document, so nothing else requests the file.
   expect(downloads).toEqual([]);
 });
+
+test('exports draw large images at full resolution', async ({ page }) => {
+  const reds = await page.evaluate(async () => {
+    const hooks = window.__canvasPlayground!;
+    const id = hooks.editorA.transact((transaction) => {
+      const assetId = transaction.assets.create({
+        type: 'image',
+        status: 'ready',
+        src: '/samples/large.png',
+        width: 2048,
+        height: 2048,
+      });
+      return transaction.elements.create({
+        type: 'core.image',
+        x: 5000,
+        y: 5000,
+        w: 2048,
+        h: 2048,
+        props: { assetId, naturalWidth: 2048, naturalHeight: 2048 },
+      } as never);
+    });
+    const { blob } = await hooks.viewA.exportImage({ ids: [id], format: 'png', padding: 0 });
+    const bitmap = await createImageBitmap(blob!);
+    const canvas = new OffscreenCanvas(4, 1);
+    const context = canvas.getContext('2d')!;
+    // The image's red channel restarts at 0 every 256 pixels.
+    const left = Math.round((bitmap.width - 2048) / 2) + 254;
+    context.drawImage(bitmap, left, 1000, 4, 1, 0, 0, 4, 1);
+    const { data } = context.getImageData(0, 0, 4, 1);
+    return [0, 1, 2, 3].map((index) => data[index * 4] ?? -1);
+  });
+  expect(reds).toEqual([254, 255, 0, 1]);
+});

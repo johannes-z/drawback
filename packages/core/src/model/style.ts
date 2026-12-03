@@ -339,7 +339,10 @@ export function mergeStyleDefaults(
 const NO_DEFAULTS: ElementStyleDefaults = Object.freeze({});
 const NO_STYLE = Object.freeze({});
 /** Resolved styles by defaults object, then style object; both are immutable in practice. */
-const resolvedStyles = new WeakMap<object, WeakMap<object, ElementStyle>>();
+const resolvedStyles = new WeakMap<
+  object,
+  { readonly base: ElementStyle; readonly byStyle: WeakMap<object, ElementStyle> }
+>();
 
 /** Full style over `defaults`, cached per (defaults, style) pair and frozen: never mutate. */
 export function resolveStyle(
@@ -347,45 +350,39 @@ export function resolveStyle(
   defaults: ElementStyleDefaults = NO_DEFAULTS,
 ): ElementStyle {
   const styleKey: object = element.style ?? NO_STYLE;
-  let byStyle = resolvedStyles.get(defaults);
+  let cache = resolvedStyles.get(defaults);
 
-  if (byStyle === undefined) {
-    byStyle = new WeakMap();
-    resolvedStyles.set(defaults, byStyle);
+  if (cache === undefined) {
+    cache = { base: mergeStyleDefaults(defaults), byStyle: new WeakMap() };
+    resolvedStyles.set(defaults, cache);
   }
 
-  let resolved = byStyle.get(styleKey);
+  let resolved = cache.byStyle.get(styleKey);
 
   if (resolved === undefined) {
-    resolved = Object.freeze(computeStyle(element, defaults));
-    byStyle.set(styleKey, resolved);
+    resolved = computeStyle(element.style, cache.base);
+    cache.byStyle.set(styleKey, resolved);
   }
 
   return resolved;
 }
 
-function computeStyle(
-  element: Pick<ElementRecord, 'style'>,
-  defaults: ElementStyleDefaults,
-): ElementStyle {
-  const base = mergeStyleDefaults(defaults);
-  const style = element.style;
-
+function computeStyle(style: ElementRecord['style'], base: ElementStyle): ElementStyle {
   if (style === undefined) {
     return base;
   }
 
   const result: Record<string, unknown> = { ...base };
 
-  for (const key of STYLE_KEYS) {
-    const value = pickValid(style, key);
+  for (const key of Object.keys(style)) {
+    const value = isStyleKey(key) ? pickValid(style, key) : undefined;
 
     if (value !== undefined) {
       result[key] = value;
     }
   }
 
-  return result as unknown as ElementStyle;
+  return Object.freeze(result) as unknown as ElementStyle;
 }
 
 export function randomStyleSeed(): number {

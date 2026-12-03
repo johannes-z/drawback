@@ -725,7 +725,7 @@ export class EditorInstance<
   readonly #writer: RecordWriter;
   readonly #pluginController: PluginController;
   readonly #stageNormalizers: StageNormalizers = {
-    existing: (record) => this.#writer.normalizeExisting(record),
+    existing: (record, base) => this.#writer.normalizeExisting(record, base),
     isKnown: (record) => this.#isKnownElement(record),
   };
   /** Steps run on every local commit, in order (see `tx/derivation.ts`). */
@@ -1937,8 +1937,8 @@ export class EditorInstance<
       this.#oldestRetainedRevision = lastRemoved?.revision ?? this.#oldestRetainedRevision;
     }
 
-    const event = deepFreeze({ changeSet, revision: this.#revisionValue });
-    const transactionEvent = deepFreeze({ ...event, ...info });
+    const event = Object.freeze({ changeSet, revision: this.#revisionValue });
+    const transactionEvent = Object.freeze({ ...event, ...info });
     const elementEventListeners = new Set(
       (['element.create', 'element.update', 'element.delete'] as const).filter((name) =>
         this.#eventHub.hasListeners(name),

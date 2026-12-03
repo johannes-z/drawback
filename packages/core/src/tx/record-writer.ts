@@ -9,10 +9,11 @@ import {
   type AssetId,
   type GroupId,
 } from '../model/ids.js';
-import { cloneJsonObject, cloneJsonPatchObject } from '../model/json.js';
+import { cloneJsonPatchObject } from '../model/json.js';
 import {
   asElementRecord,
   createDefaultLayer,
+  normalizeClonedRecord,
   normalizeRecord,
   recordKey,
 } from '../model/records.js';
@@ -24,6 +25,7 @@ import type {
   DocumentRecord,
   ElementRecord,
   JsonObject,
+  JsonValue,
   LayerRecord,
   OrderKey,
 } from '../model/types.js';
@@ -289,7 +291,9 @@ export class RecordWriter {
     const patchValues = cloneJsonPatchObject(patch, `element "${id}" update`);
     const known = this.#deps.isKnownElement(current);
     const allowed = known ? ELEMENT_PATCH_KEYS : UNKNOWN_ELEMENT_PATCH_KEYS;
-    const rawRecord: Record<string, unknown> = { ...current };
+    const rawRecord: Record<string, JsonValue> = {
+      ...(current as unknown as JsonObject),
+    };
 
     for (const [field, value] of Object.entries(patchValues)) {
       if (!allowed.has(field)) {
@@ -303,7 +307,7 @@ export class RecordWriter {
       }
     }
 
-    const updated = asElementRecord(this.normalizeExisting(rawRecord));
+    const updated = asElementRecord(this.normalizeExisting(rawRecord, current));
     records.set(key, updated);
   }
 
@@ -369,22 +373,21 @@ export class RecordWriter {
     return next;
   }
 
-  normalizeExisting(record: unknown): DocumentRecord {
-    const safeRecord = cloneJsonObject(record, 'record');
-    const id = safeRecord.id;
-    const type = safeRecord.type;
+  /** Normalizes cloned values; `base` is the record they replace. */
+  normalizeExisting(record: JsonObject, base?: DocumentRecord): DocumentRecord {
+    const { id, type } = record;
 
     if (
-      safeRecord.kind === 'element' &&
+      record.kind === 'element' &&
       typeof id === 'string' &&
       typeof type === 'string' &&
       this.#deps.unresolvedUnknown.has(recordKey('element', id))
     ) {
       const definitions = new Map(this.#deps.definitions);
       definitions.delete(type);
-      return normalizeRecord(safeRecord, definitions);
+      return normalizeClonedRecord(record, definitions, base);
     }
 
-    return normalizeRecord(safeRecord, this.#deps.definitions);
+    return normalizeClonedRecord(record, this.#deps.definitions, base);
   }
 }

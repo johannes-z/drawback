@@ -1,4 +1,4 @@
-export type LevelSource = ImageBitmap | HTMLCanvasElement | OffscreenCanvas;
+export type LevelSource = ImageBitmap | HTMLCanvasElement;
 
 export interface LevelRequest {
   /** Screen pixels the image covers. */
@@ -22,10 +22,10 @@ export interface ImageDecoder {
 }
 
 const MIN_LEVEL_SIZE = 256;
-/** Pixels that can be handed to the GPU in one frame without a visible hitch. */
+/** Copied at once without a visible hitch. A power of two, so shrunk tiles meet on whole pixels. */
 const TILE_SIZE = 1024;
-const MAX_UNTILED_PIXELS = 8_000_000;
-const TILES_PER_FRAME = 4;
+/** Images up to this size are drawn as decoded. */
+const MAX_UNTILED_PIXELS = 2 * TILE_SIZE * TILE_SIZE;
 
 /** Largest power of two by which the image can shrink and still cover `request`. */
 export function levelFactor(width: number, height: number, request: LevelRequest): number {
@@ -41,116 +41,110 @@ export function levelFactor(width: number, height: number, request: LevelRequest
   return factor;
 }
 
-interface Tile {
-  readonly x: number;
-  readonly y: number;
-  readonly bitmap: ImageBitmap;
-}
-
-interface WorkerResult {
-  readonly id: number;
-  readonly error?: string;
-  readonly factor: number;
-  readonly width: number;
-  readonly height: number;
-  readonly size: readonly [number, number];
-  readonly tiles: readonly Tile[];
-}
-
-/** Runs in the worker; self-contained, as only its source text gets there. */
-const WORKER_SOURCE = `
-const levelFactor = (width, height, request) => {
-  let factor = 1;
-  while (
-    width / (factor * 2) >= Math.max(request.width, ${MIN_LEVEL_SIZE}) &&
-    height / (factor * 2) >= Math.max(request.height, ${MIN_LEVEL_SIZE})
-  ) factor *= 2;
-  return factor;
-};
-onmessage = async ({ data: { id, blob, request, tiled } }) => {
-  try {
-    let bitmap = await createImageBitmap(blob);
-    const { width, height } = bitmap;
-    const factor = levelFactor(width, height, request);
-    if (factor > 1) {
-      const canvas = new OffscreenCanvas(Math.ceil(width / factor), Math.ceil(height / factor));
-      const context = canvas.getContext('2d');
-      context.imageSmoothingQuality = 'high';
-      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-      bitmap.close();
-      bitmap = canvas.transferToImageBitmap();
-    }
-    const size = [bitmap.width, bitmap.height];
-    const tiles = [];
-    if (tiled && size[0] * size[1] > ${MAX_UNTILED_PIXELS}) {
-      for (let y = 0; y < size[1]; y += ${TILE_SIZE}) {
-        for (let x = 0; x < size[0]; x += ${TILE_SIZE}) {
-          tiles.push({ x, y, bitmap: await createImageBitmap(
-            bitmap, x, y, Math.min(${TILE_SIZE}, size[0] - x), Math.min(${TILE_SIZE}, size[1] - y),
-          ) });
-        }
-      }
-      bitmap.close();
-    } else {
-      tiles.push({ x: 0, y: 0, bitmap });
-    }
-    postMessage({ id, factor, width, height, size, tiles }, tiles.map((tile) => tile.bitmap));
-  } catch (error) {
-    postMessage({ id, error: String(error) });
-  }
-};`;
-
 /**
- * Decodes and shrinks images off the main thread: in a worker, or through an image element in
- * Firefox, which decodes bitmaps on the main thread even for workers. Without workers (for example
- * under a strict content security policy) the main thread does it.
+ * Decodes and shrinks images without blocking the page. Browsers decode in the background; large
+ * results are then copied tile by tile, as handling one at once takes about 100 ms. Firefox decodes
+ * bitmaps on the main thread, but image elements in the background. WebKit may decode either on the
+ * main thread, so it gets one image at a time.
  */
 export function createImageDecoder(document: Document): ImageDecoder {
-  const window = document.defaultView;
-  const navigator = window?.navigator;
-  const firefox = navigator?.userAgent.includes('Firefox/') === true;
-  // Other browsers limit canvas sizes too tightly to assemble large images from tiles.
-  const tiled = navigator !== undefined && 'userAgentData' in navigator;
-  const waiting = new Map<
-    number,
-    { resolve(result: WorkerResult): void; reject(error: Error): void }
-  >();
-  let worker: Worker | undefined;
-  let workerFailed =
-    firefox || typeof Worker !== 'function' || typeof OffscreenCanvas !== 'function';
+  const userAgent = document.defaultView?.navigator.userAgent ?? '';
+  const chromium = userAgent.includes('Chrome/');
+  const webkit = !chromium && userAgent.includes('AppleWebKit/');
   let disposed = false;
-  let nextId = 0;
+  /** Copies run one after another; several at once would add up to long frames. */
+  let copying: Promise<unknown> = Promise.resolve();
 
-  const shrink = (source: CanvasImageSource, width: number, height: number): HTMLCanvasElement => {
+  const enqueue = <T>(task: () => Promise<T>): Promise<T> => {
+    const result = copying.then(task);
+    copying = result.catch(() => undefined);
+    return result;
+  };
+
+  const assertActive = (): void => {
+    if (disposed) {
+      throw new Error('The image decoder is disposed.');
+    }
+  };
+
+  const canvasFor = (
+    width: number,
+    height: number,
+    settings?: CanvasRenderingContext2DSettings,
+  ): { readonly canvas: HTMLCanvasElement; readonly context: CanvasRenderingContext2D } => {
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
-    const context = canvas.getContext('2d');
+    const context = canvas.getContext('2d', settings);
 
     if (context === null) {
       throw new Error('Canvas 2D contexts are unavailable.');
     }
 
     context.imageSmoothingQuality = 'high';
-    context.drawImage(source, 0, 0, width, height);
+    return { canvas, context };
+  };
+
+  const copyTiles = async (
+    source: ImageBitmap | HTMLImageElement,
+    width: number,
+    height: number,
+    factor: number,
+  ): Promise<HTMLCanvasElement> => {
+    const { canvas, context } = canvasFor(
+      Math.ceil(width / factor),
+      Math.ceil(height / factor),
+      // Shrinking in memory spares the GPU the full-size tiles. WebKit stalls on large GPU canvases.
+      { willReadFrequently: factor > 1 || webkit },
+    );
+
+    if (factor === 1) {
+      // Nothing is scaled, yet WebKit takes ten times as long with high quality.
+      context.imageSmoothingQuality = 'low';
+    }
+
+    for (let y = 0; y < height; y += TILE_SIZE) {
+      for (let x = 0; x < width; x += TILE_SIZE) {
+        const size = [Math.min(TILE_SIZE, width - x), Math.min(TILE_SIZE, height - y)] as const;
+        const target = [x / factor, y / factor, size[0] / factor, size[1] / factor] as const;
+
+        if (webkit) {
+          context.drawImage(source, x, y, ...size, ...target);
+        } else {
+          const tile = await createImageBitmap(source, x, y, ...size);
+          context.drawImage(tile, ...target);
+          tile.close();
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, 4));
+        assertActive();
+      }
+    }
+
     return canvas;
   };
 
-  const onMainThread = async (blob: Blob, request: LevelRequest): Promise<DecodedLevel> => {
-    if (!firefox && typeof createImageBitmap === 'function') {
-      const bitmap = await createImageBitmap(blob);
-      const { width, height } = bitmap;
-      const factor = levelFactor(width, height, request);
+  const decodeBitmap = async (blob: Blob, request: LevelRequest): Promise<DecodedLevel> => {
+    const bitmap = await createImageBitmap(blob);
+    const { width, height } = bitmap;
+    const factor = levelFactor(width, height, request);
 
-      if (factor === 1) {
-        return { source: bitmap, factor, width, height };
-      }
-
-      const source = shrink(bitmap, Math.ceil(width / factor), Math.ceil(height / factor));
-      bitmap.close();
-      return { source, factor, width, height };
+    if (factor === 1 && width * height <= MAX_UNTILED_PIXELS) {
+      return { source: bitmap, factor, width, height };
     }
 
+    try {
+      const source = await enqueue(async () => {
+        assertActive();
+        return copyTiles(bitmap, width, height, factor);
+      });
+      return { source, factor, width, height };
+    } finally {
+      bitmap.close();
+    }
+  };
+
+  const decodeElement = async (blob: Blob, request: LevelRequest): Promise<DecodedLevel> => {
     const url = URL.createObjectURL(blob);
 
     try {
@@ -159,117 +153,41 @@ export function createImageDecoder(document: Document): ImageDecoder {
       await image.decode();
       const { naturalWidth: width, naturalHeight: height } = image;
       const factor = levelFactor(width, height, request);
+
+      if (webkit && (factor > 1 || width * height > MAX_UNTILED_PIXELS)) {
+        return { source: await copyTiles(image, width, height, factor), factor, width, height };
+      }
+
       // At full size, Firefox hands over a bitmap faster than a canvas.
-      const source =
-        factor === 1
-          ? await createImageBitmap(image)
-          : shrink(image, Math.ceil(width / factor), Math.ceil(height / factor));
-      return { source, factor, width, height };
+      if (factor === 1) {
+        return { source: await createImageBitmap(image), factor, width, height };
+      }
+
+      const { canvas, context } = canvasFor(Math.ceil(width / factor), Math.ceil(height / factor));
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      return { source: canvas, factor, width, height };
     } finally {
       URL.revokeObjectURL(url);
     }
   };
 
-  const stopWorker = (): void => {
-    worker?.terminate();
-    worker = undefined;
-    workerFailed = true;
-
-    for (const { reject } of waiting.values()) {
-      reject(new Error('The image worker stopped.'));
-    }
-
-    waiting.clear();
-  };
-
-  const startWorker = (): Worker | undefined => {
-    if (workerFailed || worker !== undefined) {
-      return worker;
-    }
-
-    const url = URL.createObjectURL(new Blob([WORKER_SOURCE], { type: 'text/javascript' }));
-
-    try {
-      worker = new Worker(url);
-      worker.onerror = stopWorker;
-      worker.onmessage = ({ data }: MessageEvent<WorkerResult>) => {
-        const request = waiting.get(data.id);
-        waiting.delete(data.id);
-
-        if (data.error === undefined) {
-          request?.resolve(data);
-        } else {
-          request?.reject(new Error(data.error));
-        }
-      };
-    } catch {
-      workerFailed = true;
-    }
-
-    // The worker has fetched its script by the time it answers or fails.
-    window?.setTimeout(() => URL.revokeObjectURL(url), 10_000);
-    return worker;
-  };
-
-  /** Uploads a large image over several frames. */
-  const assemble = async (result: WorkerResult): Promise<LevelSource> => {
-    const [first] = result.tiles;
-
-    if (result.tiles.length === 1 && first !== undefined) {
-      return first.bitmap;
-    }
-
-    const canvas = document.createElement('canvas');
-    [canvas.width, canvas.height] = result.size;
-    const context = canvas.getContext('2d');
-
-    for (const [index, tile] of result.tiles.entries()) {
-      context?.drawImage(tile.bitmap, tile.x, tile.y);
-      tile.bitmap.close();
-
-      if (index % TILES_PER_FRAME === TILES_PER_FRAME - 1) {
-        await new Promise((resolve) => setTimeout(resolve, 16));
-      }
-    }
-
-    return canvas;
-  };
-
   return {
     async decode(blob, request) {
-      if (disposed) {
-        throw new Error('The image decoder is disposed.');
+      assertActive();
+
+      if (chromium) {
+        return decodeBitmap(blob, request);
       }
 
-      const target = startWorker();
-
-      if (target === undefined) {
-        return onMainThread(blob, request);
-      }
-
-      nextId += 1;
-      const id = nextId;
-      let result: WorkerResult;
-
-      try {
-        result = await new Promise<WorkerResult>((resolve, reject) => {
-          waiting.set(id, { resolve, reject });
-          target.postMessage({ id, blob, request, tiled });
-        });
-      } catch (error) {
-        if (workerFailed && !disposed) {
-          return onMainThread(blob, request);
-        }
-
-        throw error;
-      }
-
-      const { factor, width, height } = result;
-      return { source: await assemble(result), factor, width, height };
+      return webkit
+        ? enqueue(async () => {
+            assertActive();
+            return decodeElement(blob, request);
+          })
+        : decodeElement(blob, request);
     },
     dispose() {
       disposed = true;
-      stopWorker();
     },
   };
 }

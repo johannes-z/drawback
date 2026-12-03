@@ -1,5 +1,12 @@
 import { orderKeysBetween, toError } from '@drawback/core';
-import type { AnyEditor, EditorEventName, ElementId, LayerId } from '@drawback/core';
+import type {
+  AnyEditor,
+  DocumentChangeEvent,
+  EditorEventMap,
+  EditorEventName,
+  ElementId,
+  LayerId,
+} from '@drawback/core';
 import { useCanvasView, useEditor, useEditorValue, useSelection } from '@drawback/react';
 import {
   useCallback,
@@ -34,15 +41,30 @@ const INDENT = 14;
 const TOGGLE_SIZE = 16;
 const TREE_PADDING = 6;
 const END_KEY = 'end';
-const TREE_EVENTS = [
-  'document.change',
-  'document.load',
-  'layer.change',
-  'layer.active',
-  'group.change',
-  'permissions.change',
-  'mode.change',
-] as const;
+const TREE_EVENTS = ['document.load', 'layer.active', 'mode.change'] as const;
+
+/** Element fields the rows do not show; moving and recoloring elements keeps the tree. */
+const FIELDS_OUTSIDE_TREE: ReadonlySet<string> = new Set([
+  'x',
+  'y',
+  'w',
+  'h',
+  'rotation',
+  'flipX',
+  'flipY',
+  'opacity',
+  'style',
+]);
+
+const changesTree = ({ changeSet }: DocumentChangeEvent): boolean =>
+  changeSet.ops.some(
+    (operation) =>
+      operation.op !== 'patch' ||
+      operation.kind !== 'element' ||
+      Object.keys(operation.set).some(
+        (path) => !FIELDS_OUTSIDE_TREE.has(path.split('.', 1)[0] ?? path),
+      ),
+  );
 
 type DropZone = 'above' | 'below' | 'inside';
 
@@ -95,16 +117,25 @@ function rename(editor: AnyEditor, row: TreeRow, name: string): void {
   }
 }
 
-/** Counts an editor event; components that read it re-render each time the event fires. */
-function useEventCount(editor: AnyEditor, name: EditorEventName): number {
+/**
+ * Counts an editor event that passes `filter` (a constant); components that read it re-render each
+ * time.
+ */
+function useEventCount<Name extends EditorEventName>(
+  editor: AnyEditor,
+  name: Name,
+  filter?: (event: EditorEventMap[Name]) => boolean,
+): number {
   const count = useRef(0);
   const subscribe = useCallback(
     (notify: () => void) =>
-      editor.events.on(name, () => {
-        count.current += 1;
-        notify();
+      editor.events.on(name, (event) => {
+        if (filter === undefined || filter(event)) {
+          count.current += 1;
+          notify();
+        }
       }),
-    [editor, name],
+    [editor, name, filter],
   );
   const read = useCallback(() => count.current, []);
   return useSyncExternalStore(subscribe, read, read);
@@ -281,11 +312,12 @@ export function LayersPanel({ thumbnails = false, onClose }: LayersPanelProps): 
   const selected = useMemo(() => new Set<string>(selection), [selection]);
   // Permission changes (a new resolver or actor) re-render rows: hide and lock depend on them.
   const permissionGeneration = useEventCount(editor, 'permissions.change');
+  const treeGeneration = useEventCount(editor, 'document.change', changesTree);
+  const loadGeneration = useEventCount(editor, 'document.load');
   const revision = `${useEditorValue(
-    (current) =>
-      `${current.document.revision}:${current.modes.current()}:${current.layers.active()}`,
+    (current) => `${current.modes.current()}:${current.layers.active()}`,
     { events: TREE_EVENTS },
-  )}:${permissionGeneration}`;
+  )}:${treeGeneration}:${loadGeneration}:${permissionGeneration}`;
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [query, setQuery] = useState('');

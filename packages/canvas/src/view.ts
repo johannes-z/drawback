@@ -60,6 +60,7 @@ import { exportImage } from './export/export-image.js';
 import { createFilePicker } from './input/transfer.js';
 import { attachClipboard } from './clipboard/system-clipboard.js';
 import { createPaintResources } from './style/paint.js';
+import { stretchRoughPaths } from './style/rough.js';
 import { defaultSelectionRenderer } from './selection-renderer.js';
 import {
   builtinOverlayRenderers,
@@ -67,6 +68,8 @@ import {
   type OverlayRenderer,
 } from './overlays/overlay-renderers.js';
 
+/** With this many elements in a gesture, their sketchy outlines are stretched until it ends. */
+const STRETCH_MIN_ELEMENTS = 200;
 const OVERLAY_BANDS = ['below-selection', 'selection', 'above', 'top'] as const;
 
 interface SceneBand {
@@ -100,6 +103,11 @@ const MAX_DAMAGE = 10_000;
 /** Share of the canvas above which redrawing everything is no more work. */
 const MAX_REPAINT_SHARE = 0.7;
 
+/** With at least this many, that redraw is spread over several frames. */
+const SLICE_MIN_ELEMENTS = 1_000;
+/** Drawing time per frame of a spread redraw. */
+const SLICE_MS = 6;
+
 /** What the scene canvas shows. */
 interface PaintedFrame {
   readonly camera: ViewportState;
@@ -109,6 +117,12 @@ interface PaintedFrame {
   readonly marked: ReadonlySet<ElementId>;
   /** Camera of the copied frame that zooming scales. */
   readonly scaledFrom?: ViewportState;
+}
+
+/** Switches a context from CSS pixels to world units. */
+function toWorld(context: CanvasRenderingContext2D, camera: ViewportState): void {
+  const { x, y, zoom } = camera;
+  context.transform(zoom, 0, 0, zoom, -x * zoom, -y * zoom);
 }
 
 function setCanvasStyle(canvas: HTMLCanvasElement, zIndex: number): void {
@@ -257,6 +271,7 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
   let damage: Box[] = [];
   let zoomSource: HTMLCanvasElement | undefined;
   let settleTimer: number | undefined;
+  let settleFrame: number | undefined;
   let totalElements = editor.elements.query({ includeHidden: true }).length;
   let lastStats: CanvasStats = {
     frameTimeMs: 0,
@@ -321,12 +336,21 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
     void editor.fonts.load(family).finally(() => requestedFonts.delete(family));
   };
 
+  let stretchPreviews = false;
   const getRenderContext = (
     element: ElementRecord,
     geometry = editor.elements.geometry(element.id),
   ): RenderContext | undefined => {
     if (geometry === undefined) {
       return undefined;
+    }
+
+    if (stretchPreviews) {
+      const committed = editor.elements.geometry(element.id)?.shape;
+
+      if (committed !== undefined && committed !== geometry.shape) {
+        stretchRoughPaths(committed, geometry.shape);
+      }
     }
 
     let path = pathCache.get(geometry.shape);
@@ -350,8 +374,10 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
     );
   };
 
-  const effectiveElements = (worldBounds: Box): readonly ElementRecord[] => {
-    const previewed = editor.interactions.rendered();
+  const effectiveElements = (
+    worldBounds: Box,
+    previewed: readonly ElementRecord[],
+  ): readonly ElementRecord[] => {
     const committed = editor.elements.intersecting(worldBounds, {
       order: 'render',
       test: 'bounds',
@@ -714,6 +740,51 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
     return true;
   };
 
+  /** Draws single elements, as boxes when tiny; the result says whether anything was drawn. */
+  const elementDrawer = (
+    camera: ViewportState,
+  ): ((target: CanvasRenderingContext2D, element: ElementRecord) => boolean) => {
+    const marked = new Set(editor.interactions.marked());
+    const dependencies: DrawElementDependencies = {
+      editor,
+      renderers,
+      renderContext: (record, geometry) => getRenderContext(record, geometry),
+      fallbackRenderer: options.fallbackRenderer,
+      reportError,
+      requestFont,
+      opacity: (record) => (marked.has(record.id) ? MARKED_OPACITY : 1),
+      // Clip to the frame as previewed, so children stay clipped while it is dragged.
+      frameOf: (record) =>
+        frameOfElement(editor, record, (id) => editor.interactions.effective(id)),
+    };
+    return (target, element) =>
+      (detailThreshold > 0 && drawAsBox(target, element, camera.zoom)) ||
+      drawElement(target, element, dependencies);
+  };
+
+  const paintBackground = (context: CanvasRenderingContext2D, camera: ViewportState): void => {
+    const background =
+      live.background ?? editor.document.background() ?? live.defaultBackground ?? '#ffffff';
+
+    if (background !== 'transparent' || !transparentView) {
+      context.fillStyle = background === 'transparent' ? '#ffffff' : background;
+      context.fillRect(0, 0, cssWidth, cssHeight);
+    }
+
+    if (live.grid !== false && editor.grid.visible()) {
+      context.save();
+      toWorld(context, camera);
+
+      try {
+        drawGrid(context, editor.grid.get(), editor.viewport.visibleBounds(), camera.zoom);
+      } catch (error) {
+        reportError(error, 'render:grid');
+      }
+
+      context.restore();
+    }
+  };
+
   const renderScene = (elements: readonly ElementRecord[], camera: ViewportState): number => {
     const used = plan.canvasZ.length;
 
@@ -730,60 +801,19 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
       band.canvas.style.zIndex = String(plan.canvasZ[index] ?? 1);
     }
 
-    const context = sceneContext;
-    const background =
-      live.background ?? editor.document.background() ?? live.defaultBackground ?? '#ffffff';
-
-    if (background !== 'transparent' || !transparentView) {
-      context.fillStyle = background === 'transparent' ? '#ffffff' : background;
-      context.fillRect(0, 0, cssWidth, cssHeight);
-    }
+    paintBackground(sceneContext, camera);
 
     for (let index = 0; index < used; index += 1) {
       const band = bandAt(index).context;
       band.save();
-      band.transform(
-        camera.zoom,
-        0,
-        0,
-        camera.zoom,
-        -camera.x * camera.zoom,
-        -camera.y * camera.zoom,
-      );
+      toWorld(band, camera);
     }
 
-    if (live.grid !== false && editor.grid.visible()) {
-      try {
-        drawGrid(context, editor.grid.get(), editor.viewport.visibleBounds(), camera.zoom);
-      } catch (error) {
-        reportError(error, 'render:grid');
-      }
-    }
-
+    const draw = elementDrawer(camera);
     let drawn = 0;
-    const marked = new Set(editor.interactions.marked());
-    const dependencies: DrawElementDependencies = {
-      editor,
-      renderers,
-      renderContext: (record, geometry) => getRenderContext(record, geometry),
-      fallbackRenderer: options.fallbackRenderer,
-      reportError,
-      requestFont,
-      opacity: (record) => (marked.has(record.id) ? MARKED_OPACITY : 1),
-      // Clip to the frame as previewed, so children stay clipped while it is dragged.
-      frameOf: (record) =>
-        frameOfElement(editor, record, (id) => editor.interactions.effective(id)),
-    };
 
     for (const element of elements) {
-      const target = bandAt(plan.canvasBand.get(element.id) ?? 0).context;
-
-      if (detailThreshold > 0 && drawAsBox(target, element, camera.zoom)) {
-        drawn += 1;
-        continue;
-      }
-
-      if (drawElement(target, element, dependencies)) {
+      if (draw(bandAt(plan.canvasBand.get(element.id) ?? 0).context, element)) {
         drawn += 1;
       }
     }
@@ -795,8 +825,12 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
     return drawn;
   };
 
-  const elementsIn = (box: Box, camera: ViewportState): readonly ElementRecord[] =>
-    effectiveElements(expandBox(box, CULL_MARGIN_SCREEN / camera.zoom));
+  const elementsIn = (
+    box: Box,
+    camera: ViewportState,
+    previewed: readonly ElementRecord[],
+  ): readonly ElementRecord[] =>
+    effectiveElements(expandBox(box, CULL_MARGIN_SCREEN / camera.zoom), previewed);
 
   /** Everything an element may have drawn, including ink outside its bounds. */
   const inkBounds = (element: ElementRecord, zoom: number): Box =>
@@ -840,15 +874,79 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
     }
   };
 
-  const previewsById = (): PaintedFrame['previews'] =>
-    new Map(editor.interactions.rendered().map((element) => [element.id, element]));
+  const byId = (elements: readonly ElementRecord[]): PaintedFrame['previews'] =>
+    new Map(elements.map((element) => [element.id, element]));
+
+  /**
+   * Redraws the whole scene beside the visible one over several frames, then swaps it in. Any
+   * change in between drops it; the change schedules the next one.
+   */
+  const settleInSlices = (): void => {
+    const camera = editor.viewport.get();
+    const previewed = editor.interactions.rendered();
+    const marked = new Set(editor.interactions.marked());
+    const elements = elementsIn(editor.viewport.visibleBounds(), camera, previewed);
+    const canvas = document.createElement('canvas');
+    canvas.width = sceneCanvas.width;
+    canvas.height = sceneCanvas.height;
+    const context = canvas.getContext('2d');
+
+    if (context === null) {
+      return;
+    }
+
+    imageCache.beginFrame();
+    context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    paintBackground(context, camera);
+    toWorld(context, camera);
+    const draw = elementDrawer(camera);
+    let next = 0;
+    let drawn = 0;
+    const slice = (): void => {
+      settleFrame = undefined;
+
+      if (state.sceneDirty) {
+        return;
+      }
+
+      const end = window.performance.now() + SLICE_MS;
+
+      while (next < elements.length && window.performance.now() < end) {
+        drawn += draw(context, elements[next] as ElementRecord) ? 1 : 0;
+        next += 1;
+      }
+
+      if (next < elements.length) {
+        settleFrame = window.requestAnimationFrame(slice);
+        return;
+      }
+
+      copyFrame(sceneContext, canvas, { scale: 1, x: 0, y: 0 });
+      // Frees the pixels without waiting for garbage collection.
+      canvas.width = 0;
+      painted = { camera, elements: drawn, previews: byId(previewed), marked };
+    };
+    slice();
+  };
+
+  const cancelSettling = (): void => {
+    window.clearTimeout(settleTimer);
+
+    if (settleFrame !== undefined) {
+      window.cancelAnimationFrame(settleFrame);
+      settleFrame = undefined;
+    }
+  };
 
   const settleLater = (): void => {
-    window.clearTimeout(settleTimer);
-    settleTimer = window.setTimeout(
-      () => invalidate({ sceneDirty: true, htmlDirty: false, overlayDirty: false }),
-      SETTLE_MS,
-    );
+    cancelSettling();
+    settleTimer = window.setTimeout(() => {
+      if (painted !== undefined && painted.elements >= SLICE_MIN_ELEMENTS) {
+        settleInSlices();
+      } else {
+        invalidate({ sceneDirty: true, htmlDirty: false, overlayDirty: false });
+      }
+    }, SETTLE_MS);
   };
 
   /** Copies `source` onto the scene canvas, moved and scaled. */
@@ -874,7 +972,7 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
    * Paints only what changed since the last frame. Returns the number of elements drawn, or
    * `undefined` when the whole scene must be painted.
    */
-  const renderChanges = (): number | undefined => {
+  const renderChanges = (previewed: readonly ElementRecord[]): number | undefined => {
     const frame = painted;
 
     if (frame === undefined || frame.elements < RETAIN_MIN_ELEMENTS || plan !== SINGLE_BAND) {
@@ -883,7 +981,7 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
 
     const camera = editor.viewport.get();
     const size = { width: sceneCanvas.width, height: sceneCanvas.height };
-    const previews = previewsById();
+    const previews = byId(previewed);
     const marked = new Set(editor.interactions.marked());
     collectPreviewDamage(frame, previews, marked);
     const scaling = frame.scaledFrom !== undefined || camera.zoom !== frame.camera.zoom;
@@ -936,7 +1034,7 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
 
     for (const rect of rects) {
       const box = pixelsToBox(rect, aligned, pixelRatio);
-      const elements = elementsIn(box, aligned).filter((element) =>
+      const elements = elementsIn(box, aligned, previewed).filter((element) =>
         boxIntersects(inkBounds(element, aligned.zoom), box),
       );
       sceneContext.save();
@@ -960,12 +1058,12 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
   };
 
   /** Whether the document (or a gesture) has elements that mount HTML views. */
-  const usesHtml = (): boolean =>
+  const usesHtml = (previewed: readonly ElementRecord[]): boolean =>
     [...renderers.values()].some(
       (renderer) =>
         renderer.html !== undefined &&
         (editor.elements.inRenderOrder({ type: renderer.type }).length > 0 ||
-          editor.interactions.rendered().some((element) => element.type === renderer.type)),
+          previewed.some((element) => element.type === renderer.type)),
     );
 
   const renderFrame = (): void => {
@@ -979,8 +1077,10 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
     let drawn = lastStats.drawn;
     let culled = lastStats.culled;
 
-    const hasHtml = usesHtml();
-    const changes = state.sceneDirty && !hasHtml ? renderChanges() : undefined;
+    const previewed = editor.interactions.rendered();
+    stretchPreviews = previewed.length >= STRETCH_MIN_ELEMENTS;
+    const hasHtml = usesHtml(previewed);
+    const changes = state.sceneDirty && !hasHtml ? renderChanges(previewed) : undefined;
 
     if (changes !== undefined) {
       state.sceneDirty = false;
@@ -991,7 +1091,7 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
 
     if (state.sceneDirty || (state.htmlDirty && hasHtml)) {
       const camera = editor.viewport.get();
-      const elements = elementsIn(editor.viewport.visibleBounds(), camera);
+      const elements = elementsIn(editor.viewport.visibleBounds(), camera, previewed);
       const next = hasHtml ? planBands(elements) : SINGLE_BAND;
 
       // Canvas bands and HTML z-indexes must change together.
@@ -1004,7 +1104,7 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
 
       if (state.sceneDirty) {
         state.sceneDirty = false;
-        window.clearTimeout(settleTimer);
+        cancelSettling();
         imageCache.beginFrame();
         damage = [];
         drawn = renderScene(elements, camera);
@@ -1012,7 +1112,7 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
         painted = {
           camera,
           elements: drawn,
-          previews: previewsById(),
+          previews: byId(previewed),
           marked: new Set(editor.interactions.marked()),
         };
       }
@@ -1385,7 +1485,7 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
       }
 
       disposed = true;
-      window.clearTimeout(settleTimer);
+      cancelSettling();
 
       if (animationFrame !== undefined) {
         window.cancelAnimationFrame(animationFrame);

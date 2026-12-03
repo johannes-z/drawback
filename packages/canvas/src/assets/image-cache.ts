@@ -33,6 +33,8 @@ export interface ImageCacheOptions {
   readonly onLevel?: (assetId: AssetId) => void;
   /** Estimated RGBA bytes kept decoded before least-recently drawn images are evicted. */
   readonly memoryBudget?: number;
+  /** Loads images at full size and shrinks them when asked, so every size is there at once. */
+  readonly immediate?: boolean;
 }
 
 export interface DrawableImage {
@@ -55,6 +57,7 @@ export interface ImageCache extends AssetLoader {
 
 /** Assumed screen size of images loaded before they are drawn. */
 const DEFAULT_REQUEST: LevelRequest = { width: 1024, height: 1024 };
+const FULL_SIZE: LevelRequest = { width: Infinity, height: Infinity };
 const DEFAULT_BUDGET = 256 * 1024 * 1024;
 
 function abortError(): Error {
@@ -328,7 +331,10 @@ export function createImageCache(document: Document, options: ImageCacheOptions 
       return { width: entry.width, height: entry.height };
     }
 
-    const decoded = await decoder.decode(loaded.blob, requested.get(assetId) ?? DEFAULT_REQUEST);
+    const decoded = await decoder.decode(
+      loaded.blob,
+      options.immediate === true ? FULL_SIZE : (requested.get(assetId) ?? DEFAULT_REQUEST),
+    );
 
     if (aborted()) {
       if ('close' in decoded.source) {
@@ -352,7 +358,7 @@ export function createImageCache(document: Document, options: ImageCacheOptions 
     return { width, height };
   };
 
-  /** A smaller copy of an image that only exists as an element (SVG, no CORS access). */
+  /** A smaller copy, drawn at once: for elements (SVG, no CORS access) and exports. */
   const shrinkElement = (entry: CacheEntry, factor: number): Level | undefined => {
     const full = entry.levels.get(1);
     const canvas = document.createElement('canvas');
@@ -426,7 +432,7 @@ export function createImageCache(document: Document, options: ImageCacheOptions 
       const factor = levelFactor(entry.width, entry.height, request);
       let level = entry.levels.get(factor);
 
-      if (level === undefined && entry.blob === undefined) {
+      if (level === undefined && (entry.blob === undefined || options.immediate === true)) {
         level = shrinkElement(entry, factor);
       } else if (level === undefined) {
         requestLevel(assetId, entry, request);

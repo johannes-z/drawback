@@ -12,13 +12,20 @@ export type GroupId = BrandedId<'group'>;
 export type AssetId = BrandedId<'asset'>;
 export type IdGenerator = () => string;
 
-function asId<Kind extends IdKind>(kind: Kind, value: string): BrandedId<Kind> {
-  const hasControlCharacter = [...value].some((character) => {
-    const code = character.codePointAt(0);
-    return code !== undefined && (code < 32 || code === 127);
-  });
+export function hasControlCharacter(value: string): boolean {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
 
-  if (value.length === 0 || value.length > 256 || hasControlCharacter) {
+    if (code < 32 || code === 127) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function asId<Kind extends IdKind>(kind: Kind, value: string): BrandedId<Kind> {
+  if (value.length === 0 || value.length > 256 || hasControlCharacter(value)) {
     throw new ValidationError(`Invalid ${kind} id.`);
   }
 

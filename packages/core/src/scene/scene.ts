@@ -446,7 +446,7 @@ export class SceneIndex {
   }
 
   #clearCaches(): void {
-    this.invalidate();
+    this.#memo.clear();
     this.#sorted = undefined;
     this.#geometryCache = new WeakMap();
     this.#boundsCache = new WeakMap();

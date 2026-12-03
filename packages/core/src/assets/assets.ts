@@ -745,12 +745,14 @@ export class AssetController {
           const width = result.width ?? prepared.width;
           const height = result.height ?? prepared.height;
 
-          // The uploaded file is on screen or being decoded; don't download it again.
-          if (
-            (entry.decoded || entry.loading !== undefined) &&
-            width === prepared.width &&
-            height === prepared.height
-          ) {
+          const sameSize = width === prepared.width && height === prepared.height;
+
+          if (sameSize) {
+            // Nothing may have drawn the local file yet; decoding it beats downloading it.
+            void this.#load(id).catch(() => undefined);
+          }
+
+          if (sameSize && (entry.decoded || entry.loading !== undefined)) {
             entry.state = entry.decoded ? 'ready' : 'loading';
             entry.loadedSrc = src;
           } else {

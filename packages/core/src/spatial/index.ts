@@ -35,6 +35,17 @@ export class SpatialIndex {
   set(id: ElementId, bounds: Box | undefined): void {
     const previous = this.#entries.get(id);
 
+    if (
+      previous !== undefined &&
+      bounds !== undefined &&
+      previous.minX === bounds.minX &&
+      previous.minY === bounds.minY &&
+      previous.maxX === bounds.maxX &&
+      previous.maxY === bounds.maxY
+    ) {
+      return;
+    }
+
     if (previous !== undefined) {
       this.#tree.remove(previous);
       this.#entries.delete(id);

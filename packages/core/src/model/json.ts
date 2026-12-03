@@ -76,14 +76,9 @@ function cloneArray(
     throw new ValidationError(`Array at ${path} exceeds the maximum length.`);
   }
 
-  for (const key of keys) {
-    if (key === 'length') {
-      continue;
-    }
-
-    if (typeof key !== 'string' || !/^(0|[1-9]\d*)$/.test(key) || Number(key) >= length) {
-      throw new ValidationError(`Non-index property in array at ${path}.`);
-    }
+  // Every index is checked below, so any further key is not an index.
+  if (keys.length > length + 1) {
+    throw new ValidationError(`Non-index property in array at ${path}.`);
   }
 
   const result: JsonValue[] = [];
@@ -101,7 +96,15 @@ function cloneArray(
       throw new ValidationError(`Sparse or accessor array entry at ${path}[${index}].`);
     }
 
-    result.push(cloneValue(descriptor.value, `${path}[${index}]`, depth + 1, state));
+    const entry: unknown = descriptor.value;
+
+    // Long lists of points: no path or call per number.
+    if (typeof entry === 'number' && Number.isFinite(entry) && depth < MAX_JSON_DEPTH) {
+      consumeJsonCloneBudget(state, 1, path);
+      result.push(entry);
+    } else {
+      result.push(cloneValue(entry, `${path}[${index}]`, depth + 1, state));
+    }
   }
 
   return result;
@@ -161,7 +164,8 @@ function cloneValue(
     throw new ValidationError(`Non-plain object at ${path}.`);
   }
 
-  const result = Object.create(null) as Record<string, JsonValue>;
+  // Unsafe keys are rejected below, so a plain (faster) object is fine.
+  const result: Record<string, JsonValue> = {};
 
   for (const key of keys) {
     if (typeof key !== 'string') {
@@ -262,10 +266,29 @@ export function cloneJsonPatchObject(
     result[key] =
       descriptor.value === undefined
         ? undefined
-        : cloneJson(descriptor.value, `${path}.${key}`, budget);
+        : // Nested as deep as the path, which is where the value ends up in its record.
+          cloneValue(descriptor.value, `${path}.${key}`, key.split('.').length, budget);
   }
 
-  return deepFreeze(result);
+  return freezeJson(result);
+}
+
+/**
+ * {@link deepFreeze} for values built from fresh clones and parts that are already deeply frozen:
+ * stops at frozen parts.
+ */
+export function freezeJson<T>(value: T): T {
+  if (value === null || typeof value !== 'object' || Object.isFrozen(value)) {
+    return value;
+  }
+
+  for (const child of Array.isArray(value) ? value : Object.values(value)) {
+    if (typeof child === 'object') {
+      freezeJson(child);
+    }
+  }
+
+  return Object.freeze(value);
 }
 
 export function deepFreeze<T>(value: T, visited = new WeakSet<object>()): T {

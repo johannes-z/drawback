@@ -9,18 +9,20 @@
  */
 import { chromium, type Browser } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
+import {
+  checkouts,
+  flag,
+  openEditor,
+  option,
+  serve,
+  uncapped,
+  workspaceRoot,
+} from './checkouts.js';
 
-const workspaceRoot = fileURLToPath(new URL('../../../', import.meta.url));
-const args = process.argv.slice(2);
-const option = (name: string): string | undefined =>
-  args.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
-const roots = args.filter((arg) => !arg.startsWith('--')).map((path) => resolve(path));
-const checkouts = roots.length === 0 ? [workspaceRoot] : roots;
 const runs = Number(option('runs') ?? 5);
 const only = option('only');
-const profile = args.includes('--profile');
+const profile = flag('profile');
 
 interface Scenario {
   readonly name: string;
@@ -40,32 +42,6 @@ const scenarios: readonly Scenario[] = [
   { name: 'marquee select', count: 10_000, zoom: 0.5, action: 'marquee' },
   { name: 'draw freehand', count: 10_000, zoom: 0.5, action: 'draw' },
 ];
-
-async function serve(root: string): Promise<ReturnType<typeof Bun.serve>> {
-  const build = await Bun.build({
-    entrypoints: [join(root, 'apps/editor/index.html')],
-    target: 'browser',
-    minify: { whitespace: true, syntax: true, identifiers: false },
-    conditions: ['source'],
-    define: { 'process.env.NODE_ENV': '"production"' },
-  });
-
-  if (!build.success) {
-    throw new AggregateError(build.logs, `Building ${root} failed.`);
-  }
-
-  const files = new Map(build.outputs.map((file) => [file.path.replace(/^\.?\/?/, '/'), file]));
-  return Bun.serve({
-    port: 0,
-    fetch: (request) => {
-      const path = new URL(request.url).pathname;
-      const file = files.get(path === '/' ? '/index.html' : path);
-      return file === undefined
-        ? new Response('Not found', { status: 404 })
-        : new Response(file, { headers: { 'Content-Type': file.type } });
-    },
-  });
-}
 
 /** Runs in the page: builds the scene, performs the gesture and returns the time per frame. */
 async function runScenario(scenario: Scenario): Promise<{ frames: number[]; end: number }> {
@@ -278,9 +254,7 @@ async function measure(
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
 
   try {
-    await page.goto(url);
-    await page.waitForFunction(() => Reflect.get(window, '__defaultEditor') !== undefined);
-    await page.waitForSelector('[data-testid="canvas-root"]');
+    await openEditor(page, url);
     const session =
       profileName === undefined ? undefined : await page.context().newCDPSession(page);
     await session?.send('Profiler.enable');
@@ -299,16 +273,7 @@ async function measure(
 }
 
 const servers = await Promise.all(checkouts.map(serve));
-const browser = await chromium.launch({
-  channel: 'chromium',
-  args: [
-    '--enable-gpu',
-    '--ignore-gpu-blocklist',
-    '--use-angle=gl',
-    '--disable-frame-rate-limit',
-    '--disable-gpu-vsync',
-  ],
-});
+const browser = await chromium.launch(uncapped);
 
 try {
   const outputDirectory = join(workspaceRoot, 'bench-results');
@@ -329,7 +294,7 @@ try {
           `${scenario.name.replaceAll(/\W+/g, '-')}-${index}.cpuprofile`,
         );
         samples[index]?.push(
-          await measure(browser, server.url.href, scenario, profile ? file : undefined),
+          await measure(browser, server.url, scenario, profile ? file : undefined),
         );
       }
     }
@@ -359,5 +324,5 @@ try {
   );
 } finally {
   await browser.close();
-  await Promise.all(servers.map((server) => server.stop(true)));
+  servers.forEach((server) => server.stop());
 }

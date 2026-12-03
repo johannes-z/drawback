@@ -1,7 +1,7 @@
 import { NotFoundError } from '../errors.js';
 import { recordKey, validateRecordChanges } from '../model/records.js';
 
-import type { DocumentRecord, ElementRecord } from '../model/types.js';
+import type { DocumentRecord, ElementRecord, JsonObject } from '../model/types.js';
 
 import { type ChangeOperation, type ChangeSet } from '../tx/change-set.js';
 import { type MutableRecordMap, RecordOverlay } from '../tx/staging.js';
@@ -12,7 +12,8 @@ import { toError } from '../errors.js';
 
 /** How staged records are normalized (the editor's registered definitions). */
 export interface StageNormalizers {
-  existing(record: unknown): DocumentRecord;
+  /** Normalizes cloned values; `base` is the record they replace. */
+  existing(record: JsonObject, base?: DocumentRecord): DocumentRecord;
   isKnown(record: ElementRecord): boolean;
 }
 
@@ -129,7 +130,7 @@ export function applyOperation(
   normalize: StageNormalizers,
 ): 'applied' | 'missing' {
   if (operation.op === 'put') {
-    const record = normalize.existing(operation.record);
+    const record = normalize.existing(operation.record as unknown as JsonObject);
     records.set(recordKey(record.kind, record.id), record);
     return 'applied';
   }
@@ -156,7 +157,7 @@ export function applyOperation(
     current,
     operation,
     (record) => normalize.isKnown(record),
-    (record) => normalize.existing(record),
+    (record, base) => normalize.existing(record, base),
   );
   records.set(key, updated);
   return 'applied';
