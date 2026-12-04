@@ -55,7 +55,7 @@ describe('document grid', () => {
     editor.history.redo();
 
     expect(() => editor.grid.set({ size: 0 })).toThrow(ValidationError);
-    editor.modes.set('view');
+    editor.modes.restrictions.add('test.no-grid', ['core.manage-grid']);
     expect(() => editor.grid.set({ size: 40 })).toThrow(PermissionDeniedError);
   });
 

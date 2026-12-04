@@ -49,6 +49,7 @@ export interface ModesApi {
   subscribe(listener: (event: ModeChangeEvent) => void): () => void;
 }
 
+/** Protects the drawing from accidental edits; canvas settings (grid, background) stay available. */
 export const VIEW_MODE_RESTRICTIONS: readonly string[] = [
   'core.create',
   'core.move',
@@ -67,8 +68,6 @@ export const VIEW_MODE_RESTRICTIONS: readonly string[] = [
   'core.manage-layers',
   'core.rename',
   'core.edit.assets',
-  'core.manage-grid',
-  'core.manage-canvas',
   'core.manage-permissions',
   'core.bind',
 ];

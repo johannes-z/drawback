@@ -6094,7 +6094,7 @@ export class ValidationError extends CanvasError {
 // @public (undocumented)
 export type VerticalAlign = 'top' | 'middle' | 'bottom';
 
-// @public (undocumented)
+// @public
 export const VIEW_MODE_RESTRICTIONS: readonly string[];
 
 // @public (undocumented)

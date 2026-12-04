@@ -40,6 +40,20 @@ describe('modes', () => {
     expect(events.map((event) => event.mode)).toEqual(['view', 'edit']);
   });
 
+  test('view mode keeps canvas settings available to those who may change them', () => {
+    const { editor } = setupEditor();
+    editor.modes.set('view');
+
+    editor.commands.execute('core.grid.toggle');
+    editor.document.setBackground('#f8f9fa');
+    expect(editor.grid.visible()).toBe(true);
+    expect(editor.document.background()).toBe('#f8f9fa');
+
+    editor.permissions.setDefaults(['core.view']);
+    expect(() => editor.document.setBackground('#000000')).toThrow(PermissionDeniedError);
+    expect(() => editor.grid.clear()).toThrow(PermissionDeniedError);
+  });
+
   test('supports custom modes, composable restrictions and presentation state', () => {
     const { editor } = setupEditor();
     const id = editor.elements.create({ type: 'core.rectangle', x: 0, y: 0, w: 10, h: 10 });
