@@ -50,15 +50,38 @@ test.describe('toolbar', () => {
     await expect(toolbar.getByTestId('tool-lock')).toHaveAttribute('aria-pressed', 'true');
   });
 
-  test('view mode hides drawing tools and editing panels', async ({ page }) => {
+  test('view mode pans without a toolbar and brings back the tool used before', async ({
+    page,
+  }) => {
+    const tool = () => page.evaluate(() => window.__defaultEditor!.editor.tools.active());
     const id = await createElement(page, { type: 'core.rectangle', x: 300, y: 200, w: 100, h: 80 });
     await select(page, [id]);
     await expect(editorA(page).getByTestId('properties-panel')).toBeVisible();
-    await page.evaluate(() => window.__defaultEditor!.editor.modes.set('view'));
-    await expect(editorA(page).getByTestId('tool-core.rectangle')).toHaveCount(0);
-    await expect(editorA(page).getByTestId('tool-core.select')).toBeVisible();
+    await editorA(page).getByTestId('tool-core.ellipse').click();
+    const layers = editorA(page).getByTestId('layers-toggle');
+    const place = await layers.boundingBox();
+    await page.keyboard.press('Alt+r');
+    expect(await tool()).toBe('core.hand');
+    await expect(editorA(page).getByTestId('toolbar')).toHaveCount(0);
+    expect(await layers.boundingBox()).toEqual(place);
     await expect(editorA(page).getByTestId('properties-panel')).toHaveCount(0);
     await expect(editorA(page).getByTestId('undo-redo')).toHaveCount(0);
+    await page.keyboard.press('Alt+r');
+    expect(await tool()).toBe('core.ellipse');
+    await expect(editorA(page).getByTestId('toolbar')).toBeVisible();
+  });
+
+  test('zen mode leaves only the icons of the toolbar', async ({ page }) => {
+    const toolbar = editorA(page).getByTestId('toolbar');
+    const hint = toolbar.getByTestId('tool-core.rectangle').locator('.db-tool-key');
+    await expect(hint).toBeVisible();
+    await editorA(page).getByTestId('canvas-root').focus();
+    await page.keyboard.press('Alt+z');
+    await expect(hint).toBeHidden();
+    await expect(toolbar).toHaveCSS('box-shadow', 'none');
+    await expect(toolbar).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await page.keyboard.press('Alt+z');
+    await expect(hint).toBeVisible();
   });
 
   test('registered toolbar items render among the tools', async ({ page }) => {
@@ -363,9 +386,21 @@ test.describe('navigation', () => {
     await expect(editorA(page).getByTestId('minimap-island')).toHaveCount(0);
     await expect(editorA(page).getByTestId('layers-panel')).toHaveCount(0);
     await expect(editorA(page).getByTestId('toolbar')).toBeVisible();
+    await expect(editorA(page).getByTestId('zoom-menu')).toBeVisible();
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
     await expect(editorA(page).getByTestId('layers-toggle')).toBeVisible();
+
+    await page.keyboard.press('Alt+z');
+    await expect(editorA(page).getByTestId('zen-exit')).toHaveCSS('box-shadow', 'none');
+    await editorA(page).getByTestId('zen-exit').hover();
+    await expect(editorA(page).getByTestId('zen-exit')).not.toHaveCSS(
+      'background-color',
+      'rgba(0, 0, 0, 0)',
+    );
+    await editorA(page).getByTestId('zen-exit').click();
+    await expect(editorA(page).getByTestId('layers-toggle')).toBeVisible();
+    await expect(editorA(page).getByTestId('zen-exit')).toHaveCount(0);
   });
 });
 

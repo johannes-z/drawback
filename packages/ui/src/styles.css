@@ -177,6 +177,11 @@
     justify-self: end;
   }
 
+  /* The last column, also without the toolbar in the middle one. */
+  .db-editor .db-top-right {
+    grid-column: -2;
+  }
+
   .db-editor .db-bottom-right {
     align-items: flex-end;
   }
@@ -218,6 +223,20 @@
     border-radius: var(--db-radius);
     box-shadow: var(--db-shadow-island);
     padding: var(--db-space-1);
+  }
+
+  /* Zen mode: only the icons stay, without shortcut hints. */
+  .db-editor .db-zen .db-island,
+  .db-editor .db-zen .db-pill,
+  .db-editor .db-zen .db-zoom > .db-island,
+  .db-editor .db-zen .db-top-right > .db-icon-button {
+    border-color: transparent;
+    background: none;
+    box-shadow: none;
+  }
+
+  .db-editor .db-zen .db-tool-key {
+    display: none;
   }
 
   .db-editor .db-row {
@@ -397,6 +416,11 @@
     background: var(--db-color-surface);
     box-shadow: var(--db-shadow-island);
     cursor: pointer;
+  }
+
+  .db-editor .db-pill:hover,
+  .db-editor .db-zen .db-pill:hover {
+    background: var(--db-color-surface-hover);
   }
 
   .db-editor .db-primary {

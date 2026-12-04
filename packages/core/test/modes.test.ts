@@ -12,7 +12,7 @@ describe('modes', () => {
 
     editor.modes.set('view');
 
-    expect(editor.tools.active()).toBe('core.select');
+    expect(editor.tools.active()).toBe('core.hand');
     expect(editor.tools.isAvailable('core.rectangle')).toBe(false);
     expect(editor.tools.isAvailable('core.hand')).toBe(true);
     expect(() => editor.elements.update(id, { x: 5 })).toThrow(PermissionDeniedError);
@@ -33,8 +33,9 @@ describe('modes', () => {
       }).status,
     ).toBe('applied');
 
+    editor.tools.activate('core.laser');
     editor.modes.set('edit');
-    expect(editor.tools.isAvailable('core.rectangle')).toBe(true);
+    expect(editor.tools.active()).toBe('core.rectangle');
     editor.elements.update(id, { x: 5 });
     expect(events.map((event) => event.mode)).toEqual(['view', 'edit']);
   });

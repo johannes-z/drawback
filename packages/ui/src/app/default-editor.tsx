@@ -20,6 +20,7 @@ import {
 import { UiProvider, useUi, type PanelId, type ThemeSetting } from '../stores/ui-context.js';
 import { LinkEditor } from '../features/links/links.js';
 import {
+  ExitZenButton,
   GridControls,
   ScrollToContent,
   UndoRedo,
@@ -147,7 +148,7 @@ function Layout({
   const contextMenuEnabled = show('contextMenu');
   const linkEditorShown = show('linkEditor');
   const history = !zen && !viewing && show('undoRedo') && <History />;
-  const toolbar = show('toolbar') && (
+  const toolbar = show('toolbar') && !viewing && (
     <ToolbarComponent {...{ start: slots.toolbarStart, end: slots.toolbarEnd }} />
   );
   const canvasOptions = useMemo<MountCanvasOptions>(
@@ -168,7 +169,7 @@ function Layout({
       className="db-canvas"
       {...(onMount === undefined ? {} : { onMount })}
     >
-      <div className="db-overlay">
+      <div className={cx('db-overlay', zen && 'db-zen')}>
         <div className="db-top">
           <div className="db-top-left">
             {show('mainMenu') && !zen && (
@@ -213,9 +214,9 @@ function Layout({
         <div className={cx('db-bottom', compact && 'db-dock')}>
           <div className="db-bottom-left">
             {/* Phones: pinch zooms, and space is short, so only undo/redo stay at the bottom. */}
-            {!zen && !compact && show('zoom') && (
+            {!compact && show('zoom') && (
               <Zoom
-                {...(show('minimap')
+                {...(show('minimap') && !zen
                   ? {
                       minimap: (
                         <MinimapComponent
@@ -241,6 +242,7 @@ function Layout({
           <div className="db-bottom-center">{show('scrollToContent') && <ScrollToContent />}</div>
           <div className="db-bottom-right">
             {slots.bottomRight}
+            {zen && <ExitZenButton />}
             {/* Phones: undo/redo line up with the toolbar's right edge. */}
             {compact && history}
             {!zen && !compact && show('help') && (

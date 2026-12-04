@@ -11,6 +11,8 @@ type HostEditor = EditorSlice<{
 export interface ModeDefinition {
   readonly restrict: readonly string[];
   readonly tools?: readonly string[];
+  /** Activated with the mode; leaving it brings back the tool used before. */
+  readonly tool?: string;
 }
 
 export interface ModeChangeEvent {
@@ -80,12 +82,14 @@ export class ModeController {
       Object.freeze({
         restrict: VIEW_MODE_RESTRICTIONS,
         tools: ['core.select', 'core.hand', 'core.laser'],
+        tool: 'core.hand',
       }),
     ],
   ]);
   readonly #extraRestrictions = new Map<string, readonly string[]>();
   #currentMode = 'edit';
   #disabledTools: readonly string[] = [];
+  #toolBefore: string | undefined;
   #presentationState: PresentationState = Object.freeze({ zen: false });
   #cached: CapabilitySet | undefined;
 
@@ -183,9 +187,19 @@ export class ModeController {
       return;
     }
 
+    const tools = this.#host.editor.tools;
     const previous = this.#currentMode;
+    const toolBefore = this.#toolBefore ?? tools.active();
+    const ownTool = this.#modes.get(mode)?.tool;
     this.#currentMode = mode;
     this.#applyTools();
+    const next = ownTool ?? this.#toolBefore;
+    this.#toolBefore = ownTool === undefined ? undefined : toolBefore;
+
+    if (next !== undefined && tools.isAvailable(next)) {
+      tools.activate(next);
+    }
+
     this.#cached = undefined;
     this.#host.emit('mode.change', { mode, previous });
     this.#onRestrictionsChanged();

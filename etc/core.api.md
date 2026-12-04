@@ -4221,6 +4221,7 @@ export interface ModeChangeEvent {
 export interface ModeDefinition {
     // (undocumented)
     readonly restrict: readonly string[];
+    readonly tool?: string;
     // (undocumented)
     readonly tools?: readonly string[];
 }

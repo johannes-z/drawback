@@ -264,6 +264,21 @@ export function ZenToggle(): ReactNode {
   );
 }
 
+export function ExitZenButton(): ReactNode {
+  const { t } = useUi();
+  const zen = useCommand('core.zen.toggle');
+  return (
+    <button
+      type="button"
+      className="db-pill"
+      onClick={() => zen.run()}
+      data-testid="zen-exit"
+    >
+      {t('zen.exit')}
+    </button>
+  );
+}
+
 export function GridControls(): ReactNode {
   const { t } = useUi();
   const grid = useGrid();

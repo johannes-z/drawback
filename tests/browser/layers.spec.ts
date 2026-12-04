@@ -186,6 +186,7 @@ test('view mode hides handles and blocks deletion while external changes still a
 }) => {
   const base = await origin(page);
   await page.locator('[data-testid="mode-select"]').selectOption('view');
+  await page.evaluate(() => window.__canvasPlayground?.editorA.tools.activate('core.select'));
   await page.mouse.click(base.x + 550, base.y + 140);
   expect(await selection(page)).toEqual(['token']);
   expect(
