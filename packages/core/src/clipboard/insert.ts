@@ -22,7 +22,7 @@ import type {
   LayerRecord,
   OrderKey,
 } from '../model/types.js';
-import { remapReferences } from '../transform/transform.js';
+import { copiedConnectorProps, remapReferences } from '../transform/transform.js';
 
 export interface InsertRecords {
   readonly elements: readonly ElementRecord[];
@@ -36,6 +36,10 @@ export interface InsertOptions {
   readonly offset: Point;
   /** Target layer for an element whose layer is not part of `layers`. */
   readonly layerFor: (element: ElementRecord) => LayerId;
+  /** Parent for a layer whose parent is not part of `layers` (default: the top level). */
+  readonly parentFor?: (layer: LayerRecord) => LayerId | undefined;
+  /** New layers under this layer's parent go directly above it instead of on top. */
+  readonly above?: LayerId;
   readonly sameDocument: boolean;
   readonly transaction?: TransactionOptions;
   readonly label?: string;
@@ -87,9 +91,13 @@ function remapAssetIds(value: JsonValue, map: ReadonlyMap<string, AssetId>): Jso
   return value;
 }
 
-function groupDepth(group: GroupRecord, byId: ReadonlyMap<string, GroupRecord>): number {
+/** Ancestors above a group or layer, guarding against cycles. */
+function depthOf<Node extends { readonly id: string; readonly parentId?: string | undefined }>(
+  node: Node,
+  byId: ReadonlyMap<string, Node>,
+): number {
   let depth = 0;
-  let current = group.parentId === undefined ? undefined : byId.get(group.parentId);
+  let current = node.parentId === undefined ? undefined : byId.get(node.parentId);
   const seen = new Set<string>();
 
   while (current !== undefined && !seen.has(current.id)) {
@@ -190,23 +198,10 @@ export function insertRecords(
     const definition = definitionOf(element.type);
     let props = remapAssetIds(element.props, assetMap);
 
-    if (definition?.connector !== undefined) {
-      try {
-        const bindings = definition.connector.endpoints(element as never);
-        const remap = (binding: (typeof bindings)['start']) => {
-          const target = binding === null ? undefined : idMap.get(binding.elementId);
-          return binding === null || target === undefined
-            ? null
-            : { ...binding, elementId: asElementId(target) };
-        };
-        props =
-          (definition.connector.withBindings({ ...element, props } as never, {
-            start: remap(bindings.start),
-            end: remap(bindings.end),
-          }).props as JsonValue | undefined) ?? props;
-      } catch {
-        props = element.props;
-      }
+    try {
+      props = copiedConnectorProps(definition?.connector, { ...element, props }, idMap);
+    } catch {
+      props = element.props;
     }
 
     let record: ElementRecord = {
@@ -266,15 +261,42 @@ export function insertRecords(
     layers: layerMap,
   };
   options.beforeCommit?.(maps);
-  const topLayers = editor.layers.list().filter((layer) => layer.parentId === undefined);
-  let layerOrder: OrderKey | null = topLayers.at(-1)?.order ?? null;
+  // New layers whose parent is not new go on top of that parent's children, or above `options.above`.
+  const lastChildOrder = new Map<LayerId | undefined, OrderKey | null>();
+  const appendTo = (parentId: LayerId | undefined): OrderKey => {
+    const children = editor.layers.list().filter((layer) => layer.parentId === parentId);
+
+    if (!lastChildOrder.has(parentId)) {
+      const anchor = children.find((layer) => layer.id === options.above);
+      lastChildOrder.set(
+        parentId,
+        anchor?.order ??
+          children.reduce<OrderKey | null>(
+            (top, layer) => (top === null || layer.order > top ? layer.order : top),
+            null,
+          ),
+      );
+    }
+
+    const lower = lastChildOrder.get(parentId) ?? null;
+    const upper = children.reduce<OrderKey | null>(
+      (next, layer) =>
+        (lower === null || layer.order > lower) && (next === null || layer.order < next)
+          ? layer.order
+          : next,
+      null,
+    );
+    const order = orderKeyBetween(lower, upper);
+    lastChildOrder.set(parentId, order);
+    return order;
+  };
   const sortedLayers = [...layers].sort(
     (left, right) =>
-      depthOfLayer(left, layerById) - depthOfLayer(right, layerById) ||
+      depthOf(left, layerById) - depthOf(right, layerById) ||
       (left.order < right.order ? -1 : left.order > right.order ? 1 : 0),
   );
   const sortedGroups = [...records.groups].sort(
-    (left, right) => groupDepth(left, groupById) - groupDepth(right, groupById),
+    (left, right) => depthOf(left, groupById) - depthOf(right, groupById),
   );
 
   editor.transact(
@@ -284,12 +306,9 @@ export function insertRecords(
       }
 
       for (const layer of sortedLayers) {
-        const parentId = layer.parentId === undefined ? undefined : layerMap.get(layer.parentId);
-        const order = parentId === undefined ? orderKeyBetween(layerOrder, null) : layer.order;
-
-        if (parentId === undefined) {
-          layerOrder = order;
-        }
+        const newParent = layer.parentId === undefined ? undefined : layerMap.get(layer.parentId);
+        const parentId = newParent ?? options.parentFor?.(layer);
+        const order = newParent === undefined ? appendTo(parentId) : layer.order;
 
         transaction.layers.create({
           id: layerMap.get(layer.id) as LayerId,
@@ -331,18 +350,4 @@ export function insertRecords(
     createdAssets: newAssets.map((asset) => asAssetId(asset.id as string)),
     skipped,
   };
-}
-
-function depthOfLayer(layer: LayerRecord, byId: ReadonlyMap<string, LayerRecord>): number {
-  let depth = 0;
-  let current = layer.parentId === undefined ? undefined : byId.get(layer.parentId);
-  const seen = new Set<string>();
-
-  while (current !== undefined && !seen.has(current.id)) {
-    seen.add(current.id);
-    depth += 1;
-    current = current.parentId === undefined ? undefined : byId.get(current.parentId);
-  }
-
-  return depth;
 }

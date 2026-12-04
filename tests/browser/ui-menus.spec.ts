@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { expect, test } from './fixtures.js';
+import { expect, test, type Page } from './fixtures.js';
 import { canvasOrigin, createElement, editorA, elementOf, openEditor } from './ui-helpers.js';
 
 test.beforeEach(async ({ page }) => {
@@ -239,23 +239,58 @@ test('export dialog downloads PNG and SVG', async ({ page }) => {
 });
 
 test('save and open a document file', async ({ page }) => {
-  await createElement(page, { type: 'core.rectangle', x: 300, y: 200, w: 120, h: 80 });
+  await page.evaluate(async () => {
+    const editor = window.__defaultEditor!.editor;
+    const assetId = await editor.assets.addUrl(
+      new URL('/samples/quadrants.png', location.href).href,
+    );
+    editor.elements.create({
+      type: 'core.image',
+      x: 300,
+      y: 200,
+      w: 64,
+      h: 64,
+      props: { assetId, naturalWidth: 64, naturalHeight: 64 },
+    } as never);
+  });
   await editorA(page).getByTestId('main-menu').click();
   const [saved] = await Promise.all([
     page.waitForEvent('download'),
     page.getByTestId('menu-item-save').click(),
   ]);
+  expect(saved.suggestedFilename()).toBe('canvas.drawback');
   const json = await readFile((await saved.path()) ?? '');
+  expect(Object.keys(JSON.parse(json.toString()).assets)).toHaveLength(1);
   await page.evaluate(() => {
     const editor = window.__defaultEditor!.editor;
     editor.transform.delete(editor.elements.query().map((element) => element.id));
   });
   await editorA(page)
     .getByTestId('open-file')
-    .setInputFiles({ name: 'canvas.json', mimeType: 'application/json', buffer: json });
+    .setInputFiles({ name: 'canvas.drawback', mimeType: '', buffer: json });
   await expect
     .poll(() => page.evaluate(() => window.__defaultEditor!.editor.elements.query().length))
     .toBe(1);
+  // Opening replaces the drawing, so it asks first.
+  const messages: string[] = [];
+  page.once('dialog', (dialog) => {
+    messages.push(dialog.message());
+    void dialog.dismiss();
+  });
+  const empty = {
+    type: 'excalidraw',
+    elements: [],
+  };
+  await editorA(page)
+    .getByTestId('open-file')
+    .setInputFiles({
+      name: 'other.excalidraw',
+      mimeType: '',
+      buffer: Buffer.from(JSON.stringify(empty)),
+    });
+  await expect.poll(() => messages).toEqual([expect.stringContaining('other.excalidraw')]);
+  expect(await page.evaluate(() => window.__defaultEditor!.editor.elements.query().length)).toBe(1);
+  page.once('dialog', (dialog) => void dialog.accept());
   await editorA(page)
     .getByTestId('open-file')
     .setInputFiles({
@@ -266,15 +301,203 @@ test('save and open a document file', async ({ page }) => {
   await expect(page.getByTestId('ui-error')).toContainText('Could not open the file');
 });
 
+test('reset clears locked shapes and extra layers', async ({ page }) => {
+  await page.evaluate(() => {
+    const { editor } = window.__defaultEditor!;
+    const outer = editor.layers.create({ name: 'Outer' });
+    const layerId = editor.layers.create({ name: 'Inner', parentId: outer });
+    editor.elements.create({
+      type: 'core.rectangle',
+      layerId,
+      x: 300,
+      y: 200,
+      w: 120,
+      h: 80,
+      locked: true,
+    });
+  });
+  page.once('dialog', (dialog) => void dialog.accept());
+  await editorA(page).getByTestId('main-menu').click();
+  await page.getByTestId('menu-item-reset').click();
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const { editor } = window.__defaultEditor!;
+        return {
+          elements: editor.elements.query({ includeHidden: true }).length,
+          layers: editor.layers.list().map((layer) => layer.name),
+        };
+      }),
+    )
+    .toEqual({ elements: 0, layers: ['Layer 1'] });
+});
+
+test('opens Excalidraw files', async ({ page }) => {
+  const file = {
+    type: 'excalidraw',
+    elements: [{ id: 'a', type: 'diamond', x: 10, y: 20, width: 100, height: 60 }],
+  };
+  await editorA(page)
+    .getByTestId('open-file')
+    .setInputFiles({
+      name: 'drawing.excalidraw',
+      mimeType: '',
+      buffer: Buffer.from(JSON.stringify(file)),
+    });
+  await expect
+    .poll(() =>
+      page.evaluate(() => window.__defaultEditor!.editor.elements.query().map(({ type }) => type)),
+    )
+    .toEqual(['core.diamond']);
+});
+
+/** Opens a drawing with one arrow that ends inside both shapes and one that stops at their edges. */
+async function openAttachedArrows(page: Page): Promise<void> {
+  const shape = { width: 120, height: 100, roughness: 0, fillStyle: 'solid' };
+  const arrow = { type: 'arrow', roughness: 0, endArrowhead: 'arrow' };
+  const end = (elementId: string, mode: string, y: number) => ({
+    elementId,
+    mode,
+    fixedPoint: [0.5, y],
+  });
+  const file = {
+    type: 'excalidraw',
+    elements: [
+      { ...shape, id: 'box', type: 'rectangle', x: 320, y: 200, backgroundColor: '#a5d8ff' },
+      { ...shape, id: 'round', type: 'ellipse', x: 560, y: 200, backgroundColor: '#ffc9c9' },
+      {
+        ...arrow,
+        id: 'inside',
+        x: 380,
+        y: 225,
+        points: [
+          [0, 0],
+          [240, 0],
+        ],
+        startBinding: end('box', 'inside', 0.25),
+        endBinding: end('round', 'inside', 0.25),
+      },
+      {
+        ...arrow,
+        id: 'edge',
+        x: 444,
+        y: 250,
+        points: [
+          [0, 0],
+          [112, 0],
+        ],
+        startBinding: end('box', 'orbit', 0.5),
+        endBinding: end('round', 'orbit', 0.5),
+      },
+    ],
+  };
+  await editorA(page)
+    .getByTestId('open-file')
+    .setInputFiles({
+      name: 'drawing.excalidraw',
+      mimeType: '',
+      buffer: Buffer.from(JSON.stringify(file)),
+    });
+  await expect
+    .poll(() => page.evaluate(() => window.__defaultEditor!.editor.elements.query().length))
+    .toBe(4);
+  await page.evaluate(() => window.__defaultEditor!.editor.viewport.set({ x: 0, y: 0, zoom: 1 }));
+}
+
+test('arrows in opened Excalidraw files follow the shapes they end inside', async ({ page }) => {
+  await openAttachedArrows(page);
+  const ends = (id: string) =>
+    page.evaluate((arrowId) => {
+      const { start, end } = window.__defaultEditor!.editor.bindings.resolve(arrowId as never)!;
+      return [start.x, start.y, end.x, end.y].map(Math.round);
+    }, id);
+  expect(await ends('inside')).toEqual([380, 225, 620, 225]);
+
+  const origin = await canvasOrigin(page);
+  await page.mouse.move(origin.x + 340, origin.y + 280);
+  await page.mouse.down();
+  await page.mouse.move(origin.x + 340, origin.y + 330, { steps: 4 });
+  await page.mouse.move(origin.x + 340, origin.y + 380, { steps: 4 });
+  await page.mouse.up();
+
+  await expect.poll(() => ends('inside')).toEqual([380, 325, 620, 225]);
+  // The other arrow still starts outside the box, which now spans 320–440 × 300–400.
+  const [x = 0, y = 0] = await ends('edge');
+  expect(x > 440 || y < 300).toBe(true);
+
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(() => ends('inside')).toEqual([380, 225, 620, 225]);
+});
+
+test('matches the attached arrows visual baselines', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'chromium', 'Baselines are recorded in Chromium.');
+  await openAttachedArrows(page);
+  const origin = await canvasOrigin(page);
+  // Only the drawing: the surrounding UI depends on the system's fonts.
+  const clip = { x: origin.x + 300, y: origin.y + 180, width: 400, height: 240 };
+  await page.mouse.move(0, 0);
+  await expect(page).toHaveScreenshot('attached-arrows-opened.png', { clip });
+  await page.evaluate(() =>
+    window.__defaultEditor!.editor.elements.update('box' as never, { y: 300 }),
+  );
+  await expect(page).toHaveScreenshot('attached-arrows-moved.png', { clip });
+});
+
 test('shortcut reference lists tools and commands and filters', async ({ page }) => {
   await editorA(page).getByTestId('main-menu').click();
   await page.getByTestId('menu-item-shortcuts').click();
   const dialog = page.getByTestId('shortcuts-dialog');
   await expect(dialog.getByText('Rectangle', { exact: true })).toBeVisible();
   await expect(dialog.getByText('Undo', { exact: true })).toBeVisible();
+  const size = await dialog.boundingBox();
   await dialog.getByTestId('shortcuts-search').fill('zen');
   await expect(dialog.getByText('Zen mode')).toBeVisible();
   await expect(dialog.getByText('Undo', { exact: true })).toHaveCount(0);
+  expect(await dialog.boundingBox()).toEqual(size);
+  await dialog.getByTestId('shortcuts-search').fill('');
+  await expect(dialog.getByText('Undo', { exact: true })).toBeVisible();
+  expect(await dialog.boundingBox()).toEqual(size);
+
+  const search = dialog.getByTestId('shortcuts-search');
+  const place = await search.boundingBox();
+  const last = dialog.locator('dt').last();
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport();
+  await expect(dialog.getByText('Rectangle', { exact: true })).not.toBeInViewport();
+  expect(await search.boundingBox()).toEqual(place);
+});
+
+test('command categories are sections of the shortcut reference', async ({ page }) => {
+  await page.evaluate(() => {
+    const { editor } = window.__defaultEditor!;
+    const commands = [
+      ['app.roll', 'Roll dice', 'Dice', 'Alt+1'],
+      ['app.reroll', 'Reroll', 'Dice', 'Alt+2'],
+      ['app.next', 'Next turn', 'Combat', 'Alt+3'],
+      ['app.ping', 'Ping', undefined, 'Alt+4'],
+    ] as const;
+
+    for (const [id, label, category, shortcut] of commands) {
+      editor.commands.register({
+        id,
+        label,
+        ...(category === undefined ? {} : { category }),
+        run: () => undefined,
+      });
+      editor.input.keymap.bind(shortcut, id);
+    }
+  });
+  await editorA(page).getByTestId('main-menu').click();
+  await page.getByTestId('menu-item-shortcuts').click();
+  const section = (title: string) =>
+    page
+      .getByTestId('shortcuts-dialog')
+      .locator('section')
+      .filter({ has: page.getByRole('heading', { name: title, exact: true }) })
+      .locator('dt');
+  await expect(section('Dice')).toHaveText(['Roll dice', 'Reroll']);
+  await expect(section('Combat')).toHaveText(['Next turn']);
+  await expect(section('Other')).toHaveText(['Ping']);
 });
 
 test('canvas settings in the main menu change grid and background', async ({ page }) => {

@@ -183,6 +183,7 @@ export function ScrollToContent(): ReactNode {
   const revision = useEditorValue((current) => current.document.revision, {
     events: ['document.change', 'document.load', 'permissions.change', 'layer.change'],
   });
+  // Selectors run on every event; compute O(n) bounds at most once per render instead.
   const content = useMemo(
     () => (revision >= 0 ? editor.elements.contentBounds() : undefined),
     [editor, revision],
@@ -260,6 +261,21 @@ export function ZenToggle(): ReactNode {
       onClick={() => zen.run()}
       testId="zen-toggle"
     />
+  );
+}
+
+export function ExitZenButton(): ReactNode {
+  const { t } = useUi();
+  const zen = useCommand('core.zen.toggle');
+  return (
+    <button
+      type="button"
+      className="db-pill"
+      onClick={() => zen.run()}
+      data-testid="zen-exit"
+    >
+      {t('zen.exit')}
+    </button>
   );
 }
 

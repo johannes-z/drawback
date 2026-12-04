@@ -32,6 +32,37 @@ describe('keymap and commands', () => {
     expect(key(editor, '!', { shift: true }, 'Digit1').handled).toBe(true);
   });
 
+  test('reaches punctuation shortcuts by physical key where the character needs Shift', () => {
+    const { editor } = setupEditor();
+    const calls: string[] = [];
+    editor.commands.register({ id: 'test.slash', run: () => calls.push('slash') });
+    editor.input.keymap.bind('Alt+/', 'test.slash');
+
+    // German keyboards have "-" on the key that is "/" on US ones.
+    key(editor, '-', { alt: true }, 'Slash');
+
+    expect(calls).toEqual(['slash']);
+  });
+
+  test('zooms with Mod++ and restacks with arrows where "+" is on the "]" key', () => {
+    const { editor } = setupEditor();
+    const [bottom, top] = [0, 1].map((x) =>
+      editor.elements.create({ type: 'core.rectangle', x, y: 0, w: 10, h: 10 }),
+    );
+    const order = () => editor.elements.inRenderOrder().map((element) => element.id);
+    editor.selection.set([bottom!]);
+
+    const zoom = editor.viewport.get().zoom;
+    key(editor, '+', { ctrl: true }, 'BracketRight');
+    expect(editor.viewport.get().zoom).toBeGreaterThan(zoom);
+    expect(order()).toEqual([bottom!, top!]);
+
+    key(editor, 'ArrowUp', { ctrl: true }, 'ArrowUp');
+    expect(order()).toEqual([top!, bottom!]);
+    key(editor, 'ArrowDown', { ctrl: true }, 'ArrowDown');
+    expect(order()).toEqual([bottom!, top!]);
+  });
+
   test('prefers the produced character over the physical key', () => {
     const { editor } = setupEditor();
 

@@ -28,10 +28,11 @@ const { bundle, unembedded } = await editor.io.exportBundle({ maxBytes: 100 * 10
 download(editor.io.stringify(bundle));
 
 const report = await editor.io.importBundle(text); // or { mode: 'merge' }
+await editor.io.importBundle(convertExcalidraw(JSON.parse(excalidrawText)));
 report.pendingAssets; // re-uploaded through the configured uploader
 ```
 
-Assets that cannot be fetched (CORS, 404, over the limit) are listed in `unembedded` and stay URL-only. Outside browsers, pass `fetchAsset(asset) → Promise<Blob>`.
+Assets that cannot be fetched or are not usable images (CORS, 404, over the limit) are listed in `unembedded` and stay URL-only. Outside browsers, pass `fetchAsset(asset) → Promise<Blob>`.
 
 ## PNG and SVG
 

@@ -1,4 +1,4 @@
-import type { AnyEditor, ElementId, ElementRecord, Point } from '@drawback/core';
+import type { AnyEditor, ElementId, ElementRecord, LayerRecord, Point } from '@drawback/core';
 import type { ComponentType, ReactNode } from 'react';
 import type { Translate } from './i18n.js';
 
@@ -25,6 +25,8 @@ export interface ContextMenuContext {
   /** Element under the pointer, if any (already selected by the menu). */
   readonly element?: ElementRecord;
   readonly selection: readonly ElementId[];
+  /** Layer whose row in the layers panel was right-clicked; set only in a layer menu. */
+  readonly layer?: LayerRecord;
   readonly world: Point;
   readonly t: Translate;
 }
@@ -34,6 +36,8 @@ export interface ContextMenuItem {
   /** Lower numbers come first; built-ins use 100–1000. Items with equal `group` are separated from others. */
   readonly order?: number;
   readonly group?: string;
+  /** Which menu shows the item: the canvas one (default), or a layer row's in the layers panel. */
+  readonly target?: 'canvas' | 'layer';
   readonly label: string | ((context: ContextMenuContext) => string);
   readonly shortcut?: string;
   readonly danger?: boolean;

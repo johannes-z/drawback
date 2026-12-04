@@ -4,7 +4,7 @@ Arrows (`core.arrow`) can bind each end to another element. Lines (`core.line`) 
 
 ## Creating bound arrows
 
-The arrow tool (A / 5) binds when a click or drag ends within `bindings.options().distance` screen pixels of a bindable element; hold Mod to draw without binding. From the API:
+The arrow tool (A / 5) binds when a click or drag ends within `bindings.options().distance` screen pixels of a bindable element; hold Mod to draw without binding. An end dropped inside a shape stays at that point of the shape; an end dropped just outside its border attaches to the outline. Elbow arrows always attach to the outline. Hold Alt to bind any arrow to the exact point under the pointer. From the API:
 
 ```ts
 const arrow = editor.elements.create({
@@ -29,11 +29,11 @@ editor.bindings.repair([arrow]); // snap the new ends onto their targets
 
 ## Modes
 
-| Mode       | Stored data             | Endpoint                                                                                          |
-| ---------- | ----------------------- | ------------------------------------------------------------------------------------------------- |
-| `element`  | `gap`                   | Ray from the neighbouring point toward the target center, clipped to the outline, offset by `gap` |
-| `boundary` | `focus: { x, y }` (0–1) | Fixed point on the outline in the target's local box; follows resize/rotate/flip                  |
-| `anchor`   | `anchor` id             | Named anchor from `geometry.anchors`, offset along its `direction`                                |
+| Mode       | Stored data             | Endpoint                                                                                                    |
+| ---------- | ----------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `element`  | `gap`                   | Ray from the neighbouring point toward the target center, clipped to the outline, offset by `gap`           |
+| `boundary` | `focus: { x, y }` (0–1) | Fixed point in the target's local box, on the outline or (with `gap: 0`) inside; follows resize/rotate/flip |
+| `anchor`   | `anchor` id             | Named anchor from `geometry.anchors`, offset along its `direction`                                          |
 
 Missing anchors fall back to `element` mode and are reported.
 
@@ -46,11 +46,13 @@ Missing anchors fall back to `element` mode and are reported.
 - Remote change sets are never re-derived. `bindings.stale()` lists connectors whose stored geometry disagrees with their targets and `bindings.repair(ids?)` fixes them.
 - `bindings.connectorsOf(target)` uses a runtime reverse index rebuilt after loads, remote changes and undo.
 
-`bindings.configure({ enabled, distance, disableModifier, defaultGap, defaultMode })` tunes behavior; `enabled: false` stops binding and follow.
+`bindings.configure({ enabled, distance, disableModifier, defaultGap, defaultMode })` tunes behavior; `enabled: false` stops binding and follow. `defaultMode: 'element'` (or `'boundary'`) attaches ends dropped inside a shape to its outline instead of that point (`'inside'`, the default).
 
 ## Point editing
 
-Double-click a line or arrow (or call `linear.edit(id)`) to edit points: drag points, drag midpoints to insert, Delete removes selected points, Shift snaps to `linear.options().angleStep`. `linear.insertPoint`, `removePoints`, `movePoints`, `setCurved`, `setClosed` and `setArrowType` are available without the UI.
+Drag the middle dot of a selected straight line or arrow to bend it into a curve. Selected lines and arrows with more points show them, and each can be dragged.
+
+Press Ctrl/Cmd+Enter with a line or arrow selected, double-click a line, Ctrl/Cmd+double-click an arrow (or call `linear.edit(id)`) to edit points: drag points, drag midpoints to insert, Delete removes selected points, Shift snaps to `linear.options().angleStep`. `linear.insertPoint`, `removePoints`, `movePoints`, `setCurved`, `setClosed` and `setArrowType` are available without the UI.
 
 New lines are curved by default (`tools.setDefaults('core.line', { props: { curved: false } })` changes that). `linear.setClosed(ids, true)` turns lines with three or more points into fillable polygons; clicking the first point while drawing does the same.
 
@@ -69,4 +71,4 @@ When an elbow arrow is selected, it shows handles for both ends and for each inn
 
 ## Custom connectors and targets
 
-Targets expose connection points with `geometry.anchors(element)` (local coordinates plus optional outward `direction`); `compassAnchors` gives `n`/`e`/`s`/`w`/`center`. Set `capabilities.bindable: false` to opt out. A custom type becomes a connector by providing the `connector` hooks (`endpoints`, `path`, `withEndpoints`, `withBindings`) — the arrow uses the same hooks. `withEndpoints` also receives `startTarget`/`endTarget` (world bounds of bound targets); return `true` from the optional `routed(element)` hook when the whole path derives from the ends, so it is re-derived after every change. Binding props need `core.bind` on the connector and each new target.
+Targets expose connection points with `geometry.anchors(element)` (local coordinates plus optional outward `direction`); `compassAnchors` gives `n`/`e`/`s`/`w`/`center`. Rectangles add their corners `nw`/`ne`/`se`/`sw`. Set `capabilities.bindable: false` to opt out. A custom type becomes a connector by providing the `connector` hooks (`endpoints`, `path`, `withEndpoints`, `withBindings`) — the arrow uses the same hooks. `withEndpoints` also receives `startTarget`/`endTarget` (world bounds of bound targets); return `true` from the optional `routed(element)` hook when the whole path derives from the ends, so it is re-derived after every change. Binding props need `core.bind` on the connector and each new target.

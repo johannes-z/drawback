@@ -44,6 +44,8 @@ editor.commands.register({
 editor.commands.execute('core.align', { edge: 'left' });
 ```
 
+Commands with a label and a shortcut are listed in the default UI's shortcut reference. Give them a `category` to put them in a section with that title; every category gets its own.
+
 ## Shortcuts
 
 ```ts
@@ -53,8 +55,8 @@ editor.input.keymap.conflicts();
 editor.input.setEnabled({ shortcuts: false });
 ```
 
-- `Mod` means Meta on macOS and Ctrl elsewhere, based on `createEditor({ platform })`.
-- Bindings match the produced key first and fall back to the physical key, so shortcuts keep working on non-Latin layouts and `Shift+1` matches on any layout.
+- `Mod` means Meta on macOS and Ctrl elsewhere, detected in the browser or set with `createEditor({ platform })`.
+- Bindings match the produced key first and fall back to the physical key, so shortcuts keep working on non-Latin layouts and `Shift+1` matches on any layout. The default UI labels punctuation keys for the user's layout, e.g. `Ctrl+Ä` for `Mod+'` on a German keyboard.
 - Repeated keydown events only trigger bindings created with `{ repeat: true }` (nudges, undo/redo, zoom).
 - The browser adapter only listens on the focused editor root and ignores events from inputs, textareas, selects and contenteditable elements. Hosts with their own shortcut system can disable editor shortcuts and call `editor.commands.execute()`.
 - `createEditor({ defaultShortcuts: false })` starts with an empty keymap; tool shortcuts are still registered by their tool definitions.

@@ -44,8 +44,10 @@ export interface SelectionHandle {
   readonly span?: readonly [Point, Point];
 }
 
+/** Replaces the box handles; `boxHandles(gap)` returns them, with the knobs `gap` pixels further out. */
 export type SelectionHandleOverride = (
   records: readonly ElementRecord[],
+  boxHandles: (gap: number) => readonly SelectionHandle[],
 ) => readonly SelectionHandle[] | undefined;
 
 export interface SelectionOptions {
@@ -318,19 +320,20 @@ export class SelectionController {
   }
 
   #handles(): readonly SelectionHandle[] {
-    const editor = this.#host.editor;
     const records = this.#records().filter((element) => !this.#isLocked(element));
 
     if (records.length === 0 || records.length !== this.#ids.length) {
       return [];
     }
 
-    const override = this.#handleOverride?.(records);
+    return (
+      this.#handleOverride?.(records, (gap) => this.#boxHandles(records, gap)) ??
+      this.#boxHandles(records, 0)
+    );
+  }
 
-    if (override !== undefined) {
-      return override;
-    }
-
+  #boxHandles(records: readonly ElementRecord[], gap: number): readonly SelectionHandle[] {
+    const editor = this.#host.editor;
     const outline = this.#outline();
 
     if (outline === undefined) {
@@ -354,6 +357,7 @@ export class SelectionController {
 
     // Handles sit on the padded outline, like Excalidraw's selection box around the shape.
     const padded = expandOrientedBox(outline, this.#settings.padding / zoom);
+    const knobs = expandOrientedBox(outline, (this.#settings.padding + gap) / zoom);
     const [nw, ne, se, sw] = padded.corners;
     const sides: Partial<Record<ResizeHandle, readonly [Point, Point]>> = {
       n: [nw, ne],
@@ -368,7 +372,7 @@ export class SelectionController {
         id: handle,
         kind: 'resize',
         handle,
-        position: handlePosition(padded, handle),
+        position: handlePosition(span === undefined ? knobs : padded, handle),
         cursor: resizeCursor(handle, outline.rotation),
         ...(span === undefined ? {} : { span }),
       });

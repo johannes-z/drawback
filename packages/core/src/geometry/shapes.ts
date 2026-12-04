@@ -341,6 +341,28 @@ export function shapeBounds(
     };
   }
 
+  if (transform === undefined) {
+    if (shape.kind === 'ellipse') {
+      const radiusX = Math.abs(shape.rx);
+      const radiusY = Math.abs(shape.ry);
+      return {
+        minX: shape.cx - radiusX,
+        minY: shape.cy - radiusY,
+        maxX: shape.cx + radiusX,
+        maxY: shape.cy + radiusY,
+      };
+    }
+
+    if (shape.kind === 'rect') {
+      return {
+        minX: Math.min(shape.x, shape.x + shape.width),
+        minY: Math.min(shape.y, shape.y + shape.height),
+        maxX: Math.max(shape.x, shape.x + shape.width),
+        maxY: Math.max(shape.y, shape.y + shape.height),
+      };
+    }
+  }
+
   if (shape.kind === 'compound') {
     let bounds: Box | undefined;
 

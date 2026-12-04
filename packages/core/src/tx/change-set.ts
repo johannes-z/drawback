@@ -5,9 +5,10 @@ import {
   cloneJsonPatchObject,
   consumeJsonCloneBudget,
   createJsonCloneBudget,
-  deepFreeze,
+  freezeJson,
   type JsonCloneBudget,
 } from '../model/json.js';
+import { hasControlCharacter } from '../model/ids.js';
 import type { DocumentRecord, JsonValue, RecordKind } from '../model/types.js';
 
 export const CHANGE_SET_FORMAT = 'interactive-canvas-changes';
@@ -212,10 +213,7 @@ function requireString(
     typeof value !== 'string' ||
     value.length === 0 ||
     value.length > 256 ||
-    [...value].some((character) => {
-      const code = character.codePointAt(0);
-      return code !== undefined && (code < 32 || code === 127);
-    })
+    hasControlCharacter(value)
   ) {
     throw new ValidationError(`${context}.${key} must be a non-empty string.`);
   }
@@ -262,7 +260,7 @@ function normalizeOrigin(value: unknown, budget: JsonCloneBudget): ChangeOrigin 
     result.meta = cloneJson(origin.meta, 'changeSet.origin.meta', budget);
   }
 
-  return deepFreeze(result);
+  return freezeJson(result);
 }
 
 function normalizePatchValues(
@@ -285,7 +283,7 @@ function normalizePatchValues(
     throw new ValidationError(`${context} must contain at least one path.`);
   }
 
-  return deepFreeze(result);
+  return freezeJson(result);
 }
 
 function assertPatchPath(path: string, segments: readonly string[], context: string): void {
@@ -348,7 +346,7 @@ function normalizeOperation(
       throw new ValidationError(`changeSet.ops[${index}].record must be an object.`);
     }
 
-    return deepFreeze({ op, record: record as unknown as DocumentRecord });
+    return freezeJson({ op, record: record as unknown as DocumentRecord });
   }
 
   if (op === 'patch' || op === 'delete') {
@@ -406,7 +404,7 @@ function normalizeOperation(
       }
 
       const removed = Object.keys(merged).filter((path) => merged[path] === undefined);
-      patch.set = deepFreeze(merged);
+      patch.set = freezeJson(merged);
 
       if (removed.length > 0) {
         patch.unset = Object.freeze(removed);
@@ -421,7 +419,7 @@ function normalizeOperation(
         );
       }
 
-      return deepFreeze(patch);
+      return freezeJson(patch);
     }
 
     const deletion: {
@@ -441,7 +439,7 @@ function normalizeOperation(
       deletion.prev = prev as unknown as DocumentRecord;
     }
 
-    return deepFreeze(deletion);
+    return freezeJson(deletion);
   }
 
   throw new ValidationError(`Unknown operation "${op}" in changeSet.ops[${index}].`);
@@ -495,14 +493,14 @@ export function normalizeChangeSet(input: unknown): ChangeSet {
     formatVersion: CHANGE_SET_FORMAT_VERSION,
     id,
     origin,
-    ops: deepFreeze(ops),
+    ops: freezeJson(ops),
   };
 
   if (value.previewId !== undefined) {
     changeSet.previewId = requireString({ previewId: value.previewId }, 'previewId', 'changeSet');
   }
 
-  return deepFreeze(changeSet);
+  return freezeJson(changeSet);
 }
 
 export function createChangeSet(
@@ -523,7 +521,7 @@ export function createChangeSet(
     formatVersion: CHANGE_SET_FORMAT_VERSION,
     id,
     origin,
-    ops: deepFreeze([...ops]),
+    ops: freezeJson([...ops]),
   };
 
   if (previewId !== undefined) {

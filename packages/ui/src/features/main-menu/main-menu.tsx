@@ -1,4 +1,4 @@
-import type { AnyEditor } from '@drawback/core';
+import { convertExcalidraw, type AnyEditor } from '@drawback/core';
 import { useEditor } from '@drawback/react';
 import { useRef, useState, type ReactNode } from 'react';
 import { useUi, type ThemeSetting } from '../../stores/ui-context.js';
@@ -14,10 +14,11 @@ import {
   type MenuEntry,
 } from '../../components/primitives.js';
 import { download } from '../../lib/download.js';
+import { resetCanvas } from '../../lib/layers.js';
 
-/** Opens a document file or bundle chosen by the user (replace import). */
+/** Opens a document file, bundle or Excalidraw file chosen by the user (replace import). */
 export async function openFile(editor: AnyEditor, file: Blob): Promise<void> {
-  const parsed: unknown = JSON.parse(await file.text());
+  const parsed = convertExcalidraw(JSON.parse(await file.text()));
   const bundle =
     parsed !== null &&
     typeof parsed === 'object' &&
@@ -35,10 +36,15 @@ export async function openFile(editor: AnyEditor, file: Blob): Promise<void> {
 export interface MainMenuProps {
   readonly items?: ReactNode;
   readonly fileName?: string;
+  /**
+   * Opens the picked file instead of `openFile`, and asks before replacing anything. Errors show
+   * in a toast.
+   */
+  readonly onOpenFile?: (file: File) => Promise<void>;
 }
 
 /** Hamburger menu: open and save files, export, shortcuts, reset, then theme and canvas settings inline. */
-export function MainMenu({ items, fileName = 'canvas' }: MainMenuProps): ReactNode {
+export function MainMenu({ items, fileName = 'canvas', onOpenFile }: MainMenuProps): ReactNode {
   const editor = useEditor();
   const { t, isOpen, setOpen, setTheme, themeSetting, locale, setLocale, isHidden } = useUi();
   const anchor = useRef<HTMLSpanElement>(null);
@@ -49,6 +55,15 @@ export function MainMenu({ items, fileName = 'canvas' }: MainMenuProps): ReactNo
     setError(
       t('error.import', { message: cause instanceof Error ? cause.message : String(cause) }),
     );
+  const replaceWith = async (file: File): Promise<void> => {
+    if (
+      editor.elements.query({ includeHidden: true }).length === 0 ||
+      typeof confirm !== 'function' ||
+      confirm(t('menu.openConfirm', { name: file.name }))
+    ) {
+      await openFile(editor, file);
+    }
+  };
   const allEntries: MenuEntry[] = [
     { id: 'open', label: t('menu.open'), icon: 'open', onSelect: () => input.current?.click() },
     {
@@ -56,21 +71,9 @@ export function MainMenu({ items, fileName = 'canvas' }: MainMenuProps): ReactNo
       label: t('menu.save'),
       icon: 'save',
       onSelect: () =>
-        download(
-          `${fileName}.json`,
-          editor.io.stringify(
-            editor.io.exportDocument({ pendingAssets: 'keep', meta: { app: 'drawback' } }),
-          ),
-        ),
-    },
-    {
-      id: 'saveBundle',
-      label: t('menu.exportBundle'),
-      icon: 'download',
-      onSelect: () =>
         void editor.io
           .exportBundle()
-          .then(({ bundle }) => download(`${fileName}.bundle.json`, editor.io.stringify(bundle)))
+          .then(({ bundle }) => download(`${fileName}.drawback`, editor.io.stringify(bundle)))
           .catch(fail),
     },
     {
@@ -99,7 +102,7 @@ export function MainMenu({ items, fileName = 'canvas' }: MainMenuProps): ReactNo
           return;
         }
 
-        editor.transform.delete(editor.elements.query().map((element) => element.id));
+        resetCanvas(editor);
       },
     },
   ];
@@ -122,7 +125,7 @@ export function MainMenu({ items, fileName = 'canvas' }: MainMenuProps): ReactNo
       <input
         ref={input}
         type="file"
-        accept=".json,application/json"
+        accept=".drawback,.excalidraw,.json,application/json"
         hidden
         data-testid="open-file"
         onChange={(event) => {
@@ -131,7 +134,7 @@ export function MainMenu({ items, fileName = 'canvas' }: MainMenuProps): ReactNo
 
           if (file !== undefined) {
             setError(undefined);
-            void openFile(editor, file).catch(fail);
+            void (onOpenFile ?? replaceWith)(file).catch(fail);
           }
         }}
       />

@@ -107,6 +107,17 @@ function moved(point: Point, direction: Point, distance: number): Point {
   return { x: point.x - direction.x * distance, y: point.y - direction.y * distance };
 }
 
+const shortenedStrokes = new WeakMap<
+  Shape,
+  {
+    readonly factory: unknown;
+    readonly startInset: number;
+    readonly endInset: number;
+    readonly shape: Shape;
+    readonly path: Path2D;
+  }
+>();
+
 /** Pulls the shape's open ends back along their tangents so strokes stop under filled heads. */
 export function shortenShape(
   shape: Shape,
@@ -232,13 +243,33 @@ export function drawLinear(
     }
   }
 
-  const strokeShape =
-    insets.start === undefined && insets.end === undefined
-      ? shape
-      : shortenShape(shape, insets.start, insets.end);
-  const strokePath =
-    strokeShape === shape ? renderContext.geometry.path : renderContext.createPath(strokeShape);
-  paintShape(context, renderContext, strokePath, strokeShape);
+  if (insets.start === undefined && insets.end === undefined) {
+    paintShape(context, renderContext);
+  } else {
+    // Geometry shapes are cached per record, so the shortened stroke can be cached per shape.
+    const startInset = insets.start?.inset ?? 0;
+    const endInset = insets.end?.inset ?? 0;
+    let stroke = shortenedStrokes.get(shape);
+
+    if (
+      stroke?.startInset !== startInset ||
+      stroke.endInset !== endInset ||
+      // SVG export swaps in a recording Path2D.
+      stroke.factory !== globalThis.Path2D
+    ) {
+      const strokeShape = shortenShape(shape, insets.start, insets.end);
+      stroke = {
+        factory: globalThis.Path2D,
+        startInset,
+        endInset,
+        shape: strokeShape,
+        path: renderContext.createPath(strokeShape),
+      };
+      shortenedStrokes.set(shape, stroke);
+    }
+
+    paintShape(context, renderContext, stroke.path, stroke.shape);
+  }
 
   for (const { tangent, head } of drawn) {
     context.save();

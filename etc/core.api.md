@@ -566,6 +566,7 @@ export interface BindingCandidate {
 export interface BindingCandidateOptions {
     // (undocumented)
     readonly connectorId?: ElementId;
+    readonly exact?: boolean;
     // (undocumented)
     readonly exclude?: readonly ElementId[];
     // (undocumented)
@@ -597,8 +598,7 @@ export type BindingMode = 'element' | 'boundary' | 'anchor';
 export interface BindingOptions {
     // (undocumented)
     readonly defaultGap: number;
-    // (undocumented)
-    readonly defaultMode: 'element' | 'boundary';
+    readonly defaultMode: 'inside' | 'element' | 'boundary';
     readonly disableModifier: 'mod' | 'alt' | 'shift' | 'none';
     readonly distance: number;
     // (undocumented)
@@ -1099,10 +1099,16 @@ export const CLIPBOARD_FORMAT_VERSION = 1;
 export interface ClipboardApi {
     // (undocumented)
     copy(ids?: readonly ElementId[]): ClipboardPayload;
+    copyLayer(id: LayerId): ClipboardPayload;
+    // (undocumented)
+    copyLayerToSystem(id: LayerId): Promise<ClipboardPayload>;
     copyToSystem(ids?: readonly ElementId[]): Promise<ClipboardPayload>;
     current(): ClipboardPayload | undefined;
     // (undocumented)
     cut(ids?: readonly ElementId[]): CutResult;
+    cutLayer(id: LayerId): ClipboardPayload;
+    // (undocumented)
+    cutLayerToSystem(id: LayerId): Promise<ClipboardPayload>;
     // (undocumented)
     cutToSystem(ids?: readonly ElementId[]): Promise<CutResult>;
     deserialize(input: unknown): ClipboardPayload;
@@ -1159,6 +1165,7 @@ export interface ClipboardPayload {
     readonly assets: readonly AssetRecord[];
     // (undocumented)
     readonly bounds: Box;
+    readonly copiedLayers?: readonly LayerRecord[];
     readonly elements: readonly ElementRecord[];
     // (undocumented)
     readonly format: typeof CLIPBOARD_FORMAT;
@@ -1201,6 +1208,7 @@ export interface CommandContext {
 export interface CommandDefinition<Args = unknown> {
     // (undocumented)
     canRun?(args: Args, context: CommandContext): boolean;
+    readonly category?: string;
     // (undocumented)
     readonly id: string;
     // (undocumented)
@@ -1211,6 +1219,8 @@ export interface CommandDefinition<Args = unknown> {
 
 // @public (undocumented)
 export interface CommandInfo {
+    // (undocumented)
+    readonly category?: string;
     // (undocumented)
     readonly id: string;
     // (undocumented)
@@ -1310,6 +1320,9 @@ export interface ContentBoundsOptions {
     // (undocumented)
     readonly includeHidden?: boolean;
 }
+
+// @public
+export function convertExcalidraw(value: unknown): unknown;
 
 // @public (undocumented)
 export const CORE_CAPABILITIES: readonly (readonly [string, readonly CapabilityTarget[]])[];
@@ -1507,6 +1520,9 @@ export interface DeleteOperation {
 
 // @public
 export function describeElement(element: ElementRecord, definition: ElementDefinition | undefined): ElementDescription;
+
+// @public
+export function detectPlatform(): Platform;
 
 // @public (undocumented)
 export const diamondElement: ElementDefinition<string, ObjectSchema<    {}, undefined>>;
@@ -1783,6 +1799,8 @@ export interface EditorEventMap {
     // (undocumented)
     'group.change': GroupChangeEvent;
     // (undocumented)
+    'handle.hover': HandleHoverEvent;
+    // (undocumented)
     'history.change': HistoryChangeEvent;
     // (undocumented)
     'history.conflict': HistoryConflictEvent;
@@ -1946,6 +1964,7 @@ export interface ElementAnchor {
     readonly direction?: Point;
     // (undocumented)
     readonly id: string;
+    readonly snap?: boolean;
     // (undocumented)
     readonly x: number;
     // (undocumented)
@@ -2242,7 +2261,7 @@ export type ElementProps<Type extends string> = Type extends keyof ElementTypes 
 export interface ElementQuery {
     // (undocumented)
     readonly includeHidden?: boolean;
-    // (undocumented)
+    // @deprecated (undocumented)
     readonly includeRestricted?: boolean;
     // (undocumented)
     readonly layerId?: LayerId;
@@ -3028,6 +3047,11 @@ export interface GroupTreeNode {
     readonly group: GroupRecord;
 }
 
+// @public (undocumented)
+export interface HandleHoverEvent {
+    readonly id: string | undefined;
+}
+
 // @public
 export function headingFromBox(point: Point, box: Box): ElbowHeading;
 
@@ -3293,10 +3317,12 @@ export interface ImportOptions {
     readonly applyPreferences?: boolean;
     // (undocumented)
     readonly applyView?: boolean;
+    readonly into?: LayerId;
     readonly keepHistory?: boolean;
     readonly mergeSettings?: boolean;
     // (undocumented)
     readonly mode?: 'replace' | 'merge';
+    readonly reuseLayers?: boolean;
 }
 
 // @public (undocumented)
@@ -3333,6 +3359,7 @@ export interface InputApi {
     dispatch(event: CanvasInputEvent): InputDispatchResult;
     // (undocumented)
     enabled(): InputEnabledOptions;
+    hoveredHandle(): string | undefined;
     // (undocumented)
     isSpacePressed(): boolean;
     // (undocumented)
@@ -4198,6 +4225,7 @@ export interface ModeChangeEvent {
 export interface ModeDefinition {
     // (undocumented)
     readonly restrict: readonly string[];
+    readonly tool?: string;
     // (undocumented)
     readonly tools?: readonly string[];
 }
@@ -4482,6 +4510,7 @@ export interface PasteResult {
     readonly createdAssets: InsertResult['createdAssets'];
     // (undocumented)
     readonly elementIds: readonly ElementId[];
+    readonly layerIds?: readonly LayerId[];
     // Warning: (ae-forgotten-export) The symbol "InsertResult" needs to be exported by the entry point index.d.mts
     //
     // (undocumented)

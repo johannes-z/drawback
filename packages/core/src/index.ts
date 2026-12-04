@@ -430,6 +430,7 @@ export {
   type ToolsApi,
 } from './tools/tools.js';
 export { createShapeTool } from './tools/builtin.js';
+export { detectPlatform } from './input/platform.js';
 export type {
   CanvasBlurEvent,
   CanvasInputEvent,
@@ -438,6 +439,7 @@ export type {
   CanvasPointerEvent,
   CanvasWheelEvent,
   CursorChangeEvent,
+  HandleHoverEvent,
   InputApi,
   InputDispatchResult,
   InputEnabledOptions,
@@ -585,6 +587,7 @@ export {
   type IoExportEvent,
   type IoImportEvent,
 } from './io/io.js';
+export { convertExcalidraw } from './io/excalidraw.js';
 export * from './grid/index.js';
 export { type GridApi, type GridChangeEvent, type GridPatch } from './grid/grid.js';
 export {

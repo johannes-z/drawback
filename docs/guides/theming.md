@@ -25,17 +25,19 @@ Override custom properties on `.db-editor` or on a wrapper:
 }
 ```
 
-| Token                                                          | Use                               |
-| -------------------------------------------------------------- | --------------------------------- |
-| `--db-color-surface`, `-surface-muted`, `-surface-hover`       | Islands, controls, hover          |
-| `--db-color-text`, `--db-color-text-muted`                     | Text                              |
-| `--db-color-primary`, `-primary-soft`, `--db-color-on-primary` | Active tools, selection, buttons  |
-| `--db-color-primary-hover`, `-primary-soft-hover`              | Hover on active controls          |
-| `--db-color-border`, `--db-color-danger`, `--db-color-focus`   | Borders, destructive items, focus |
-| `--db-color-backdrop`, `--db-shadow-island`                    | Dialog backdrop, island shadow    |
-| `--db-radius`, `--db-radius-small`                             | Corners                           |
-| `--db-font-ui`, `--db-font-size`, `--db-space-1…4`             | Typography and spacing            |
-| `--db-button-size`, `--db-panel-width`                         | Control and panel sizes           |
+| Token                                                                                              | Use                                                              |
+| -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `--db-color-surface`, `-surface-muted`, `-surface-hover`                                           | Islands, controls, hover                                         |
+| `--db-color-text`, `--db-color-text-muted`                                                         | Text                                                             |
+| `--db-color-primary`, `-primary-soft`, `--db-color-on-primary`                                     | Active tools, selection, buttons                                 |
+| `--db-color-primary-hover`, `-primary-soft-hover`                                                  | Hover on active controls                                         |
+| `--db-color-border`, `--db-color-danger`, `--db-color-focus`                                       | Borders, destructive items, focus                                |
+| `--db-color-bar`, `-bar-hover`, `-bar-active`, `-bar-active-hover`, `-bar-outline`                 | Zoom and history bars (flat, no island shadow)                   |
+| `--db-color-minimap-background`, `-minimap-element`, `-minimap-viewport`, `-minimap-viewport-fill` | Minimap canvas (resolved to plain colors when the theme changes) |
+| `--db-color-backdrop`, `--db-shadow-island`                                                        | Dialog backdrop, island shadow                                   |
+| `--db-radius`, `--db-radius-small`                                                                 | Corners                                                          |
+| `--db-font-ui`, `--db-font-size`, `--db-space-1…4`                                                 | Typography and spacing                                           |
+| `--db-button-size`, `--db-panel-width`                                                             | Control and panel sizes                                          |
 
 ## Canvas background
 

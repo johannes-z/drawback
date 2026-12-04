@@ -1,6 +1,12 @@
 import { ValidationError } from '../errors.js';
 
-import type { DocumentRecord, ElementRecord, JsonValue, RecordKind } from '../model/types.js';
+import type {
+  DocumentRecord,
+  ElementRecord,
+  JsonObject,
+  JsonValue,
+  RecordKind,
+} from '../model/types.js';
 
 import { type ChangeOperation } from '../tx/change-set.js';
 import { isJsonObjectValue } from './record-diff.js';
@@ -115,7 +121,7 @@ export function applyPatchToRecord(
   record: DocumentRecord,
   operation: Extract<ChangeOperation, { readonly op: 'patch' }>,
   isKnownElement: (record: ElementRecord) => boolean,
-  normalize: (record: unknown) => DocumentRecord,
+  normalize: (record: JsonObject, base?: DocumentRecord) => DocumentRecord,
 ): DocumentRecord {
   const allowed =
     record.kind === 'element' && !isKnownElement(record)
@@ -160,5 +166,5 @@ export function applyPatchToRecord(
     patched = applyPathValue(patched, segments, value);
   }
 
-  return normalize(patched);
+  return normalize(patched as JsonObject, record);
 }

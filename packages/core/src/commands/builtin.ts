@@ -82,8 +82,22 @@ function hasSelection(editor: AnyEditor): boolean {
 function eligibleSelection(
   editor: AnyEditor,
   capability: 'move' | 'flip' | 'duplicate' | 'delete',
+  count = 1,
 ): boolean {
-  return editor.transform.eligible(editor.selection.get(), capability).length > 0;
+  let left = count;
+
+  // Checked after every document change, so stop at the first matches.
+  for (const id of editor.selection.get()) {
+    if (editor.transform.eligible([id], capability).length > 0) {
+      left -= 1;
+
+      if (left <= 0) {
+        return true;
+      }
+    }
+  }
+
+  return false;
 }
 
 function groupTargets(editor: AnyEditor): readonly string[] {
@@ -143,7 +157,8 @@ function orderCommand(
     id,
     label,
     run: (_args, { editor }) => run(editor, editor.selection.get()),
-    canRun: (_args, { editor }) => editor.order.eligible(editor.selection.get()).length > 0,
+    canRun: (_args, { editor }) =>
+      editor.selection.get().some((id) => editor.order.eligible([id]).length > 0),
   };
 }
 
@@ -289,8 +304,7 @@ export function builtinCommands(): readonly CommandDefinition[] {
           editor.transform.align(editor.selection.get(), edge as AlignEdge);
         }
       },
-      canRun: (_args, { editor }) =>
-        editor.transform.eligible(editor.selection.get(), 'move').length >= 2,
+      canRun: (_args, { editor }) => eligibleSelection(editor, 'move', 2),
     },
     {
       id: 'core.distribute',
@@ -302,8 +316,7 @@ export function builtinCommands(): readonly CommandDefinition[] {
           editor.transform.distribute(editor.selection.get(), axis satisfies DistributeAxis);
         }
       },
-      canRun: (_args, { editor }) =>
-        editor.transform.eligible(editor.selection.get(), 'move').length >= 3,
+      canRun: (_args, { editor }) => eligibleSelection(editor, 'move', 3),
     },
     {
       id: 'core.cancel',
@@ -691,7 +704,7 @@ export function builtinCommands(): readonly CommandDefinition[] {
     },
     {
       id: 'core.linear.edit',
-      label: 'Edit points',
+      label: 'Edit line or arrow points',
       run: (_args, { editor }) => {
         const id = editor.selection.get()[0];
 
@@ -798,6 +811,7 @@ export function bindDefaultShortcuts(keymap: KeymapApi): void {
     ['Mod+Z', 'core.undo', undefined, true],
     ['Mod+Shift+Z', 'core.redo', undefined, true],
     ['Ctrl+Y', 'core.redo', undefined, true],
+    ['Mod++', 'core.zoomIn', undefined, true],
     ['Mod+=', 'core.zoomIn', undefined, true],
     ['Mod+Shift+=', 'core.zoomIn', undefined, true],
     ['Mod+-', 'core.zoomOut', undefined, true],
@@ -810,6 +824,8 @@ export function bindDefaultShortcuts(keymap: KeymapApi): void {
     ['Mod+Shift+G', 'core.ungroup'],
     ['Mod+]', 'core.bringForward', undefined, true],
     ['Mod+[', 'core.sendBackward', undefined, true],
+    ['Mod+ArrowUp', 'core.bringForward', undefined, true],
+    ['Mod+ArrowDown', 'core.sendBackward', undefined, true],
     ['Mod+Shift+]', 'core.bringToFront'],
     ['Mod+Shift+[', 'core.sendToBack'],
     ['Mod+Shift+L', 'core.lock.toggle'],
@@ -823,6 +839,7 @@ export function bindDefaultShortcuts(keymap: KeymapApi): void {
     ['Shift+ArrowUp', 'core.nudge', { x: 0, y: -1, large: true }, true],
     ['Shift+ArrowDown', 'core.nudge', { x: 0, y: 1, large: true }, true],
     ['Enter', 'core.text.edit'],
+    ['Mod+Enter', 'core.linear.edit'],
     ["Mod+'", 'core.grid.toggle'],
     ["Mod+Shift+'", 'core.snapping.toggle'],
     ['Alt+S', 'core.snapping.objects.toggle'],

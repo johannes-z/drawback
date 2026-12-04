@@ -70,6 +70,161 @@ test('rename, visibility and lock toggles', async ({ page }) => {
   ).toBe(true);
 });
 
+test('deleting a layer removes its nested layers and elements after asking', async ({ page }) => {
+  await expect(panel(page).getByTestId('layer-delete-layer-main')).toHaveCount(0);
+  const [outer, inner] = await page.evaluate(() => {
+    const { layers } = window.__defaultEditor!.editor;
+    const outer = layers.create({ name: 'Outer' });
+    return [outer, layers.create({ name: 'Inner', parentId: outer })];
+  });
+  await page.evaluate((layerId) => {
+    window.__defaultEditor!.editor.layers.setActive(layerId as never);
+  }, inner);
+  const id = await createElement(page, { type: 'core.rectangle', x: 100, y: 100, w: 80, h: 60 });
+  expect((await elementOf(page, id))?.layerId).toBe(inner);
+
+  page.once('dialog', (dialog) => void dialog.dismiss());
+  await panel(page).getByTestId(`layer-delete-${outer}`).click();
+  await expect(row(page, 'layer', outer)).toBeVisible();
+
+  page.once('dialog', (dialog) => void dialog.accept());
+  await panel(page).getByTestId(`layer-delete-${outer}`).click();
+  await expect(row(page, 'layer', outer)).toHaveCount(0);
+  expect(await elementOf(page, id)).toBeUndefined();
+  expect(
+    await page.evaluate(() =>
+      window.__defaultEditor!.editor.layers.list().map((layer) => layer.id),
+    ),
+  ).toEqual(['layer-main']);
+
+  await page.evaluate(() => window.__defaultEditor!.editor.history.undo());
+  await expect(row(page, 'layer', inner)).toBeVisible();
+  expect((await elementOf(page, id))?.layerId).toBe(inner);
+});
+
+test('a layer row opens a layer menu that deletes the layer', async ({ page }) => {
+  const id = await createElement(page, { type: 'core.rectangle', x: 100, y: 100, w: 80, h: 60 });
+  await select(page, [id]);
+  const menu = editorA(page).getByTestId('context-menu');
+  await row(page, 'layer', 'layer-main').click({ button: 'right' });
+  await expect(menu.locator('.db-menu-label')).toHaveText([
+    'Cut',
+    'Copy',
+    'Paste',
+    'Duplicate',
+    'Lock',
+    'Hide',
+  ]);
+  await expect(menu.getByTestId('menu-item-core.layer.cut')).toBeDisabled();
+  await page.keyboard.press('Escape');
+
+  const extra = await page.evaluate(() =>
+    window.__defaultEditor!.editor.layers.create({ name: 'Extra' }),
+  );
+  const layer = (layerId: string) =>
+    page.evaluate(
+      (current) => window.__defaultEditor!.editor.layers.get(current as never),
+      layerId,
+    );
+  const menuItem = async (layerId: string, name: string) => {
+    await row(page, 'layer', layerId).click({ button: 'right' });
+    await menu.getByTestId(`menu-item-core.layer.${name}`).click();
+  };
+
+  await menuItem(extra, 'visibility');
+  expect((await layer(extra))?.hidden).toBe(true);
+  await row(page, 'layer', extra).click({ button: 'right' });
+  await expect(menu.getByTestId('menu-item-core.layer.visibility')).toContainText('Show');
+  await page.keyboard.press('Escape');
+  await menuItem(extra, 'visibility');
+  expect((await layer(extra))?.hidden).toBe(false);
+  await menuItem(extra, 'lock');
+  expect((await layer(extra))?.locked).toBe(true);
+  await menuItem(extra, 'lock');
+  expect((await layer(extra))?.locked).toBe(false);
+
+  await menuItem(extra, 'delete');
+  await expect(row(page, 'layer', extra)).toHaveCount(0);
+  expect(await elementOf(page, id)).toBeDefined();
+});
+
+test('layer menu cuts, copies, pastes and duplicates whole layers', async ({ page }) => {
+  const menu = editorA(page).getByTestId('context-menu');
+  const map = await page.evaluate(() =>
+    window.__defaultEditor!.editor.layers.create({ name: 'Map' }),
+  );
+  await page.evaluate((layerId) => {
+    window.__defaultEditor!.editor.layers.setActive(layerId as never);
+  }, map);
+  await createElement(page, { type: 'core.rectangle', x: 100, y: 100, w: 80, h: 60 });
+  const names = () =>
+    page.evaluate(() =>
+      window
+        .__defaultEditor!.editor.layers.list()
+        .map((layer) => layer.name)
+        .sort(),
+    );
+  const count = () =>
+    page.evaluate(
+      () => window.__defaultEditor!.editor.elements.query({ includeHidden: true }).length,
+    );
+  const menuItem = async (layerId: string, name: string) => {
+    await row(page, 'layer', layerId).click({ button: 'right' });
+    await menu.getByTestId(`menu-item-core.layer.${name}`).click();
+  };
+
+  await menuItem(map, 'duplicate');
+  await expect.poll(names).toEqual(['Main', 'Map', 'Map copy']);
+  expect(await count()).toBe(2);
+
+  await menuItem(map, 'copy');
+  await menuItem('layer-main', 'paste');
+  await expect.poll(names).toEqual(['Main', 'Map', 'Map', 'Map copy']);
+  expect(await count()).toBe(3);
+
+  await menuItem(map, 'cut');
+  await expect(row(page, 'layer', map)).toHaveCount(0);
+  await expect.poll(names).toEqual(['Main', 'Map', 'Map copy']);
+  expect(await count()).toBe(2);
+});
+
+test('layer menu shortcuts work on a focused layer row', async ({ page }) => {
+  const menu = editorA(page).getByTestId('context-menu');
+  const map = await page.evaluate(() =>
+    window.__defaultEditor!.editor.layers.create({ name: 'Map' }),
+  );
+  const layer = (layerId: string) =>
+    page.evaluate(
+      (current) => window.__defaultEditor!.editor.layers.get(current as never),
+      layerId,
+    );
+  const names = () =>
+    page.evaluate(() =>
+      window
+        .__defaultEditor!.editor.layers.list()
+        .map((entry) => entry.name)
+        .sort(),
+    );
+
+  await row(page, 'layer', map).click({ button: 'right' });
+  await expect(menu.getByTestId('menu-item-core.layer.duplicate')).toContainText(/D$/);
+  await expect(menu.getByTestId('menu-item-core.layer.delete')).toContainText(
+    /Delete layer.*Delete$/,
+  );
+  await page.keyboard.press('Escape');
+
+  await row(page, 'layer', map).focus();
+  await page.keyboard.press('ControlOrMeta+Shift+H');
+  expect((await layer(map))?.hidden).toBe(true);
+  await page.keyboard.press('ControlOrMeta+Shift+L');
+  expect((await layer(map))?.locked).toBe(true);
+  await page.keyboard.press('ControlOrMeta+D');
+  await expect.poll(names).toEqual(['Main', 'Map', 'Map copy']);
+  await row(page, 'layer', map).focus();
+  await page.keyboard.press('Delete');
+  await expect(row(page, 'layer', map)).toHaveCount(0);
+});
+
 test('drag and drop reorders elements and moves them between layers', async ({ page }) => {
   const bottom = await createElement(page, {
     type: 'core.rectangle',

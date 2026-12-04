@@ -9,6 +9,7 @@ import type { ElementRecord } from '../model/types.js';
 import type { SelectionApi, SelectionHandle } from '../selection/selection.js';
 import type { ToolController } from '../tools/tools.js';
 import { projectOnSegment } from '../geometry/curves.js';
+import { distance } from '../geometry/shapes.js';
 import type { Keymap } from './keymap.js';
 import { startHandleSession } from './handle-sessions.js';
 import type {
@@ -70,10 +71,6 @@ interface ClickRecord {
 const NOT_HANDLED: InputDispatchResult = Object.freeze({ handled: false });
 const HANDLED: InputDispatchResult = Object.freeze({ handled: true });
 
-function distance(left: Point, right: Point): number {
-  return Math.hypot(left.x - right.x, left.y - right.y);
-}
-
 function midpoint(left: Point, right: Point): Point {
   return { x: (left.x + right.x) / 2, y: (left.y + right.y) / 2 };
 }
@@ -99,6 +96,7 @@ export class InputController {
   #pointerState: PointerState | undefined;
   #currentCursor = 'default';
   #hoverCursor: string | undefined;
+  #hoveredHandle: string | undefined;
   #pinch: PinchState | undefined;
   #gesturePinch: { readonly zoom: number } | undefined;
   #lastClick: ClickRecord | undefined;
@@ -144,6 +142,7 @@ export class InputController {
       settings: () => this.#inputSettings,
       pointer: () => this.#pointerState,
       cursor: () => this.#currentCursor,
+      hoveredHandle: () => this.#hoveredHandle,
       isSpacePressed: () => this.#spaceDown,
     };
   }
@@ -724,6 +723,12 @@ export class InputController {
       this.#host.editor.transform.eligible([hovered.id], 'move').length > 0;
     this.#hoverCursor = handle?.cursor ?? (movable ? 'move' : undefined);
     this.refreshCursor();
+    const hoveredHandle = event.pointerType === 'touch' ? undefined : handle?.id;
+
+    if (hoveredHandle !== this.#hoveredHandle) {
+      this.#hoveredHandle = hoveredHandle;
+      this.#host.emit('handle.hover', { id: hoveredHandle });
+    }
   }
 
   #movePinch(): void {

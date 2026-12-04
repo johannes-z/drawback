@@ -208,3 +208,101 @@ Same machine, full suite (`bench-results/m13-*.json`). Every bench scene now ren
 Rough paths are generated once per element revision. The view keys the cache by its per-record shape, and PNG export by the record. Generating rough paths on every frame made the first measurement 1.6× slower for full renders and 2.5× slower for hachure pans. The remaining cost comes from rasterizing the Bézier strokes and hachure lines that roughjs produces. Drawing each hachure line only once made no measurable difference, so fills keep Excalidraw's look. Exports generate rough paths for every element once, which explains the export rows. Architect (`roughness: 0`) draws the clean M12 geometry at M12 cost.
 
 `exportBundle20Images` varied between 5 and 17 ms across runs without code in its path changing. It runs after the 10k PNG export, so the variation is attributed to garbage collection.
+
+## Interaction benchmark (2026-12-03)
+
+`bun run bench:interaction [old-checkout] .` drives the default editor with DOM events at an uncapped frame rate on the real GPU (1920x1080, DPR 1, 10,000-element document) and compares checkouts in interleaved runs. Times are the mean per frame of the fastest of 4–5 runs; "drop" is the main-thread work after releasing the pointer.
+
+| Scenario            |  Before |   After | Factor |
+| ------------------- | ------: | ------: | -----: |
+| Pan, 10k on screen  | 62.1 ms |  2.4 ms |  25.8x |
+| Pan, 1k on screen   |  9.2 ms |  1.2 ms |   7.7x |
+| Zoom, 10k on screen | 37.8 ms |  6.0 ms |   6.3x |
+| Zoom, 1k on screen  |  4.7 ms |  2.6 ms |   1.8x |
+| Marquee select      |  8.3 ms |  0.3 ms |  24.2x |
+| Move 1 element      |  8.5 ms |  0.5 ms |  18.7x |
+| Draw freehand       |  8.3 ms |  0.6 ms |  14.3x |
+| Move 500 elements   | 26.4 ms | 10.8 ms |   2.5x |
+| Resize 500 elements | 28.6 ms | 22.9 ms |   1.3x |
+| Drop 500 elements   |  133 ms |   87 ms |   1.5x |
+| Drop 1 element      | 29.6 ms | 21.8 ms |   1.4x |
+
+Crowded scenes keep the last frame and repaint only what changed (`view/retained.ts`). 250 ms after the last change one exact full repaint runs, which costs as much as a frame did before.
+
+## Image loading (2026-12-03)
+
+Same machine, default editor at 1920x1080, best of 2–3 runs. The value is the longest frame while the images load; 17 ms is a normal frame at 60 Hz.
+
+| Scenario                      | Chromium before | After | Factor | Firefox before | After | Factor |
+| ----------------------------- | --------------: | ----: | -----: | -------------: | ----: | -----: |
+| Drop a 24 MP photo            |           64 ms | 19 ms |   3.4x |         191 ms | 42 ms |   4.5x |
+| Drop a 48 MP map              |          116 ms | 30 ms |   3.9x |         360 ms | 24 ms |    15x |
+| Drop 12 photos                |           41 ms | 40 ms |   1.0x |          88 ms | 71 ms |   1.2x |
+| Open a board with 24 images   |           52 ms | 22 ms |   2.4x |          84 ms | 31 ms |   2.7x |
+| Zoom into the map (full size) |          199 ms | 20 ms |    10x |          65 ms | 38 ms |   1.7x |
+
+Browsers decode images in the background; `assets/decoder.ts` then shrinks them tile by tile, only as large as they appear on screen. No web worker is involved.
+
+WebKit (Playwright's Linux build), longest frame and the total time frames were late:
+
+| Scenario                      | Longest before |  After | Factor | Late before |    After | Factor |
+| ----------------------------- | -------------: | -----: | -----: | ----------: | -------: | -----: |
+| Drop a 24 MP photo            |         409 ms | 162 ms |   2.5x |    1,345 ms |   153 ms |   8.8x |
+| Drop a 48 MP map              |         725 ms | 285 ms |   2.5x |    2,575 ms |   286 ms |   9.0x |
+| Drop 12 photos                |         127 ms |  55 ms |   2.3x |    2,707 ms |   360 ms |   7.5x |
+| Open a board with 24 images   |         117 ms | 113 ms |   1.0x |    2,076 ms |   444 ms |   4.7x |
+| Zoom into the map (full size) |         240 ms | 294 ms |   0.8x |    2,677 ms | 2,966 ms |   0.9x |
+
+This build decodes on the main thread, which is most of what remains.
+
+## Workload benchmark (2026-12-03)
+
+`bun run bench:workload [old-checkout] .` covers bulk edits, large documents, export, multiplayer, memory, slow devices and startup in the default editor (`--browser=firefox` or `--browser=webkit` for the others). Best of 2–3 runs, interleaved. "Block" is the longest time the page could not respond.
+
+| Scenario                                 | Chromium before |  After | Factor | Firefox before |    After | Factor |
+| ---------------------------------------- | --------------: | -----: | -----: | -------------: | -------: | -----: |
+| Restyle 10k elements                     |          850 ms | 387 ms |   2.2x |       1,059 ms |   613 ms |   1.7x |
+| Create 10k labelled shapes               |        1,541 ms | 854 ms |   1.8x |       1,762 ms | 1,133 ms |   1.6x |
+| Paste 1k elements                        |          203 ms | 157 ms |   1.3x |         303 ms |   282 ms |   1.1x |
+| Undo a move of 1k elements               |           48 ms |  38 ms |   1.3x |         109 ms |    76 ms |   1.4x |
+| Remote move of 1k of 50k elements        |          132 ms |  79 ms |   1.7x |         336 ms |   218 ms |   1.5x |
+| Remote restyle of 1k of 50k elements     |          160 ms |  65 ms |   2.5x |         282 ms |   110 ms |   2.6x |
+| Open a 50k document                      |           3.9 s |  1.6 s |   2.5x |          6.0 s |    2.7 s |   2.2x |
+| Exact repaint after a pan, 10k (block)   |           70 ms |  24 ms |   3.0x |         160 ms |    33 ms |   4.8x |
+| PNG export of 10k (block)                |          686 ms | 142 ms |   4.8x |       1,241 ms |   233 ms |   5.3x |
+| PNG export of 10k (total)                |           1.1 s |  1.3 s |   0.8x |          1.9 s |    2.5 s |   0.8x |
+| 10 people move 50 elements each (frame)  |         14.2 ms | 6.6 ms |   2.2x |        26.1 ms |  14.3 ms |   1.8x |
+| 10 people commit 5 elements each (frame) |          8.8 ms | 3.6 ms |   2.4x |        26.5 ms |   9.2 ms |   2.9x |
+
+Resizing 500 elements (`bench:interaction`) went from 23.5 to 16.2 ms per frame (1.4x).
+
+Baselines without a change worth making:
+
+| Scenario (Chromium)                                     |          Result |
+| ------------------------------------------------------- | --------------: |
+| Memory growth over a long session (four times the work) | 2.3 MB (2.7 MB) |
+| DOM nodes and listeners gained in a long session        |               0 |
+| Canvas memory on a 4K screen                            |           66 MB |
+| Phone, 4x slower processor: pan, pinch, draw (frame)    |      3.7–4.9 ms |
+| Tablet, 4x slower processor: pan, pinch, draw (frame)   |      1.9–8.8 ms |
+| Startup, 4x slower processor                            |          463 ms |
+| JavaScript of the default editor (Brotli, with React)   |          227 kB |
+
+WebKit (Playwright's Linux build):
+
+| Scenario                                 |   Before |    After | Factor |
+| ---------------------------------------- | -------: | -------: | -----: |
+| Restyle 10k elements                     |   976 ms |   604 ms |   1.6x |
+| Create 10k labelled shapes               | 1,696 ms | 1,249 ms |   1.4x |
+| Paste 1k elements                        |   498 ms |   325 ms |   1.5x |
+| Undo a move of 1k elements               |   239 ms |   102 ms |   2.3x |
+| Remote move of 1k of 50k elements        |   499 ms |   342 ms |   1.5x |
+| Remote restyle of 1k of 50k elements     |   423 ms |   174 ms |   2.4x |
+| Open a 50k document                      |    4.5 s |    2.0 s |   2.3x |
+| Exact repaint after a pan, 10k (block)   |   422 ms |   143 ms |   3.0x |
+| PNG export of 10k (block)                | 4,175 ms | 2,393 ms |   1.7x |
+| PNG export of 10k (total)                |    4.2 s |    3.8 s |   1.1x |
+| 10 people move 50 elements each (frame)  |   138 ms |    60 ms |   2.3x |
+| 10 people commit 5 elements each (frame) |   178 ms |    56 ms |   3.2x |
+
+Slow devices are emulated on a desktop GPU, and Safari on Apple hardware is not measured.

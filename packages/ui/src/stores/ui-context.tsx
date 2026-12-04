@@ -8,7 +8,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
-import type { ElementId, Point } from '@drawback/core';
+import type { ElementId, LayerId, Point } from '@drawback/core';
 import {
   builtinMessages,
   createTranslator,
@@ -19,6 +19,8 @@ import {
 } from '../lib/i18n.js';
 import { createUiRegistry, type UiRegistry } from '../lib/registry.js';
 import { nextOpenPanels, withoutSheets } from '../lib/compact-layout.js';
+import { keyboardLayout, subscribeKeyboardLayout } from '../lib/keyboard-layout.js';
+import { useLatest } from '../hooks/use-latest.js';
 
 export type ThemeSetting = 'light' | 'dark' | 'system';
 export type ResolvedTheme = 'light' | 'dark';
@@ -30,6 +32,8 @@ export interface ContextMenuRequest {
   readonly clientY: number;
   /** Element the menu is about; it is selected when the menu opens. */
   readonly elementId?: ElementId;
+  /** Layer the menu is about (a row in the layers panel); it shows only layer items. */
+  readonly layerId?: LayerId;
   readonly world?: Point;
 }
 
@@ -122,8 +126,11 @@ export function UiProvider({
   const resolved = useResolvedTheme(themeSetting);
   const [open, setOpenState] = useState<ReadonlySet<PanelId>>(() => new Set(initialOpen));
   const [contextMenu, openContextMenu] = useState<ContextMenuRequest | undefined>(undefined);
-  useSyncExternalStore(registry.subscribe, registry.version, registry.version);
-  const registryVersion = registry.version();
+  const registryVersion = useSyncExternalStore(
+    registry.subscribe,
+    registry.version,
+    registry.version,
+  );
   const [ownLocale, setOwnLocale] = useState(locale ?? 'en');
   const currentLocale = onLocaleChange === undefined ? (locale ?? ownLocale) : (locale ?? 'en');
   // Keep the last ready catalog while a new language loads, so English never flashes.
@@ -189,11 +196,13 @@ export function UiProvider({
     },
     [onThemeChange],
   );
+  // Stable, so effects that close panels don't re-run (and close them) when the layout changes.
+  const compactRef = useLatest(compact);
   const setOpen = useCallback(
     (panel: PanelId, value: boolean) => {
-      setOpenState((current) => nextOpenPanels(current, panel, value, compact));
+      setOpenState((current) => nextOpenPanels(current, panel, value, compactRef.current));
     },
-    [compact],
+    [compactRef],
   );
 
   // A side panel would cover most of a phone screen: start the compact layout with the sheet closed.
@@ -202,6 +211,7 @@ export function UiProvider({
       setOpenState(withoutSheets);
     }
   }, [compact]);
+  const keyboard = useSyncExternalStore(subscribeKeyboardLayout, keyboardLayout, () => undefined);
   const value = useMemo<UiContextValue>(
     () => ({
       t,
@@ -237,6 +247,8 @@ export function UiProvider({
       open,
       setOpen,
       contextMenu,
+      // Shortcut labels depend on it: a new value re-renders everything that shows them.
+      keyboard,
     ],
   );
   return <UiContext value={value}>{children}</UiContext>;

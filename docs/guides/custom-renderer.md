@@ -48,6 +48,8 @@ const view = mountCanvas(editor, host, { renderers: [cardRenderer] });
 
 `draw` receives a `CanvasRenderingContext2D`, the immutable element record, and a `RenderContext`. The view has already applied the element and viewport transforms, layer/element opacity, and pixel ratio. Draw in local coordinates; `renderContext.geometry` contains the definition's local `shape` and cached `Path2D`. `renderContext.style` is the tolerant result of `resolveStyle`; `renderContext.runtime` is the current local runtime value.
 
+In crowded scenes the view repaints only the areas of changed elements, and everything once the editor is quiet. If `draw` depends on other elements or outside state, call `view.invalidate()` when those change. Keep drawing within 100 screen pixels of the element's bounds.
+
 `renderContext.editor` is a read-only rendering context with document revision, element lookup/bounds/runtime, layer queries, and viewport APIs. Use it for reading current state, not for mutating persistent document data during rendering.
 
 ## Optional HTML view

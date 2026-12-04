@@ -77,6 +77,8 @@ export interface ElementAnchor {
   readonly y: number;
   /** Outward direction used to offset bound endpoints by the binding gap. */
   readonly direction?: Point;
+  /** `false` keeps other elements from snapping to it; only connectors do. */
+  readonly snap?: boolean;
 }
 
 /** Declares which style keys a type supports and its type-level style defaults. */
@@ -328,6 +330,19 @@ function cornerRadiusOf(element: ElementRecord): number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0;
 }
 
+/** Compass anchors plus the corners (`nw`, `ne`, `se`, `sw`), which follow rounded outlines. */
+function rectangleAnchors(element: ElementRecord): readonly ElementAnchor[] {
+  const { w, h } = element;
+  const inset = Math.min(cornerRadiusOf(element), w / 2, h / 2) * (1 - Math.SQRT1_2);
+  return [
+    ...compassAnchors(element),
+    { id: 'nw', x: inset, y: inset, direction: { x: -1, y: -1 }, snap: false },
+    { id: 'ne', x: w - inset, y: inset, direction: { x: 1, y: -1 }, snap: false },
+    { id: 'se', x: w - inset, y: h - inset, direction: { x: 1, y: 1 }, snap: false },
+    { id: 'sw', x: inset, y: h - inset, direction: { x: -1, y: 1 }, snap: false },
+  ];
+}
+
 export const rectangleElement = defineElement({
   type: 'core.rectangle',
   version: 1,
@@ -345,7 +360,7 @@ export const rectangleElement = defineElement({
         ...(radius > 0 ? { cornerRadius: radius } : {}),
       };
     },
-    anchors: compassAnchors,
+    anchors: rectangleAnchors,
   },
   style: { keys: [...SHAPE_STYLE_KEYS, 'cornerRadius'], defaults: LABEL_STYLE_DEFAULTS },
   label: boxLabelHooks(1, 1),

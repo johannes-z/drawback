@@ -474,12 +474,29 @@ export class AssetController {
         id,
         entry,
         async (signal) => {
-          await this.#loader?.load({
-            assetId: id,
-            source: { kind: 'blob', blob: (entry.file as PreparedFile).file },
-            signal,
-          });
+          // The upload may finish first; the asset then waits for this load.
+          const uploaded = (): boolean => !signal.aborted && entry.state === 'loading';
+
+          try {
+            await this.#loader?.load({
+              assetId: id,
+              source: { kind: 'blob', blob: (entry.file as PreparedFile).file },
+              signal,
+            });
+          } catch (error) {
+            if (uploaded()) {
+              entry.state = undefined;
+              entry.loadedSrc = undefined;
+            }
+
+            throw error;
+          }
+
           entry.decoded = true;
+
+          if (uploaded()) {
+            entry.state = 'ready';
+          }
         },
         false,
       );
@@ -727,6 +744,21 @@ export class AssetController {
           const src = this.#validateSource(result.src, 'upload result');
           const width = result.width ?? prepared.width;
           const height = result.height ?? prepared.height;
+
+          const sameSize = width === prepared.width && height === prepared.height;
+
+          if (sameSize) {
+            // Nothing may have drawn the local file yet; decoding it beats downloading it.
+            void this.#load(id).catch(() => undefined);
+          }
+
+          if (sameSize && (entry.decoded || entry.loading !== undefined)) {
+            entry.state = entry.decoded ? 'ready' : 'loading';
+            entry.loadedSrc = src;
+          } else {
+            entry.state = undefined;
+          }
+
           this.#host.editor.transact(
             (transaction) =>
               transaction.assets.update(id, {
@@ -743,7 +775,6 @@ export class AssetController {
               label: 'Upload asset',
             },
           );
-          entry.state = undefined;
           this.#host.emit('asset.upload', { id, phase: 'done' });
         },
         (error: unknown) => {

@@ -1,6 +1,6 @@
 import type { EditorSlice } from '../editing-host.js';
 import type { Modifiers } from '../input/types.js';
-import type { BindingCandidate } from './bindings.js';
+import type { BindingCandidate, BindingCandidateOptions } from './bindings.js';
 
 export const BINDING_CANDIDATE_OVERLAY = 'core.binding-candidate';
 
@@ -37,6 +37,14 @@ export function showBindingCandidate(
   } else {
     editor.overlays.update(BINDING_CANDIDATE_OVERLAY, { data });
   }
+}
+
+/** Elbow arrows end at outlines; Alt binds any arrow to the exact point under the pointer. */
+export function gestureBindingOptions(
+  elbowed: boolean,
+  modifiers: Modifiers,
+): BindingCandidateOptions {
+  return { exact: modifiers.alt, ...(elbowed ? { modes: ['anchor', 'boundary'] } : {}) };
 }
 
 export function bindingDisabled(

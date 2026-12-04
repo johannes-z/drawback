@@ -21,8 +21,6 @@ export interface ResizeOptions {
   readonly fromCenter?: boolean;
 }
 
-export type TransformPatches = ReadonlyMap<ElementId, ElementUpdate>;
-
 const HANDLE_SIGNS: Readonly<Record<ResizeHandle, readonly [number, number]>> = {
   n: [0, -1],
   ne: [1, -1],
@@ -36,10 +34,6 @@ const HANDLE_SIGNS: Readonly<Record<ResizeHandle, readonly [number, number]>> = 
 
 export const RESIZE_HANDLES: readonly ResizeHandle[] = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
 export const CORNER_HANDLES: readonly ResizeHandle[] = ['nw', 'ne', 'se', 'sw'];
-
-export function handleSigns(handle: ResizeHandle): readonly [number, number] {
-  return HANDLE_SIGNS[handle];
-}
 
 export function elementCenter(element: ElementRecord): Point {
   return { x: element.x + element.w / 2, y: element.y + element.h / 2 };

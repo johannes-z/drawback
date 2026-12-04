@@ -22,6 +22,8 @@
     "api-report": "bun --filter @drawback/core api-report && bun --filter @drawback/canvas api-report && bun --filter @drawback/react api-report && bun --filter @drawback/ui api-report",
     "api-report:check": "api-extractor run --config packages/core/api-extractor.json && api-extractor run --config packages/core/api-extractor-geometry.json && api-extractor run --config packages/core/api-extractor-grid.json && api-extractor run --config packages/canvas/api-extractor.json && api-extractor run --config packages/react/api-extractor.json && api-extractor run --config packages/ui/api-extractor.json",
     "bench": "bun --filter @drawback/bench bench",
+    "bench:interaction": "bun apps/bench/src/interaction.ts",
+    "bench:workload": "bun apps/bench/src/workload.ts",
     "check": "bun run format:check && bun run lint && bun run changesets:check && bun run licenses && bun run boundaries && bun run structure && bun run typecheck && bun run build && bun run test && bun run api-report:check",
     "dev:editor": "bun --hot apps/editor/server.ts",
     "dev:playground": "bun --hot apps/playground/server.ts",

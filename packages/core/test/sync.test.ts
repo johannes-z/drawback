@@ -182,6 +182,43 @@ describe('change-set precision', () => {
     expect(b.history.canUndo()).toBe(false);
   });
 
+  test('runs commit hooks once for checked changes queued during dispatch', () => {
+    const editor = createEditor();
+    const id = editor.elements.create({ type: 'core.rectangle', x: 0, y: 0, w: 1, h: 1 });
+    let hookCalls = 0;
+    editor.transactions.onBeforeCommit(
+      (changeSet) => {
+        if (changeSet.id === 'checked-during-dispatch') {
+          hookCalls += 1;
+        }
+
+        return undefined;
+      },
+      { trusted: true },
+    );
+    let applied = false;
+    editor.events.on('document.change', () => {
+      if (!applied) {
+        applied = true;
+        editor.sync.applyChanges(
+          {
+            format: 'interactive-canvas-changes',
+            formatVersion: 1,
+            id: 'checked-during-dispatch',
+            origin: { kind: 'remote' },
+            ops: [{ op: 'patch', kind: 'element', id, set: { x: 9 } }],
+          },
+          { trust: 'checked' },
+        );
+      }
+    });
+
+    editor.elements.update(id, { x: 1 });
+
+    expect(editor.elements.get(id)?.x).toBe(9);
+    expect(hookCalls).toBe(1);
+  });
+
   test('returns queued results for changes applied during dispatch', () => {
     const editor = createEditor();
     const id = editor.elements.create({ type: 'core.rectangle', x: 0, y: 0, w: 1, h: 1 });

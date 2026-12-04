@@ -12,6 +12,7 @@ import type {
   ElementRecord,
   GroupRecord,
   JsonValue,
+  LayerRecord,
 } from '../model/types.js';
 import {
   CLIPBOARD_FORMAT,
@@ -31,7 +32,7 @@ type HostEditor = EditorSlice<{
   groups: 'ancestors' | 'members';
   images: 'insert';
   input: 'pointer';
-  layers: 'active' | 'get';
+  layers: 'active' | 'delete' | 'get' | 'list';
   permissions: 'can';
   selection: 'get' | 'set';
   styles: 'defaults';
@@ -45,7 +46,7 @@ type ExtensionEditor = AnyEditor;
 export interface PasteOptions {
   /** World point the content is centered on. */
   readonly at?: Point;
-  /** Put every pasted element on this layer. */
+  /** Put every pasted element on this layer; a copied layer is pasted directly above it. */
   readonly layerId?: LayerId;
   readonly source?: 'internal' | 'system' | 'api';
   readonly select?: boolean;
@@ -54,6 +55,8 @@ export interface PasteOptions {
 
 export interface PasteResult {
   readonly elementIds: readonly ElementId[];
+  /** Layers created from a copied layer, parents first. */
+  readonly layerIds?: readonly LayerId[];
   readonly skipped: InsertResult['skipped'];
   readonly createdAssets: InsertResult['createdAssets'];
 }
@@ -112,6 +115,10 @@ export interface ClipboardApi {
   deserialize(input: unknown): ClipboardPayload;
   copy(ids?: readonly ElementId[]): ClipboardPayload;
   cut(ids?: readonly ElementId[]): CutResult;
+  /** Copies a layer with its nested layers and their elements; pasting recreates them. */
+  copyLayer(id: LayerId): ClipboardPayload;
+  /** Copies a layer like `copyLayer`, then deletes it with its nested layers and elements. */
+  cutLayer(id: LayerId): ClipboardPayload;
   paste(payload?: unknown, options?: PasteOptions): PasteResult;
   pasteText(text: string, options?: PasteOptions): Promise<PasteTextResult>;
   /** Last copied or cut payload (internal buffer). */
@@ -120,6 +127,8 @@ export interface ClipboardApi {
   /** Copy, cut and paste through the system clipboard with the internal buffer as fallback. */
   copyToSystem(ids?: readonly ElementId[]): Promise<ClipboardPayload>;
   cutToSystem(ids?: readonly ElementId[]): Promise<CutResult>;
+  copyLayerToSystem(id: LayerId): Promise<ClipboardPayload>;
+  cutLayerToSystem(id: LayerId): Promise<ClipboardPayload>;
   pasteFromSystem(options?: PasteOptions): Promise<PasteResult | PasteTextResult>;
   setSystemBridge(bridge: SystemClipboardBridge | undefined): () => void;
   instanceId(): string;
@@ -160,6 +169,8 @@ export class ClipboardController {
       deserialize: (input) => parseClipboardPayload(input, this.#dependencies.normalize),
       copy: (ids) => this.#copy(ids),
       cut: (ids) => this.#cut(ids),
+      copyLayer: (id) => this.#copyLayer(id),
+      cutLayer: (id) => this.#cutLayer(id),
       paste: (payload, options) => this.#paste(payload, options),
       pasteText: (text, options) => this.#pasteText(text, options),
       current: () => this.#buffer,
@@ -175,6 +186,8 @@ export class ClipboardController {
       },
       copyToSystem: (ids) => this.#copyToSystem(ids),
       cutToSystem: (ids) => this.#cutToSystem(ids),
+      copyLayerToSystem: (id) => this.#toSystem('copy', this.#copyLayer(id)),
+      cutLayerToSystem: (id) => this.#toSystem('cut', this.#cutLayer(id)),
       pasteFromSystem: (options) => this.#pasteFromSystem(options),
       setSystemBridge: (bridge) => {
         const previous = this.#bridge;
@@ -209,13 +222,48 @@ export class ClipboardController {
       }
     }
 
+    return this.#payload((element) => wanted.has(element.id), false);
+  }
+
+  #serializeLayer(id: LayerId): ClipboardPayload {
+    const editor = this.#host.editor;
+
+    if (editor.layers.get(id) === undefined) {
+      throw new ValidationError(`Layer "${id}" does not exist.`);
+    }
+
+    const all = editor.layers.list();
+    const subtree: LayerRecord[] = [];
+    const inside = new Set<string>([id]);
+    let frontier = all.filter((layer) => layer.id === id);
+
+    // Parents first, so pasting can create them in this order.
+    while (frontier.length > 0) {
+      subtree.push(...frontier);
+      frontier = all.filter(
+        (layer) =>
+          layer.parentId !== undefined && inside.has(layer.parentId) && !inside.has(layer.id),
+      );
+
+      for (const layer of frontier) {
+        inside.add(layer.id);
+      }
+    }
+
+    return this.#payload((element) => inside.has(element.layerId), true, subtree);
+  }
+
+  #payload(
+    wanted: (element: ElementRecord) => boolean,
+    includeHidden: boolean,
+    copiedLayers?: readonly LayerRecord[],
+  ): ClipboardPayload {
+    const editor = this.#host.editor;
     const elements: ElementRecord[] = [];
 
-    for (const element of editor.elements.inRenderOrder({
-      includeHidden: false,
-    })) {
+    for (const element of editor.elements.inRenderOrder({ includeHidden })) {
       if (
-        !wanted.has(element.id) ||
+        !wanted(element) ||
         !editor.permissions.can('core.view', element.id) ||
         !editor.permissions.can('core.select', element.id)
       ) {
@@ -262,6 +310,7 @@ export class ClipboardController {
         id,
         name: editor.layers.get(id)?.name ?? '',
       })),
+      ...(copiedLayers === undefined ? {} : { copiedLayers }),
       bounds: bounds ?? { minX: 0, minY: 0, maxX: 0, maxY: 0 },
     });
   }
@@ -335,7 +384,8 @@ export class ClipboardController {
     this.#cascade = undefined;
     const copied = payload.elements.map((element) => element.id);
     const deletable = editor.transform.eligible(copied, 'delete').map((element) => element.id);
-    const kept = copied.filter((id) => !deletable.includes(id));
+    const gone = new Set(deletable);
+    const kept = copied.filter((id) => !gone.has(id));
 
     if (deletable.length > 0) {
       editor.transform.delete(deletable, { label: 'Cut' });
@@ -343,6 +393,24 @@ export class ClipboardController {
 
     this.#host.emit('clipboard.copy', { payload, cut: true });
     return { payload, deleted: deletable, kept };
+  }
+
+  #copyLayer(id: LayerId): ClipboardPayload {
+    const payload = this.#serializeLayer(id);
+    this.#buffer = payload;
+    this.#cascade = undefined;
+    this.#host.emit('clipboard.copy', { payload, cut: false });
+    return payload;
+  }
+
+  #cutLayer(id: LayerId): ClipboardPayload {
+    const payload = this.#serializeLayer(id);
+    // Throws (and copies nothing) when the layer cannot be deleted.
+    this.#host.editor.layers.delete(id, { elements: 'delete' });
+    this.#buffer = payload;
+    this.#cascade = undefined;
+    this.#host.emit('clipboard.copy', { payload, cut: true });
+    return payload;
   }
 
   #paste(input: unknown, options: PasteOptions = {}): PasteResult {
@@ -353,7 +421,11 @@ export class ClipboardController {
       return { elementIds: [], skipped: [], createdAssets: [] };
     }
 
-    let payload = parseClipboardPayload(raw, this.#dependencies.normalize);
+    // Our own buffer was built from valid records: only outside input needs parsing.
+    let payload =
+      raw === this.#buffer
+        ? this.#buffer
+        : parseClipboardPayload(raw, this.#dependencies.normalize);
     const sameDocument = payload.source.documentId === editor.document.id;
     const source = options.source ?? (input === undefined ? 'internal' : 'api');
 
@@ -369,12 +441,20 @@ export class ClipboardController {
       }
     }
 
-    if (payload.elements.length === 0) {
+    const copiedLayers = payload.copiedLayers ?? [];
+
+    if (payload.elements.length === 0 && copiedLayers.length === 0) {
       return { elementIds: [], skipped: [], createdAssets: [] };
     }
 
-    const offset = this.#pasteOffset(payload, options);
+    // A layer keeps its place on the canvas, like a cut and paste of the whole layer should.
+    const offset =
+      copiedLayers.length > 0 && options.at === undefined
+        ? { x: 0, y: 0 }
+        : this.#pasteOffset(payload, options);
     const active = editor.layers.active();
+    const above = copiedLayers.length > 0 ? options.layerId : undefined;
+    const parent = above === undefined ? undefined : editor.layers.get(above)?.parentId;
     const result = insertRecords(
       this.#host.extensionEditor,
       (type) => this.#dependencies.definitionOf(type),
@@ -383,11 +463,13 @@ export class ClipboardController {
         elements: payload.elements,
         groups: payload.groups,
         assets: payload.assets,
+        layers: copiedLayers,
       },
       {
         offset,
         sameDocument,
         label: 'Paste',
+        ...(above === undefined ? {} : { above, parentFor: () => parent }),
         ...(options.transaction === undefined ? {} : { transaction: options.transaction }),
         layerFor: (element) => {
           if (options.layerId !== undefined) {
@@ -412,7 +494,10 @@ export class ClipboardController {
       () => this.#host.nextId(),
     );
 
-    if (options.select !== false && result.elementIds.length > 0) {
+    // A pasted layer leaves the selection alone unless asked: its elements may be hidden.
+    const select = options.select ?? copiedLayers.length === 0;
+
+    if (select && result.elementIds.length > 0) {
       editor.selection.set(result.elementIds.filter((id) => editor.elements.get(id) !== undefined));
     }
 
@@ -422,6 +507,14 @@ export class ClipboardController {
     });
     return {
       elementIds: result.elementIds,
+      ...(copiedLayers.length === 0
+        ? {}
+        : {
+            layerIds: copiedLayers.flatMap((layer) => {
+              const id = result.layers.get(layer.id);
+              return id === undefined ? [] : [id];
+            }),
+          }),
       skipped: result.skipped,
       createdAssets: result.createdAssets,
     };
@@ -516,37 +609,29 @@ export class ClipboardController {
     });
   }
 
-  async #copyToSystem(ids?: readonly ElementId[]): Promise<ClipboardPayload> {
-    const payload = this.#copy(ids);
-
+  /** Writes a payload to the system clipboard, falling back to the internal buffer. */
+  async #toSystem(operation: 'copy' | 'cut', payload: ClipboardPayload): Promise<ClipboardPayload> {
     if (this.#bridge === undefined) {
-      this.#fallback('copy', new Error('No system clipboard is available.'));
+      this.#fallback(operation, new Error('No system clipboard is available.'));
       return payload;
     }
 
     try {
       await this.#bridge.write(payload);
     } catch (error) {
-      this.#fallback('copy', error);
+      this.#fallback(operation, error);
     }
 
     return payload;
   }
 
+  async #copyToSystem(ids?: readonly ElementId[]): Promise<ClipboardPayload> {
+    return this.#toSystem('copy', this.#copy(ids));
+  }
+
   async #cutToSystem(ids?: readonly ElementId[]): Promise<CutResult> {
     const result = this.#cut(ids);
-
-    if (this.#bridge === undefined) {
-      this.#fallback('cut', new Error('No system clipboard is available.'));
-      return result;
-    }
-
-    try {
-      await this.#bridge.write(result.payload);
-    } catch (error) {
-      this.#fallback('cut', error);
-    }
-
+    await this.#toSystem('cut', result.payload);
     return result;
   }
 

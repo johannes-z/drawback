@@ -8,7 +8,7 @@ import {
 } from '../assets/url.js';
 import { DuplicateIdError, ValidationError } from '../errors.js';
 import { asAssetId, asDocumentId, asElementId, asGroupId, asLayerId } from './ids.js';
-import { cloneJson, cloneJsonObject, deepEqualJson, deepFreeze } from './json.js';
+import { cloneJson, cloneJsonObject, deepEqualJson, freezeJson } from './json.js';
 import { isNamespacedStyleKey, isStyleKey, validateStyle } from './style.js';
 import type { ElementDefinition } from './elements.js';
 import { parseStandardSchema } from './schema.js';
@@ -53,7 +53,12 @@ function requireObject(value: JsonValue, context: string): JsonObject {
 
 function optionalObject(object: JsonObject, key: string, context: string): JsonObject | undefined {
   const value = object[key];
-  return value === undefined ? undefined : cloneJsonObject(value, `${context}.${key}`);
+
+  if (value !== undefined && !isObject(value)) {
+    throw new ValidationError(`Expected an object at ${context}.${key}.`);
+  }
+
+  return value;
 }
 
 function optionalArray(
@@ -116,11 +121,22 @@ function validateElementProps(
   type: string,
   version: number,
   context: string,
+  base: ElementRecord | undefined,
 ): { readonly version: number; readonly props: JsonValue } | undefined {
   const definition = definitions.get(type);
 
   if (definition === undefined || version > definition.version) {
     return undefined;
+  }
+
+  if (
+    base !== undefined &&
+    version === definition.version &&
+    base.props === record.props &&
+    base.type === type &&
+    base.typeVersion === version
+  ) {
+    return { version, props: base.props };
   }
 
   let currentVersion = version;
@@ -148,17 +164,16 @@ function validateElementProps(
     currentVersion = nextVersion;
   }
 
-  const validatedProps = parseStandardSchema(definition.schema, props, `${context}.props`);
-
   return {
     version: currentVersion,
-    props: cloneJson(validatedProps, `${context}.props`),
+    props: parseStandardSchema(definition.schema, props, `${context}.props`) as JsonValue,
   };
 }
 
 function normalizeElement(
   record: JsonObject,
   definitions: ReadonlyMap<string, ElementDefinition>,
+  base: ElementRecord | undefined,
 ): ElementRecord {
   const context = `element "${String(record.id)}"`;
   const type = requireString(record, 'type', context);
@@ -168,7 +183,14 @@ function normalizeElement(
     throw new ValidationError(`${context}.typeVersion must be a positive integer.`);
   }
 
-  const normalizedProps = validateElementProps(record, definitions, type, typeVersion, context);
+  const normalizedProps = validateElementProps(
+    record,
+    definitions,
+    type,
+    typeVersion,
+    context,
+    base,
+  );
   const opacity = requireNumber(record, 'opacity', context);
   validateOpacity(opacity, context);
 
@@ -199,10 +221,7 @@ function normalizeElement(
     hidden: requireBoolean(record, 'hidden', context),
     locked: requireBoolean(record, 'locked', context),
     opacity,
-    props:
-      normalizedProps === undefined
-        ? cloneJson(record.props, `${context}.props`)
-        : normalizedProps.props,
+    props: normalizedProps === undefined ? (record.props ?? null) : normalizedProps.props,
   };
 
   if (record.groupId !== undefined) {
@@ -219,32 +238,23 @@ function normalizeElement(
 
   const style = optionalObject(record, 'style', context);
 
-  if (style !== undefined) {
+  if (style !== undefined && style !== base?.style) {
     validateStyle(style, context, { allowUnknown: true });
-    result.style = style;
   }
 
-  const data = optionalObject(record, 'data', context);
-
-  if (data !== undefined) {
-    result.data = data;
-  }
+  optionalObject(record, 'data', context);
 
   if (record.aspectLocked !== undefined) {
     result.aspectLocked = requireBoolean(record, 'aspectLocked', context);
   }
 
-  for (const key of ['label', 'link'] as const) {
-    const value = record[key];
-
-    if (value !== undefined) {
-      result[key] =
-        key === 'label' &&
-        normalizedProps !== undefined &&
-        definitions.get(type)?.label !== undefined
-          ? validateLabel(cloneJson(value, `${context}.label`), context)
-          : cloneJson(value, `${context}.${key}`);
-    }
+  if (
+    record.label !== undefined &&
+    record.label !== base?.label &&
+    normalizedProps !== undefined &&
+    definitions.get(type)?.label !== undefined
+  ) {
+    result.label = validateLabel(record.label, context);
   }
 
   const refs = optionalArray(record, 'refs', context);
@@ -259,7 +269,7 @@ function normalizeElement(
     result.permissions = permissions;
   }
 
-  return deepFreeze(result) as unknown as ElementRecord;
+  return freezeJson(result) as unknown as ElementRecord;
 }
 
 const CAPABILITY_PATTERN = /^[a-z][a-z0-9-]*(?:\.[a-z0-9-]+)+$/;
@@ -357,7 +367,7 @@ function normalizeLayer(record: JsonObject): LayerRecord {
     result.permissions = permissions;
   }
 
-  return deepFreeze(result) as unknown as LayerRecord;
+  return freezeJson(result) as unknown as LayerRecord;
 }
 
 function normalizeGroup(record: JsonObject): GroupRecord {
@@ -391,7 +401,7 @@ function normalizeGroup(record: JsonObject): GroupRecord {
     result.permissions = permissions;
   }
 
-  return deepFreeze(result) as unknown as GroupRecord;
+  return freezeJson(result) as unknown as GroupRecord;
 }
 
 function normalizeAsset(record: JsonObject): AssetRecord {
@@ -454,19 +464,30 @@ function normalizeAsset(record: JsonObject): AssetRecord {
     result.data = data;
   }
 
-  return deepFreeze(result) as unknown as AssetRecord;
+  return freezeJson(result) as unknown as AssetRecord;
 }
 
 export function normalizeRecord(
   input: unknown,
   definitions: ReadonlyMap<string, ElementDefinition>,
 ): DocumentRecord {
-  const record = requireObject(cloneJson(input, 'record'), 'record');
+  return normalizeClonedRecord(requireObject(cloneJson(input, 'record'), 'record'), definitions);
+}
+
+/**
+ * Normalizes a record whose values are clones already. Values it shares with `base`, the
+ * normalized record it replaces, are not validated again.
+ */
+export function normalizeClonedRecord(
+  record: JsonObject,
+  definitions: ReadonlyMap<string, ElementDefinition>,
+  base?: DocumentRecord,
+): DocumentRecord {
   const kind = requireString(record, 'kind', 'record');
 
   switch (kind) {
     case 'element':
-      return normalizeElement(record, definitions);
+      return normalizeElement(record, definitions, base?.kind === 'element' ? base : undefined);
     case 'layer':
       return normalizeLayer(record);
     case 'group':
@@ -475,7 +496,7 @@ export function normalizeRecord(
       return normalizeAsset(record);
     case 'settings':
       validateSettingsFields(record, 'settings record');
-      return deepFreeze({ ...record }) as unknown as SettingsRecord;
+      return freezeJson({ ...record }) as unknown as SettingsRecord;
     default:
       throw new ValidationError(`Unknown record kind "${kind}".`);
   }
@@ -579,12 +600,12 @@ function rejectNewUnknownStyleKeys(before: DocumentRecord | undefined, after: El
     return;
   }
 
-  for (const [key, value] of Object.entries(style)) {
+  for (const key of Object.keys(style)) {
     if (isStyleKey(key) || isNamespacedStyleKey(key)) {
       continue;
     }
 
-    if (previous === undefined || !deepEqualJson(previous[key], value)) {
+    if (previous === undefined || !deepEqualJson(previous[key], style[key])) {
       throw new ValidationError(
         `element "${after.id}".style.${key} is not a known style key; extension keys must be namespaced.`,
       );
@@ -601,21 +622,20 @@ export function validateRecordChanges(
   changedKeys: Iterable<string>,
 ): void {
   const keys = [...changedKeys];
+  // Layer and group changes can break references anywhere, so check the whole collection.
+  const structural = keys.some((key) => {
+    const before = previous.get(key);
+    const after = next.get(key);
+    return (
+      before?.kind === 'layer' ||
+      before?.kind === 'group' ||
+      after?.kind === 'layer' ||
+      after?.kind === 'group'
+    );
+  });
 
-  if (
-    keys.some((key) => {
-      const before = previous.get(key);
-      const after = next.get(key);
-      return (
-        before?.kind === 'layer' ||
-        before?.kind === 'group' ||
-        after?.kind === 'layer' ||
-        after?.kind === 'group'
-      );
-    })
-  ) {
+  if (structural) {
     validateRecordCollection(next.values());
-    return;
   }
 
   for (const key of keys) {
@@ -626,6 +646,10 @@ export function validateRecordChanges(
     }
 
     rejectNewUnknownStyleKeys(previous.get(key), record);
+
+    if (structural) {
+      continue;
+    }
 
     if (next.get(recordKey('layer', record.layerId))?.kind !== 'layer') {
       throw new ValidationError(
@@ -677,7 +701,9 @@ export function normalizeSnapshot(
     throw new ValidationError('Document exceeds the 100000 record limit.');
   }
 
-  const records = rawRecords.map((record) => normalizeRecord(record, definitions));
+  const records = rawRecords.map((record) =>
+    normalizeClonedRecord(requireObject(record, 'record'), definitions),
+  );
   validateRecordCollection(records);
 
   const result: {
@@ -691,7 +717,7 @@ export function normalizeSnapshot(
     format: DOCUMENT_FORMAT,
     formatVersion: DOCUMENT_FORMAT_VERSION,
     id,
-    records: deepFreeze(records),
+    records: freezeJson(records),
   };
 
   if (snapshot.meta !== undefined) {
@@ -710,10 +736,10 @@ export function normalizeSnapshot(
       normalizedTypes[type] = version;
     }
 
-    result.types = deepFreeze(normalizedTypes);
+    result.types = freezeJson(normalizedTypes);
   }
 
-  return deepFreeze(result);
+  return freezeJson(result);
 }
 
 export function createDefaultLayer(id: string): LayerRecord {
@@ -727,7 +753,7 @@ export function createDefaultLayer(id: string): LayerRecord {
     opacity: 1,
   };
 
-  return deepFreeze(record);
+  return freezeJson(record);
 }
 
 export function asElementRecord(record: DocumentRecord): ElementRecord {
@@ -736,8 +762,4 @@ export function asElementRecord(record: DocumentRecord): ElementRecord {
   }
 
   return record;
-}
-
-export function isJsonRecord(value: JsonValue): value is JsonObject {
-  return isObject(value);
 }

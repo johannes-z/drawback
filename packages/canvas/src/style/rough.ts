@@ -139,43 +139,76 @@ function generate(shape: Shape, config: Options): readonly OpSet[] | undefined {
   }
 }
 
-function toPath(set: OpSet): Path2D {
-  const path = new Path2D();
+/** One path of all sets of a type. */
+function merge(sets: readonly OpSet[], type: OpSet['type']): Path2D | undefined {
+  let path: Path2D | undefined;
 
-  for (const { op, data } of set.ops) {
-    if (op === 'move') {
-      path.moveTo(data[0] ?? 0, data[1] ?? 0);
-    } else if (op === 'lineTo') {
-      path.lineTo(data[0] ?? 0, data[1] ?? 0);
-    } else {
-      path.bezierCurveTo(
-        data[0] ?? 0,
-        data[1] ?? 0,
-        data[2] ?? 0,
-        data[3] ?? 0,
-        data[4] ?? 0,
-        data[5] ?? 0,
-      );
+  for (const set of sets) {
+    if (set.type !== type) {
+      continue;
+    }
+
+    path ??= new Path2D();
+
+    for (const { op, data } of set.ops) {
+      if (op === 'move') {
+        path.moveTo(data[0] ?? 0, data[1] ?? 0);
+      } else if (op === 'lineTo') {
+        path.lineTo(data[0] ?? 0, data[1] ?? 0);
+      } else {
+        path.bezierCurveTo(
+          data[0] ?? 0,
+          data[1] ?? 0,
+          data[2] ?? 0,
+          data[3] ?? 0,
+          data[4] ?? 0,
+          data[5] ?? 0,
+        );
+      }
     }
   }
 
   return path;
 }
 
-function merge(sets: readonly OpSet[], type: OpSet['type']): Path2D | undefined {
-  const matching = sets.filter((set) => set.type === type);
+/**
+ * Lets `shape` use the paths of `from`, a smaller or larger version of it, stretched to its size.
+ * Much cheaper than sketching it anew for every frame of a resize.
+ */
+export function stretchRoughPaths(from: Shape, shape: Shape): void {
+  const entry = cache.get(from);
 
-  if (matching.length === 0) {
-    return undefined;
+  if (entry?.paths === undefined || cache.has(shape)) {
+    return;
   }
 
-  const path = new Path2D();
+  const before = shapeBounds(from);
+  const after = shapeBounds(shape);
+  const x = (after.maxX - after.minX) / (before.maxX - before.minX);
+  const y = (after.maxY - after.minY) / (before.maxY - before.minY);
 
-  for (const set of matching) {
-    path.addPath(toPath(set));
+  if (!(Math.min(x, y) > 0.5 && Math.max(x, y) < 2)) {
+    return;
   }
 
-  return path;
+  const matrix = { a: x, d: y, e: after.minX - before.minX * x, f: after.minY - before.minY * y };
+  const stretch = (path: Path2D | undefined): Path2D | undefined => {
+    const stretched = path === undefined ? undefined : new Path2D();
+
+    if (path !== undefined) {
+      stretched?.addPath(path, matrix);
+    }
+
+    return stretched;
+  };
+  const { fill, sketch, stroke } = entry.paths.value;
+  cache.set(shape, {
+    ...entry,
+    paths: {
+      factory: entry.paths.factory,
+      value: { fill: stretch(fill), sketch: stretch(sketch), stroke: stretch(stroke) },
+    },
+  });
 }
 
 /** Cached hand-drawn paths per shape; `undefined` for shapes rough rendering doesn't cover. */
@@ -217,7 +250,33 @@ export function roughPaths(
   return entry.paths.value;
 }
 
-/** Hand-drawn outline (and optional solid fill) for small marks such as arrowheads; not cached. */
+const MAX_MARKS = 5_000;
+const marks = new Map<string, RoughPaths>();
+let marksFactory: unknown;
+
+/** Arrowheads are drawn every frame from fresh points, so their paths are cached by value. */
+function cachedMark(key: string, create: () => RoughPaths): RoughPaths {
+  // SVG export swaps `Path2D` for a recorder.
+  if (marksFactory !== globalThis.Path2D) {
+    marksFactory = globalThis.Path2D;
+    marks.clear();
+  }
+
+  let mark = marks.get(key);
+
+  if (mark === undefined) {
+    if (marks.size >= MAX_MARKS) {
+      marks.clear();
+    }
+
+    mark = create();
+    marks.set(key, mark);
+  }
+
+  return mark;
+}
+
+/** Hand-drawn outline (and optional solid fill) for small marks such as arrowheads. */
 export function roughMark(
   points: readonly Point[],
   closed: boolean,
@@ -232,14 +291,17 @@ export function roughMark(
     preserveVertices: true,
     ...(filled ? { fill: '#000', fillStyle: 'solid' } : {}),
   };
-  const sets = closed
-    ? generator.polygon(pairs(points), config).sets
-    : generator.linearPath(pairs(points), config).sets;
-  return {
-    fill: merge(sets, 'fillPath'),
-    sketch: undefined,
-    stroke: merge(sets, 'path'),
-  };
+  const key = `${config.seed},${config.roughness},${config.strokeWidth},${closed},${filled},${points.map(({ x, y }) => `${x},${y}`).join()}`;
+  return cachedMark(key, () => {
+    const sets = closed
+      ? generator.polygon(pairs(points), config).sets
+      : generator.linearPath(pairs(points), config).sets;
+    return {
+      fill: merge(sets, 'fillPath'),
+      sketch: undefined,
+      stroke: merge(sets, 'path'),
+    };
+  });
 }
 
 /** Hand-drawn circle for round marks such as arrowheads; not cached. */

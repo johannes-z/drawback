@@ -1,4 +1,9 @@
-import { bindingDisabled, showBindingCandidate } from '../bindings/overlay.js';
+import { pinSharedEnds } from '../bindings/derive.js';
+import {
+  bindingDisabled,
+  gestureBindingOptions,
+  showBindingCandidate,
+} from '../bindings/overlay.js';
 import type { Binding } from '../bindings/types.js';
 import type { BindingCandidate } from '../bindings/bindings.js';
 import type { AnyEditor } from '../editor.js';
@@ -28,7 +33,6 @@ interface Draft {
 }
 
 const CLOSE_DISTANCE = 8;
-const ELBOW_BINDING_MODES = ['anchor', 'boundary'] as const;
 const UNROTATED = { rotation: 0, flipX: false, flipY: false };
 
 function isObject(value: unknown): value is JsonObject {
@@ -93,7 +97,7 @@ export function createLinearTool(options: {
     options.bind && !bindingDisabled(editor, current.modifiers)
       ? editor.bindings.candidate(world, {
           connectorId: current.id,
-          ...(current.elbow ? { modes: ELBOW_BINDING_MODES } : {}),
+          ...gestureBindingOptions(current.elbow, current.modifiers),
         })
       : undefined;
 
@@ -129,8 +133,13 @@ export function createLinearTool(options: {
     };
 
     if (options.type === ARROW_TYPE) {
-      props.start = { binding: current.start };
-      props.end = { binding: extra.end ?? null };
+      const ends = pinSharedEnds(
+        (id) => editor.elements.get(id),
+        { start: current.start, end: extra.end ?? null },
+        world,
+      );
+      props.start = { binding: ends.start };
+      props.end = { binding: ends.end };
     }
 
     if (options.type === LINE_TYPE) {
@@ -299,7 +308,7 @@ export function createLinearTool(options: {
           options.bind && !bindingDisabled(editor, event.modifiers)
             ? editor.bindings.candidate(
                 event.world,
-                elbowDefault(editor, context.toolId) ? { modes: ELBOW_BINDING_MODES } : {},
+                gestureBindingOptions(elbowDefault(editor, context.toolId), event.modifiers),
               )
             : undefined,
         );

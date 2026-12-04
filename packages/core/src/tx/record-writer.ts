@@ -9,10 +9,11 @@ import {
   type AssetId,
   type GroupId,
 } from '../model/ids.js';
-import { cloneJsonObject, cloneJsonPatchObject } from '../model/json.js';
+import { cloneJsonPatchObject } from '../model/json.js';
 import {
   asElementRecord,
   createDefaultLayer,
+  normalizeClonedRecord,
   normalizeRecord,
   recordKey,
 } from '../model/records.js';
@@ -24,6 +25,7 @@ import type {
   DocumentRecord,
   ElementRecord,
   JsonObject,
+  JsonValue,
   LayerRecord,
   OrderKey,
 } from '../model/types.js';
@@ -35,6 +37,7 @@ import type {
   GroupPatch,
   LayerCreateInput,
   LayerPatch,
+  SettingsPatch,
 } from '../model/record-inputs.js';
 
 import { DraftRecordMap, type ElementRecordStore } from '../tx/staging.js';
@@ -57,7 +60,7 @@ export interface RecordWriterDependencies {
   /** Unknown elements whose type was registered but whose props did not validate. */
   readonly unresolvedUnknown: ReadonlySet<string>;
   nextId(): string;
-  /** Extra `data` merged into every element created while set (`elements.withCreationData`). */
+  /** Extra `data` merged into every element created while set (`elements.setCreateData`). */
   createData(): JsonObject | undefined;
   materializeStyle(type: string, style: JsonObject | undefined): JsonObject | undefined;
   isKnownElement(record: ElementRecord): boolean;
@@ -172,20 +175,21 @@ export class RecordWriter {
     return id;
   }
 
+  /** Patches a layer, group, asset or the settings record (which a first patch creates). */
   updateFields(
-    kind: 'layer' | 'group' | 'asset',
+    kind: 'layer' | 'group' | 'asset' | 'settings',
     id: string,
-    patch: LayerPatch | GroupPatch | AssetPatch,
+    patch: LayerPatch | GroupPatch | AssetPatch | SettingsPatch,
     records: DraftRecordMap,
   ): void {
     const key = recordKey(kind, id);
     const current = records.get(key);
 
-    if (current?.kind !== kind) {
+    if (current?.kind !== kind && kind !== 'settings') {
       throw new NotFoundError(`${RECORD_LABELS[kind]} "${id}" does not exist.`);
     }
 
-    const next: Record<string, unknown> = { ...current };
+    const next: Record<string, unknown> = current === undefined ? { kind, id } : { ...current };
     const allowed = RECORD_PATCH_KEYS[kind];
 
     for (const [field, value] of Object.entries(patch)) {
@@ -201,6 +205,12 @@ export class RecordWriter {
     }
 
     records.set(key, normalizeRecord(next, this.#deps.definitions));
+  }
+
+  deleteRecord(kind: 'layer' | 'group' | 'asset', id: string, records: DraftRecordMap): void {
+    if (!records.delete(recordKey(kind, id))) {
+      throw new NotFoundError(`${RECORD_LABELS[kind]} "${id}" does not exist.`);
+    }
   }
 
   createElement(input: RuntimeCreateInput, records: ElementRecordStore): ElementId {
@@ -289,7 +299,9 @@ export class RecordWriter {
     const patchValues = cloneJsonPatchObject(patch, `element "${id}" update`);
     const known = this.#deps.isKnownElement(current);
     const allowed = known ? ELEMENT_PATCH_KEYS : UNKNOWN_ELEMENT_PATCH_KEYS;
-    const rawRecord: Record<string, unknown> = { ...current };
+    const rawRecord: Record<string, JsonValue> = {
+      ...(current as unknown as JsonObject),
+    };
 
     for (const [field, value] of Object.entries(patchValues)) {
       if (!allowed.has(field)) {
@@ -303,7 +315,7 @@ export class RecordWriter {
       }
     }
 
-    const updated = asElementRecord(this.normalizeExisting(rawRecord));
+    const updated = asElementRecord(this.normalizeExisting(rawRecord, current));
     records.set(key, updated);
   }
 
@@ -369,22 +381,21 @@ export class RecordWriter {
     return next;
   }
 
-  normalizeExisting(record: unknown): DocumentRecord {
-    const safeRecord = cloneJsonObject(record, 'record');
-    const id = safeRecord.id;
-    const type = safeRecord.type;
+  /** Normalizes cloned values; `base` is the record they replace. */
+  normalizeExisting(record: JsonObject, base?: DocumentRecord): DocumentRecord {
+    const { id, type } = record;
 
     if (
-      safeRecord.kind === 'element' &&
+      record.kind === 'element' &&
       typeof id === 'string' &&
       typeof type === 'string' &&
       this.#deps.unresolvedUnknown.has(recordKey('element', id))
     ) {
       const definitions = new Map(this.#deps.definitions);
       definitions.delete(type);
-      return normalizeRecord(safeRecord, definitions);
+      return normalizeClonedRecord(record, definitions, base);
     }
 
-    return normalizeRecord(safeRecord, this.#deps.definitions);
+    return normalizeClonedRecord(record, this.#deps.definitions, base);
   }
 }

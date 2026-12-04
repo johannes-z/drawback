@@ -1,4 +1,4 @@
-import { deepEqualJson, deepFreeze } from '../model/json.js';
+import { deepEqualJson, freezeJson } from '../model/json.js';
 
 import type { DocumentRecord, JsonObject, JsonValue } from '../model/types.js';
 
@@ -141,7 +141,7 @@ export function makeRecordDiff(
       continue;
     }
 
-    if (before === undefined || after === undefined || deepEqualJson(before, after)) {
+    if (before === undefined || after === undefined || before === after) {
       continue;
     }
 
@@ -212,12 +212,12 @@ export function createDerivedChangeSet(
     formatVersion: CHANGE_SET_FORMAT_VERSION,
     id,
     origin,
-    ops: deepFreeze([...ops]),
+    ops: freezeJson([...ops]),
   };
 
   if (previewId !== undefined) {
     changeSet.previewId = previewId;
   }
 
-  return deepFreeze(changeSet);
+  return freezeJson(changeSet);
 }

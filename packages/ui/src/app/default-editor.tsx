@@ -20,6 +20,7 @@ import {
 import { UiProvider, useUi, type PanelId, type ThemeSetting } from '../stores/ui-context.js';
 import { LinkEditor } from '../features/links/links.js';
 import {
+  ExitZenButton,
   GridControls,
   ScrollToContent,
   UndoRedo,
@@ -85,6 +86,8 @@ export interface DefaultEditorProps {
   readonly initialOpen?: readonly PanelId[];
   /** Base name for saved and exported files. */
   readonly fileName?: string;
+  /** Opens a file the user picked in the main menu, instead of `openFile`. Errors show in a toast. */
+  readonly onOpenFile?: (file: File) => Promise<void>;
   readonly className?: string;
   /** Called once the canvas view is mounted and sized. */
   readonly onMount?: (view: CanvasView) => void;
@@ -96,10 +99,11 @@ function Layout({
   canvas,
   minimapRenderers,
   fileName,
+  onOpenFile,
   onMount,
 }: Pick<
   DefaultEditorProps,
-  'components' | 'slots' | 'canvas' | 'minimapRenderers' | 'fileName' | 'onMount'
+  'components' | 'slots' | 'canvas' | 'minimapRenderers' | 'fileName' | 'onOpenFile' | 'onMount'
 >): ReactNode {
   const { t, isHidden, isOpen, setOpen, theme, compact } = useUi();
   const presentation = usePresentation();
@@ -144,7 +148,7 @@ function Layout({
   const contextMenuEnabled = show('contextMenu');
   const linkEditorShown = show('linkEditor');
   const history = !zen && !viewing && show('undoRedo') && <History />;
-  const toolbar = show('toolbar') && (
+  const toolbar = show('toolbar') && !viewing && (
     <ToolbarComponent {...{ start: slots.toolbarStart, end: slots.toolbarEnd }} />
   );
   const canvasOptions = useMemo<MountCanvasOptions>(
@@ -165,12 +169,14 @@ function Layout({
       className="db-canvas"
       {...(onMount === undefined ? {} : { onMount })}
     >
-      <div className="db-overlay">
+      <div className={cx('db-overlay', zen && 'db-zen')}>
         <div className="db-top">
           <div className="db-top-left">
             {show('mainMenu') && !zen && (
               <Menu
                 {...(slots.mainMenuItems === undefined ? {} : { items: slots.mainMenuItems })}
+                {...(fileName === undefined ? {} : { fileName })}
+                {...(onOpenFile === undefined ? {} : { onOpenFile })}
               />
             )}
             {slots.topLeft}
@@ -208,9 +214,9 @@ function Layout({
         <div className={cx('db-bottom', compact && 'db-dock')}>
           <div className="db-bottom-left">
             {/* Phones: pinch zooms, and space is short, so only undo/redo stay at the bottom. */}
-            {!zen && !compact && show('zoom') && (
+            {!compact && show('zoom') && (
               <Zoom
-                {...(show('minimap')
+                {...(show('minimap') && !zen
                   ? {
                       minimap: (
                         <MinimapComponent
@@ -236,10 +242,12 @@ function Layout({
           <div className="db-bottom-center">{show('scrollToContent') && <ScrollToContent />}</div>
           <div className="db-bottom-right">
             {slots.bottomRight}
+            {zen && <ExitZenButton />}
             {/* Phones: undo/redo line up with the toolbar's right edge. */}
             {compact && history}
             {!zen && !compact && show('help') && (
-              <Island className="db-row">
+              // A bar like zoom and history, so the bottom row reads as one.
+              <Island className="db-row db-help">
                 <IconButton
                   icon="help"
                   label={t('menu.shortcuts')}
@@ -280,6 +288,7 @@ export function DefaultEditor({
   minimapRenderers,
   initialOpen,
   fileName,
+  onOpenFile,
   className,
   onMount,
 }: DefaultEditorProps): ReactNode {
@@ -319,6 +328,7 @@ export function DefaultEditor({
             {...(canvas === undefined ? {} : { canvas })}
             {...(minimapRenderers === undefined ? {} : { minimapRenderers })}
             {...(fileName === undefined ? {} : { fileName })}
+            {...(onOpenFile === undefined ? {} : { onOpenFile })}
             {...(onMount === undefined ? {} : { onMount })}
           />
         </EditorRoot>
@@ -375,6 +385,20 @@ export function EditorRoot({
       data-layout={compact ? 'compact' : 'regular'}
       dir={dir}
       data-testid="db-editor"
+      onClick={(event) => {
+        const focused = document.activeElement;
+
+        // Clicked buttons would keep the focus, and with it every shortcut, from the canvas.
+        // Keyboard clicks have no `detail`, so tabbing through the buttons keeps its place.
+        if (
+          event.detail > 0 &&
+          (focused === document.body ||
+            (focused instanceof HTMLButtonElement &&
+              focused.closest('.db-popover, .db-dialog, [role="tree"]') === null))
+        ) {
+          element?.querySelector<HTMLElement>('.drawback-canvas')?.focus({ preventScroll: true });
+        }
+      }}
     >
       {children}
     </div>

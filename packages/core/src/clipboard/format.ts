@@ -1,6 +1,12 @@
 import { ValidationError } from '../errors.js';
 import type { Box } from '../geometry/types.js';
-import type { AssetRecord, DocumentRecord, ElementRecord, GroupRecord } from '../model/types.js';
+import type {
+  AssetRecord,
+  DocumentRecord,
+  ElementRecord,
+  GroupRecord,
+  LayerRecord,
+} from '../model/types.js';
 
 export const CLIPBOARD_FORMAT = 'interactive-canvas-clipboard';
 export const CLIPBOARD_FORMAT_VERSION = 1;
@@ -18,6 +24,8 @@ export interface ClipboardPayload {
   /** Asset records referenced by copied elements (never bytes). */
   readonly assets: readonly AssetRecord[];
   readonly layers: readonly { readonly id: string; readonly name: string }[];
+  /** A copied layer with its nested layers (parents first); pasting recreates them with their elements. */
+  readonly copiedLayers?: readonly LayerRecord[];
   readonly bounds: Box;
 }
 
@@ -98,6 +106,7 @@ export function parseClipboardPayload(
   const layers = list('layers')
     .filter(isObject)
     .map((layer) => ({ id: String(layer.id ?? ''), name: String(layer.name ?? '') }));
+  const copiedLayers = typed(list('copiedLayers'), 'layer');
 
   return Object.freeze({
     format: CLIPBOARD_FORMAT,
@@ -110,6 +119,7 @@ export function parseClipboardPayload(
     groups: Object.freeze(typed(list('groups'), 'group')),
     assets: Object.freeze(typed(list('assets'), 'asset')),
     layers: Object.freeze(layers),
+    ...(copiedLayers.length === 0 ? {} : { copiedLayers: Object.freeze(copiedLayers) }),
     bounds: Object.freeze({
       minX: number(bounds.minX),
       minY: number(bounds.minY),

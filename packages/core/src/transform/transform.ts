@@ -4,7 +4,7 @@ import type { Box, Point } from '../geometry/types.js';
 import type { EditingHost, EditorSlice } from '../editing-host.js';
 import type { ElementCreateInput, ElementUpdate, HistoryMode } from '../editor.js';
 import type { Binding } from '../bindings/types.js';
-import type { ElementCapabilities } from '../model/elements.js';
+import type { ConnectorHooks, ElementCapabilities } from '../model/elements.js';
 import { asElementId, asGroupId, type ElementId, type GroupId } from '../model/ids.js';
 import type { GroupCreateInput } from '../model/record-inputs.js';
 import { orderKeyBetween } from '../model/order.js';
@@ -116,6 +116,27 @@ function isPoint(value: unknown): value is Point {
     typeof value === 'object' &&
     Number.isFinite(Reflect.get(value, 'x')) &&
     Number.isFinite(Reflect.get(value, 'y'))
+  );
+}
+
+/** Props of a connector's copy: ends bound to a copied element follow it, the others unbind. */
+export function copiedConnectorProps(
+  connector: ConnectorHooks | undefined,
+  element: ElementRecord,
+  idMap: ReadonlyMap<string, string>,
+): JsonValue {
+  if (connector === undefined) {
+    return element.props;
+  }
+
+  const bindings = connector.endpoints(element);
+  const remap = (binding: Binding | null): Binding | null => {
+    const id = binding === null ? undefined : idMap.get(binding.elementId);
+    return binding === null || id === undefined ? null : { ...binding, elementId: asElementId(id) };
+  };
+  return (
+    connector.withBindings(element, { start: remap(bindings.start), end: remap(bindings.end) })
+      .props ?? element.props
   );
 }
 
@@ -489,28 +510,11 @@ export class TransformController {
     return { elements: elementInputs, groups: [...groupMap.values()] };
   }
 
-  /** Connector copies keep bindings to copied targets only; other ends are unbound. */
   #duplicateProps(element: ElementRecord, idMap: ReadonlyMap<string, string>): JsonValue {
     const connector = this.#host.editor.elements.definitionOf(element.type)?.connector;
 
-    if (connector === undefined) {
-      return element.props;
-    }
-
     try {
-      const bindings = connector.endpoints(element);
-      const remap = (binding: Binding | null): Binding | null => {
-        const id = binding === null ? undefined : idMap.get(binding.elementId);
-        return binding === null || id === undefined
-          ? null
-          : { ...binding, elementId: asElementId(id) };
-      };
-      return (
-        connector.withBindings(element, {
-          start: remap(bindings.start),
-          end: remap(bindings.end),
-        }).props ?? element.props
-      );
+      return copiedConnectorProps(connector, element, idMap);
     } catch (error) {
       this.#host.report(error, `connector duplicate:${element.type}`);
       return element.props;

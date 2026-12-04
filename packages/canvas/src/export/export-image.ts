@@ -231,18 +231,18 @@ async function loadFonts(editor: AnyEditor, elements: readonly ElementRecord[]):
   }
 }
 
+/** Longest time an export draws before it lets the page respond. */
+const MAX_DRAWING_MS = 12;
+
 function createCanvas(
   width: number,
   height: number,
 ): {
-  readonly canvas: OffscreenCanvas | HTMLCanvasElement;
+  readonly canvas: HTMLCanvasElement;
   readonly context: CanvasRenderingContext2D;
 } {
-  const canvas =
-    typeof OffscreenCanvas === 'function'
-      ? new OffscreenCanvas(width, height)
-      : Object.assign(document.createElement('canvas'), { width, height });
-  const context = canvas.getContext('2d') as CanvasRenderingContext2D | null;
+  const canvas = Object.assign(document.createElement('canvas'), { width, height });
+  const context = canvas.getContext('2d', { willReadFrequently: true });
 
   if (context === null) {
     throw new ValidationError('A 2D canvas context is unavailable for export.');
@@ -251,11 +251,8 @@ function createCanvas(
   return { canvas, context };
 }
 
-async function canvasBlob(canvas: OffscreenCanvas | HTMLCanvasElement): Promise<Blob> {
-  if ('convertToBlob' in canvas) {
-    return canvas.convertToBlob({ type: 'image/png' });
-  }
-
+/** `toBlob` encodes in the background; `OffscreenCanvas.convertToBlob` blocks the page. */
+async function canvasBlob(canvas: HTMLCanvasElement): Promise<Blob> {
   return new Promise((resolve, reject) =>
     canvas.toBlob(
       (blob) =>
@@ -327,7 +324,7 @@ async function exportPng(
   warnings: ExportWarning[],
 ): Promise<ExportImageResult> {
   const reportError = reporter(editor);
-  const cache: ImageCache = createImageCache(document);
+  const cache: ImageCache = createImageCache(document, { immediate: true });
   const unavailable = new Set<AssetId>();
 
   try {
@@ -414,8 +411,15 @@ async function exportPng(
     }
 
     const renderContext = renderContextFor(editor, prepared, assets, false);
+    let resumed = performance.now();
 
     for (const element of prepared.elements) {
+      if (performance.now() - resumed > MAX_DRAWING_MS) {
+        await new Promise((resolve) => setTimeout(resolve));
+        aborted(options.signal);
+        resumed = performance.now();
+      }
+
       const ids = editor.assets.assetsOf(element);
       const blocked = ids.find((id) => tainted.has(id) || unavailable.has(id));
 
@@ -526,7 +530,7 @@ function rasterize(
   const width = Math.max(1, Math.ceil(worldWidth * density));
   const height = Math.max(1, Math.ceil(worldHeight * density));
   const canvas = Object.assign(document.createElement('canvas'), { width, height });
-  const context = canvas.getContext('2d');
+  const context = canvas.getContext('2d', { willReadFrequently: true });
 
   if (context === null) {
     return undefined;

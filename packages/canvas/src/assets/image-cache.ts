@@ -6,24 +6,35 @@ import type {
   AssetLoadSource,
   AssetLoader,
 } from '@drawback/core';
+import { createImageDecoder, levelFactor, type LevelRequest, type LevelSource } from './decoder.js';
 
-type Decoded = ImageBitmap | HTMLImageElement;
-type Level = ImageBitmap | HTMLCanvasElement | OffscreenCanvas;
-
-interface CacheEntry {
-  readonly source: Decoded;
-  readonly width: number;
-  readonly height: number;
-  readonly objectUrl?: string;
-  readonly tainted: boolean;
-  readonly levels: Map<number, Level>;
-  bytes: number;
+interface Level {
+  readonly source: LevelSource | HTMLImageElement;
+  readonly bytes: number;
   lastUsed: number;
 }
 
+/** One image, held as copies shrunk by powers of two (1 is full size). */
+interface CacheEntry {
+  readonly width: number;
+  readonly height: number;
+  readonly tainted: boolean;
+  /** Encoded data further levels are decoded from; without it they are drawn from level 1. */
+  readonly blob?: Blob;
+  readonly objectUrl?: string;
+  readonly levels: Map<number, Level>;
+  /** Level being decoded. */
+  pending?: number;
+  failed?: boolean;
+}
+
 export interface ImageCacheOptions {
+  /** A sharper or smaller copy of an image is ready to draw. */
+  readonly onLevel?: (assetId: AssetId) => void;
   /** Estimated RGBA bytes kept decoded before least-recently drawn images are evicted. */
   readonly memoryBudget?: number;
+  /** Loads images at full size and shrinks them when asked, so every size is there at once. */
+  readonly immediate?: boolean;
 }
 
 export interface DrawableImage {
@@ -44,7 +55,9 @@ export interface ImageCache extends AssetLoader {
   dispose(): void;
 }
 
-const MIN_LEVEL_SIZE = 256;
+/** Assumed screen size of images loaded before they are drawn. */
+const DEFAULT_REQUEST: LevelRequest = { width: 1024, height: 1024 };
+const FULL_SIZE: LevelRequest = { width: Infinity, height: Infinity };
 const DEFAULT_BUDGET = 256 * 1024 * 1024;
 
 function abortError(): Error {
@@ -60,11 +73,13 @@ function toBlob(blob: AssetBlob): Blob {
   return blob as unknown as Blob;
 }
 
-async function decodeImageElement(
+/** Loads an image element; `pixels` also decodes it, else only its size is known. */
+async function loadImageElement(
   document: Document,
   url: string,
   crossOrigin: string | undefined,
   signal: AbortSignalLike,
+  pixels: boolean,
 ): Promise<HTMLImageElement> {
   const image = document.createElement('img');
   image.decoding = 'async';
@@ -78,8 +93,16 @@ async function decodeImageElement(
   });
 
   try {
-    image.src = url;
-    await image.decode();
+    if (pixels) {
+      image.src = url;
+      await image.decode();
+    } else {
+      await new Promise<void>((resolve, reject) => {
+        image.onload = () => resolve();
+        image.onerror = () => reject(new Error('The image could not be loaded.'));
+        image.src = url;
+      });
+    }
   } finally {
     stop();
   }
@@ -91,20 +114,46 @@ async function decodeImageElement(
   return image;
 }
 
-/** Browser asset loader: decodes to `ImageBitmap`, keeps downscaled copies, evicts by budget. */
+function dimensionsOf(image: HTMLImageElement): AssetDimensions {
+  return {
+    width: image.naturalWidth || image.width,
+    height: image.naturalHeight || image.height,
+  };
+}
+
+function bytesOf(size: AssetDimensions, factor: number): number {
+  return Math.ceil(size.width / factor) * Math.ceil(size.height / factor) * 4;
+}
+
+function closeLevel(level: Level): void {
+  if ('close' in level.source) {
+    level.source.close();
+  }
+}
+
+type Loaded =
+  | { readonly kind: 'blob'; readonly blob: Blob }
+  | {
+      readonly kind: 'element';
+      readonly image: HTMLImageElement;
+      readonly objectUrl?: string;
+      readonly tainted: boolean;
+    };
+
+/**
+ * Browser asset loader. Keeps each image at about the size it is drawn, decoded off the main
+ * thread, and evicts what is not on screen by budget.
+ */
 export function createImageCache(document: Document, options: ImageCacheOptions = {}): ImageCache {
   const budget = options.memoryBudget ?? DEFAULT_BUDGET;
+  const decoder = createImageDecoder(document);
   const entries = new Map<AssetId, CacheEntry>();
+  /** Last drawn size of images that are not loaded yet. */
+  const requested = new Map<AssetId, LevelRequest>();
   let frame = 0;
   let totalBytes = 0;
   let evicted: (assetId: AssetId) => void = () => undefined;
   let disposed = false;
-
-  const closeLevel = (level: Level): void => {
-    if ('close' in level && typeof level.close === 'function') {
-      level.close();
-    }
-  };
 
   const drop = (assetId: AssetId): void => {
     const entry = entries.get(assetId);
@@ -114,13 +163,9 @@ export function createImageCache(document: Document, options: ImageCacheOptions 
     }
 
     entries.delete(assetId);
-    totalBytes -= entry.bytes;
-
-    if ('close' in entry.source) {
-      entry.source.close();
-    }
 
     for (const level of entry.levels.values()) {
+      totalBytes -= level.bytes;
       closeLevel(level);
     }
 
@@ -129,59 +174,81 @@ export function createImageCache(document: Document, options: ImageCacheOptions 
     }
   };
 
+  /** Frees what the last frame did not draw, oldest first; visible images always stay. */
   const enforceBudget = (): void => {
     if (totalBytes <= budget) {
       return;
     }
 
-    const candidates = [...entries.entries()]
-      .filter(([, entry]) => entry.lastUsed < frame)
-      .sort((left, right) => left[1].lastUsed - right[1].lastUsed);
+    const stale = [...entries]
+      .flatMap(([assetId, entry]) =>
+        [...entry.levels].map(([factor, level]) => ({ assetId, entry, factor, level })),
+      )
+      .filter(({ level }) => level.lastUsed < frame - 1)
+      .sort((left, right) => left.level.lastUsed - right.level.lastUsed);
 
-    for (const [, entry] of candidates) {
+    for (const { assetId, entry, factor, level } of stale) {
       if (totalBytes <= budget) {
         return;
       }
 
-      for (const [factor, level] of entry.levels) {
+      if (entry.levels.size === 1) {
+        drop(assetId);
+        evicted(assetId);
+      } else if (entry.blob !== undefined || factor !== 1) {
         entry.levels.delete(factor);
+        totalBytes -= level.bytes;
         closeLevel(level);
-        const levelBytes = Math.ceil(entry.width / factor) * Math.ceil(entry.height / factor) * 4;
-        entry.bytes -= levelBytes;
-        totalBytes -= levelBytes;
       }
-    }
-
-    for (const [assetId] of candidates) {
-      if (totalBytes <= budget) {
-        return;
-      }
-
-      drop(assetId);
-      evicted(assetId);
     }
   };
 
-  const decodeBlob = async (
-    blob: AssetBlob,
-    signal: AbortSignalLike,
-  ): Promise<{ source: Decoded; objectUrl?: string }> => {
-    if (blob.type !== 'image/svg+xml' && typeof createImageBitmap === 'function') {
-      try {
-        return { source: await createImageBitmap(toBlob(blob)) };
-      } catch {
-        if (signal.aborted) {
-          throw abortError();
-        }
-      }
+  const addLevel = (entry: CacheEntry, factor: number, source: Level['source']): Level => {
+    const level = { source, bytes: bytesOf(entry, factor), lastUsed: frame };
+    entry.levels.set(factor, level);
+    totalBytes += level.bytes;
+    return level;
+  };
+
+  const requestLevel = (assetId: AssetId, entry: CacheEntry, request: LevelRequest): void => {
+    if (entry.blob === undefined || entry.pending !== undefined || entry.failed === true) {
+      return;
     }
 
+    entry.pending = levelFactor(entry.width, entry.height, request);
+    decoder.decode(entry.blob, request).then(
+      ({ source, factor }) => {
+        delete entry.pending;
+
+        if (entries.get(assetId) !== entry || entry.levels.has(factor)) {
+          if ('close' in source) {
+            source.close();
+          }
+
+          return;
+        }
+
+        addLevel(entry, factor, source);
+        enforceBudget();
+        options.onLevel?.(assetId);
+      },
+      () => {
+        // The copy on screen stays; asking again would fail again.
+        delete entry.pending;
+        entry.failed = true;
+      },
+    );
+  };
+
+  const loadBlobElement = async (blob: AssetBlob, signal: AbortSignalLike): Promise<Loaded> => {
     const objectUrl = URL.createObjectURL(toBlob(blob));
 
     try {
       return {
-        source: await decodeImageElement(document, objectUrl, undefined, signal),
+        kind: 'element',
+        image: await loadImageElement(document, objectUrl, undefined, signal, true),
         objectUrl,
+        tainted: false,
       };
     } catch (error) {
       URL.revokeObjectURL(objectUrl);
@@ -189,12 +256,14 @@ export function createImageCache(document: Document, options: ImageCacheOptions 
     }
   };
 
-  const decode = async (
-    source: AssetLoadSource,
-    signal: AbortSignalLike,
-  ): Promise<{ source: Decoded; objectUrl?: string; tainted: boolean }> => {
+  const loadBlob = async (blob: AssetBlob, signal: AbortSignalLike): Promise<Loaded> =>
+    blob.type.startsWith('image/svg+xml')
+      ? loadBlobElement(blob, signal)
+      : { kind: 'blob', blob: toBlob(blob) };
+
+  const loadSource = async (source: AssetLoadSource, signal: AbortSignalLike): Promise<Loaded> => {
     if (source.kind === 'blob') {
-      return { ...(await decodeBlob(source.blob, signal)), tainted: false };
+      return loadBlob(source.blob, signal);
     }
 
     const url = new URL(source.url, document.baseURI);
@@ -213,8 +282,7 @@ export function createImageCache(document: Document, options: ImageCacheOptions 
         throw new Error(`HTTP ${response.status} for ${url.href}`);
       }
 
-      const blob = await response.blob();
-      return { ...(await decodeBlob(blob as unknown as AssetBlob, signal)), tainted: false };
+      return await loadBlob((await response.blob()) as unknown as AssetBlob, signal);
     } catch (error) {
       if (signal.aborted) {
         throw abortError();
@@ -224,152 +292,162 @@ export function createImageCache(document: Document, options: ImageCacheOptions 
         throw error;
       }
 
-      const image = await decodeImageElement(document, url.href, source.crossOrigin, signal);
-      return { source: image, tainted: source.crossOrigin === undefined && !sameOrigin };
+      return {
+        kind: 'element',
+        image: await loadImageElement(document, url.href, source.crossOrigin, signal, true),
+        tainted: source.crossOrigin === undefined && !sameOrigin,
+      };
     } finally {
       stop();
     }
   };
 
-  const dimensionsOf = (source: Decoded): AssetDimensions =>
-    'naturalWidth' in source
-      ? {
-          width: source.naturalWidth || source.width,
-          height: source.naturalHeight || source.height,
-        }
-      : { width: source.width, height: source.height };
+  /** Adds a loaded image to the cache with its first level. */
+  const store = async (
+    assetId: AssetId,
+    loaded: Loaded,
+    signal: AbortSignalLike,
+  ): Promise<AssetDimensions> => {
+    const aborted = (): boolean => signal.aborted || disposed;
 
-  const createLevel = (entry: CacheEntry, factor: number): Level | undefined => {
-    const width = Math.max(1, Math.ceil(entry.width / factor));
-    const height = Math.max(1, Math.ceil(entry.height / factor));
-    const canvas =
-      typeof OffscreenCanvas === 'function'
-        ? new OffscreenCanvas(width, height)
-        : Object.assign(document.createElement('canvas'), { width, height });
-    const context = canvas.getContext('2d') as
-      CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
-
-    if (context === null) {
-      return undefined;
-    }
-
-    context.imageSmoothingQuality = 'high';
-    context.drawImage(entry.source, 0, 0, width, height);
-    return canvas;
-  };
-
-  return {
-    async load(request) {
-      const decoded = await decode(request.source, request.signal);
-
-      if (request.signal.aborted || disposed) {
-        if ('close' in decoded.source) {
-          decoded.source.close();
-        }
-
-        if (decoded.objectUrl !== undefined) {
-          URL.revokeObjectURL(decoded.objectUrl);
+    if (loaded.kind === 'element') {
+      if (aborted()) {
+        if (loaded.objectUrl !== undefined) {
+          URL.revokeObjectURL(loaded.objectUrl);
         }
 
         throw abortError();
       }
 
-      const dimensions = dimensionsOf(decoded.source);
-      drop(request.assetId);
-      const bytes = dimensions.width * dimensions.height * 4;
-      entries.set(request.assetId, {
-        source: decoded.source,
-        width: dimensions.width,
-        height: dimensions.height,
-        ...(decoded.objectUrl === undefined ? {} : { objectUrl: decoded.objectUrl }),
-        tainted: decoded.tainted,
+      drop(assetId);
+      const entry: CacheEntry = {
+        ...dimensionsOf(loaded.image),
+        tainted: loaded.tainted,
+        ...(loaded.objectUrl === undefined ? {} : { objectUrl: loaded.objectUrl }),
         levels: new Map(),
-        bytes,
-        lastUsed: frame,
-      });
-      totalBytes += bytes;
+      };
+      entries.set(assetId, entry);
+      addLevel(entry, 1, loaded.image);
+      return { width: entry.width, height: entry.height };
+    }
+
+    const decoded = await decoder.decode(
+      loaded.blob,
+      options.immediate === true ? FULL_SIZE : (requested.get(assetId) ?? DEFAULT_REQUEST),
+    );
+
+    if (aborted()) {
+      if ('close' in decoded.source) {
+        decoded.source.close();
+      }
+
+      throw abortError();
+    }
+
+    drop(assetId);
+    const { width, height } = decoded;
+    const entry: CacheEntry = {
+      width,
+      height,
+      tainted: false,
+      blob: loaded.blob,
+      levels: new Map(),
+    };
+    entries.set(assetId, entry);
+    addLevel(entry, decoded.factor, decoded.source);
+    return { width, height };
+  };
+
+  /** A smaller copy, drawn at once: for elements (SVG, no CORS access) and exports. */
+  const shrinkElement = (entry: CacheEntry, factor: number): Level | undefined => {
+    const full = entry.levels.get(1);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.ceil(entry.width / factor));
+    canvas.height = Math.max(1, Math.ceil(entry.height / factor));
+    const context = canvas.getContext('2d');
+
+    if (full === undefined || context === null) {
+      return undefined;
+    }
+
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(full.source, 0, 0, canvas.width, canvas.height);
+    return addLevel(entry, factor, canvas);
+  };
+
+  /** The best existing level: the next sharper one, else the sharpest. */
+  const nearestLevel = (entry: CacheEntry, factor: number): Level | undefined => {
+    const factors = [...entry.levels.keys()];
+    const sharper = factors.filter((candidate) => candidate <= factor);
+    return entry.levels.get(sharper.length > 0 ? Math.max(...sharper) : Math.min(...factors));
+  };
+
+  return {
+    async load(request) {
+      const loaded = await loadSource(request.source, request.signal);
+      const dimensions = await store(request.assetId, loaded, request.signal).catch(
+        async (error: unknown) => {
+          if (loaded.kind === 'element' || request.signal.aborted || disposed) {
+            throw error;
+          }
+
+          // Only image elements draw some formats, such as SVG served without its type.
+          const element = await loadBlobElement(
+            loaded.blob as unknown as AssetBlob,
+            request.signal,
+          );
+          return store(request.assetId, element, request.signal);
+        },
+      );
+      requested.delete(request.assetId);
       enforceBudget();
       return dimensions;
     },
     async probe(source, signal) {
       if (source.kind === 'url') {
-        const image = await decodeImageElement(
-          document,
-          new URL(source.url, document.baseURI).href,
-          undefined,
-          signal,
-        );
-        return dimensionsOf(image);
+        const url = new URL(source.url, document.baseURI).href;
+        return dimensionsOf(await loadImageElement(document, url, undefined, signal, false));
       }
 
-      const decoded = await decodeBlob(source.blob, signal);
-      const dimensions = dimensionsOf(decoded.source);
+      const url = URL.createObjectURL(toBlob(source.blob));
 
-      if ('close' in decoded.source) {
-        decoded.source.close();
+      try {
+        return dimensionsOf(await loadImageElement(document, url, undefined, signal, false));
+      } finally {
+        URL.revokeObjectURL(url);
       }
-
-      if (decoded.objectUrl !== undefined) {
-        URL.revokeObjectURL(decoded.objectUrl);
-      }
-
-      return dimensions;
     },
     release(assetId) {
       drop(assetId);
     },
     drawable(assetId, targetWidth, targetHeight) {
+      const request = { width: targetWidth, height: targetHeight };
       const entry = entries.get(assetId);
 
       if (entry === undefined) {
+        requested.set(assetId, request);
         return undefined;
       }
 
-      entry.lastUsed = frame;
-      let factor = 1;
-
-      while (
-        entry.width / (factor * 2) >= Math.max(targetWidth, MIN_LEVEL_SIZE) &&
-        entry.height / (factor * 2) >= Math.max(targetHeight, MIN_LEVEL_SIZE)
-      ) {
-        factor *= 2;
-      }
-
-      if (factor === 1) {
-        return {
-          source: entry.source,
-          scale: 1,
-          width: entry.width,
-          height: entry.height,
-          tainted: entry.tainted,
-        };
-      }
-
+      const factor = levelFactor(entry.width, entry.height, request);
       let level = entry.levels.get(factor);
 
-      if (level === undefined) {
-        level = createLevel(entry, factor);
-
-        if (level === undefined) {
-          return {
-            source: entry.source,
-            scale: 1,
-            width: entry.width,
-            height: entry.height,
-            tainted: entry.tainted,
-          };
-        }
-
-        entry.levels.set(factor, level);
-        const levelBytes = level.width * level.height * 4;
-        entry.bytes += levelBytes;
-        totalBytes += levelBytes;
-        enforceBudget();
+      if (level === undefined && (entry.blob === undefined || options.immediate === true)) {
+        level = shrinkElement(entry, factor);
+      } else if (level === undefined) {
+        requestLevel(assetId, entry, request);
       }
 
+      level ??= nearestLevel(entry, factor);
+
+      if (level === undefined) {
+        return undefined;
+      }
+
+      level.lastUsed = frame;
       return {
-        source: level,
-        scale: level.width / entry.width,
+        source: level.source,
+        scale: level.source.width / entry.width,
         width: entry.width,
         height: entry.height,
         tainted: entry.tainted,
@@ -392,6 +470,7 @@ export function createImageCache(document: Document, options: ImageCacheOptions 
     },
     dispose() {
       disposed = true;
+      decoder.dispose();
 
       for (const assetId of [...entries.keys()]) {
         drop(assetId);

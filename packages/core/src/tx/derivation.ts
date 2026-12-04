@@ -1,6 +1,5 @@
 import type { ElementUpdate } from '../editor.js';
 import { asElementId, type ElementId } from '../model/ids.js';
-import { recordKey } from '../model/records.js';
 import type { DocumentRecord, ElementRecord } from '../model/types.js';
 import type { ChangeOperation } from './change-set.js';
 
@@ -77,6 +76,3 @@ export function runCommitDerivations(
 
   return derived;
 }
-
-/** Record key of an element id. */
-export const elementKey = (id: ElementId): string => recordKey('element', id);

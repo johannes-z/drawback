@@ -186,7 +186,11 @@ export function createHtmlLayer(deps: HtmlLayerDependencies): HtmlLayer {
 
       const zIndex = plan.htmlZ.get(element.id) ?? offscreenZ++;
       updateHtmlViewTransform(mounted, element, zIndex);
-      deps.layer.append(mounted.wrapper);
+
+      // Re-appending would reload iframes and blur inputs; z-index does the stacking.
+      if (mounted.wrapper.parentNode !== deps.layer) {
+        deps.layer.append(mounted.wrapper);
+      }
     }
   };
 

@@ -2,7 +2,7 @@ import { ValidationError } from '../errors.js';
 import type { EditingHost, EditorSlice } from '../editing-host.js';
 import type { ElementUpdate } from '../editor.js';
 import { asElementId, type ElementId } from '../model/ids.js';
-import { cloneJson, deepFreeze } from '../model/json.js';
+import { cloneJson, freezeJson } from '../model/json.js';
 import type { ElementRecord, JsonObject, JsonValue } from '../model/types.js';
 import type { ChangeSet } from '../tx/change-set.js';
 
@@ -45,6 +45,8 @@ export interface RemotePreviewEvent {
 interface PeerPreview {
   readonly previewId: string;
   readonly kind: string;
+  /** Records at their positions in the current frame, so their bounds stay cached. */
+  readonly shown: Map<ElementId, ElementRecord>;
   targets: Map<ElementId, ElementRecord>;
   from: Map<ElementId, ElementRecord>;
   updatedAt: number;
@@ -86,6 +88,8 @@ export class RemotePreviewStore {
     interpolationDuration: 80,
   });
   #frame: unknown;
+  /** Time of the current frame; every read within it sees the same positions. */
+  #frameTime = 0;
 
   readonly #host: EditingHost<HostEditor>;
 
@@ -149,7 +153,7 @@ export class RemotePreviewStore {
       this.#options.interpolate
     ) {
       for (const [id, target] of targets) {
-        const current = this.#displayed(existing, id, now);
+        const current = this.#displayed(existing, id);
 
         if (current !== undefined && current.type === target.type) {
           from.set(id, current);
@@ -160,6 +164,7 @@ export class RemotePreviewStore {
     this.#peers.set(peerId, {
       previewId: preview.previewId,
       kind: preview.kind,
+      shown: new Map(),
       targets,
       from,
       updatedAt: now,
@@ -193,6 +198,7 @@ export class RemotePreviewStore {
 
       for (const id of [...entry.targets.keys()]) {
         if (this.#host.editor.elements.get(id) === undefined && !this.#isCreation(entry, id)) {
+          entry.shown.delete(id);
           entry.targets.delete(id);
           entry.from.delete(id);
         }
@@ -206,26 +212,20 @@ export class RemotePreviewStore {
     readonly kind: string;
     readonly records: readonly ElementRecord[];
   }[] {
-    const now = this.#host.scheduler.now();
     return [...this.#peers].map(([peerId, entry]) => ({
       peerId,
       previewId: entry.previewId,
       kind: entry.kind,
       records: [...entry.targets.keys()]
-        .map((id) => this.#displayed(entry, id, now))
-        .filter(
-          (record): record is ElementRecord => record !== undefined && this.#viewable(record),
-        ),
+        .map((id) => this.#shown(entry, id))
+        .filter((record): record is ElementRecord => record !== undefined),
     }));
   }
 
   record(id: ElementId): ElementRecord | undefined {
-    const now = this.#host.scheduler.now();
-
     for (const entry of this.#peers.values()) {
       if (entry.targets.has(id)) {
-        const record = this.#displayed(entry, id, now);
-        return record !== undefined && this.#viewable(record) ? record : undefined;
+        return this.#shown(entry, id);
       }
     }
 
@@ -249,7 +249,23 @@ export class RemotePreviewStore {
     );
   }
 
-  #displayed(entry: PeerPreview, id: ElementId, now: number): ElementRecord | undefined {
+  #shown(entry: PeerPreview, id: ElementId): ElementRecord | undefined {
+    let record = entry.shown.get(id);
+
+    if (record === undefined) {
+      record = this.#displayed(entry, id);
+
+      if (record === undefined) {
+        return undefined;
+      }
+
+      entry.shown.set(id, record);
+    }
+
+    return this.#viewable(record) ? record : undefined;
+  }
+
+  #displayed(entry: PeerPreview, id: ElementId): ElementRecord | undefined {
     const target = entry.targets.get(id);
     const from = entry.from.get(id);
 
@@ -257,9 +273,9 @@ export class RemotePreviewStore {
       return target;
     }
 
-    const progress = Math.min(
-      1,
-      (now - entry.animationStart) / this.#options.interpolationDuration,
+    const progress = Math.max(
+      0,
+      Math.min(1, (this.#frameTime - entry.animationStart) / this.#options.interpolationDuration),
     );
 
     if (progress >= 1) {
@@ -295,7 +311,7 @@ export class RemotePreviewStore {
         }
       }
 
-      targets.set(id, deepFreeze(next) as unknown as ElementRecord);
+      targets.set(id, freezeJson(next) as unknown as ElementRecord);
     }
 
     for (const creation of preview.creations) {
@@ -305,7 +321,7 @@ export class RemotePreviewStore {
       ) {
         targets.set(
           creation.id,
-          deepFreeze({ ...creation, order: '￿' }) as unknown as ElementRecord,
+          freezeJson({ ...creation, order: '￿' }) as unknown as ElementRecord,
         );
       }
     }
@@ -402,6 +418,7 @@ export class RemotePreviewStore {
     this.#frame = this.#host.scheduler.request(() => {
       this.#frame = undefined;
       const now = this.#host.scheduler.now();
+      this.#frameTime = now;
       let animating = false;
 
       for (const [peerId, entry] of [...this.#peers]) {
@@ -420,6 +437,12 @@ export class RemotePreviewStore {
           now - entry.animationStart < this.#options.interpolationDuration
         ) {
           animating = true;
+          entry.shown.clear();
+        } else if (entry.from.size > 0) {
+          // Arrived: one more update shows the target records, which later frames keep.
+          animating = true;
+          entry.from.clear();
+          entry.shown.clear();
         }
       }
 

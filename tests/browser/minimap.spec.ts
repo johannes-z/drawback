@@ -79,15 +79,20 @@ test('minimap keeps its scale and shows the preview while an element is dragged'
     await page.mouse.move(origin.x + 960 + step * 3, origin.y + 545 + step * 2);
   }
 
-  const midDrag = await page.evaluate(() =>
-    (
-      window as unknown as { __minimapFrames: { viewWidth: number; checksum: number }[] }
-    ).__minimapFrames.slice(),
-  );
+  const sampled = () =>
+    page.evaluate(() =>
+      (
+        window as unknown as { __minimapFrames: { viewWidth: number; checksum: number }[] }
+      ).__minimapFrames.slice(),
+    );
+  // Slow browsers may not have drawn the preview yet.
+  await expect
+    .poll(async () => new Set((await sampled()).map((frame) => frame.checksum)).size)
+    .toBeGreaterThan(1);
+  const midDrag = await sampled();
   await page.mouse.up();
   const widths = new Set(midDrag.map((frame) => frame.viewWidth));
   expect(widths.size).toBe(1);
-  expect(new Set(midDrag.map((frame) => frame.checksum)).size).toBeGreaterThan(1);
 });
 
 test('minimap keeps the visible area centered while panning', async ({ page }) => {

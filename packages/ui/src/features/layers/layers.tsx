@@ -1,5 +1,12 @@
 import { orderKeysBetween, toError } from '@drawback/core';
-import type { AnyEditor, EditorEventName, ElementId, LayerId } from '@drawback/core';
+import type {
+  AnyEditor,
+  DocumentChangeEvent,
+  EditorEventMap,
+  EditorEventName,
+  ElementId,
+  LayerId,
+} from '@drawback/core';
 import { useCanvasView, useEditor, useEditorValue, useSelection } from '@drawback/react';
 import {
   useCallback,
@@ -25,6 +32,7 @@ import {
   type TreeRow,
 } from './layers-tree.js';
 import { IconButton, Island, cx } from '../../components/primitives.js';
+import { canDeleteLayer, deleteLayer, layerMenuItems, runLayerShortcut } from '../../lib/layers.js';
 
 const ROW_HEIGHT = 30;
 const ROW_GAP = 1;
@@ -34,15 +42,30 @@ const INDENT = 14;
 const TOGGLE_SIZE = 16;
 const TREE_PADDING = 6;
 const END_KEY = 'end';
-const TREE_EVENTS = [
-  'document.change',
-  'document.load',
-  'layer.change',
-  'layer.active',
-  'group.change',
-  'permissions.change',
-  'mode.change',
-] as const;
+const TREE_EVENTS = ['document.load', 'layer.active', 'mode.change'] as const;
+
+/** Element fields the rows do not show; moving and recoloring elements keeps the tree. */
+const FIELDS_OUTSIDE_TREE: ReadonlySet<string> = new Set([
+  'x',
+  'y',
+  'w',
+  'h',
+  'rotation',
+  'flipX',
+  'flipY',
+  'opacity',
+  'style',
+]);
+
+const changesTree = ({ changeSet }: DocumentChangeEvent): boolean =>
+  changeSet.ops.some(
+    (operation) =>
+      operation.op !== 'patch' ||
+      operation.kind !== 'element' ||
+      Object.keys(operation.set).some(
+        (path) => !FIELDS_OUTSIDE_TREE.has(path.split('.', 1)[0] ?? path),
+      ),
+  );
 
 type DropZone = 'above' | 'below' | 'inside';
 
@@ -95,16 +118,25 @@ function rename(editor: AnyEditor, row: TreeRow, name: string): void {
   }
 }
 
-/** Counts an editor event; components that read it re-render each time the event fires. */
-function useEventCount(editor: AnyEditor, name: EditorEventName): number {
+/**
+ * Counts an editor event that passes `filter` (a constant); components that read it re-render each
+ * time.
+ */
+function useEventCount<Name extends EditorEventName>(
+  editor: AnyEditor,
+  name: Name,
+  filter?: (event: EditorEventMap[Name]) => boolean,
+): number {
   const count = useRef(0);
   const subscribe = useCallback(
     (notify: () => void) =>
-      editor.events.on(name, () => {
-        count.current += 1;
-        notify();
+      editor.events.on(name, (event) => {
+        if (filter === undefined || filter(event)) {
+          count.current += 1;
+          notify();
+        }
       }),
-    [editor, name],
+    [editor, name, filter],
   );
   const read = useCallback(() => count.current, []);
   return useSyncExternalStore(subscribe, read, read);
@@ -236,25 +268,22 @@ function Thumbnail({ id }: { readonly id: ElementId }): ReactNode {
       return undefined;
     }
 
-    let objectUrl: string | undefined;
     let cancelled = false;
     void view
       .exportImage({ ids: [id], padding: 2, scale: 0.25, background: 'transparent' })
       .then((result) => {
         if (!cancelled && result.blob !== undefined) {
-          objectUrl = URL.createObjectURL(result.blob);
-          setUrl(objectUrl);
+          setUrl(URL.createObjectURL(result.blob));
         }
       })
       .catch(() => undefined);
     return () => {
       cancelled = true;
-
-      if (objectUrl !== undefined) {
-        URL.revokeObjectURL(objectUrl);
-      }
     };
   }, [view, id, revision]);
+
+  // Revoke a URL only once its replacement shows (or on unmount), so the image never breaks.
+  useEffect(() => (url === undefined ? undefined : () => URL.revokeObjectURL(url)), [url]);
 
   return url === undefined ? (
     <span className="db-thumb" />
@@ -276,16 +305,17 @@ export interface LayersPanelProps {
 /** Virtualized layers tree with rename, toggles, search and drag-and-drop. */
 export function LayersPanel({ thumbnails = false, onClose }: LayersPanelProps): ReactNode {
   const editor = useEditor();
-  const { t, openContextMenu, isHidden } = useUi();
+  const { t, openContextMenu, isHidden, registry } = useUi();
   const selection = useSelection();
   const selected = useMemo(() => new Set<string>(selection), [selection]);
   // Permission changes (a new resolver or actor) re-render rows: hide and lock depend on them.
   const permissionGeneration = useEventCount(editor, 'permissions.change');
+  const treeGeneration = useEventCount(editor, 'document.change', changesTree);
+  const loadGeneration = useEventCount(editor, 'document.load');
   const revision = `${useEditorValue(
-    (current) =>
-      `${current.document.revision}:${current.modes.current()}:${current.layers.active()}`,
+    (current) => `${current.modes.current()}:${current.layers.active()}`,
     { events: TREE_EVENTS },
-  )}:${permissionGeneration}`;
+  )}:${treeGeneration}:${loadGeneration}:${permissionGeneration}`;
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [query, setQuery] = useState('');
@@ -405,6 +435,22 @@ export function LayersPanel({ thumbnails = false, onClose }: LayersPanelProps): 
 
   const onRowKeyDown = (row: TreeRow, event: KeyboardEvent<HTMLDivElement>): void => {
     if (editing !== undefined) {
+      return;
+    }
+
+    // The layer menu's shortcuts act on the focused layer row.
+    if (
+      row.kind === 'layer' &&
+      runLayerShortcut(event, [...layerMenuItems(t, isHidden), ...registry.contextMenu.list()], {
+        editor,
+        layer: row.record,
+        selection: editor.selection.get(),
+        world: editor.viewport.screenToWorld({ x: 0, y: 0 }),
+        t,
+      })
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
       return;
     }
 
@@ -592,6 +638,7 @@ export function LayersPanel({ thumbnails = false, onClose }: LayersPanelProps): 
             clientX: event.clientX,
             clientY: event.clientY,
             ...(row.kind === 'element' ? { elementId: row.record.id } : {}),
+            ...(row.kind === 'layer' ? { layerId: row.record.id } : {}),
           });
         }}
         onDragStart={(event) => {
@@ -708,6 +755,24 @@ export function LayersPanel({ thumbnails = false, onClose }: LayersPanelProps): 
               testId={`layer-visibility-${row.record.id}`}
             />
           )}
+          {row.kind === 'layer' &&
+            !isHidden('layers:delete') &&
+            canDeleteLayer(editor, row.record.id) && (
+              <IconButton
+                icon="delete"
+                label={t('layers.delete')}
+                onClick={() =>
+                  deleteLayer(
+                    editor,
+                    row.record.id,
+                    t('layers.deleteConfirm', { name: row.record.name }),
+                  )
+                }
+                className="db-row-action"
+                tabIndex={-1}
+                testId={`layer-delete-${row.record.id}`}
+              />
+            )}
           <IconButton
             icon={isLocked(row) ? 'lock' : 'unlock'}
             label={isLocked(row) ? t('layers.unlock') : t('layers.lock')}

@@ -23,7 +23,21 @@
     --db-color-bar: #ececf4;
     --db-color-bar-hover: #e0dfee;
     --db-color-bar-active: #e0dfff;
+    --db-color-bar-active-hover: color-mix(
+      in srgb,
+      var(--db-color-bar-active) 82%,
+      var(--db-color-primary)
+    );
     --db-color-bar-outline: #a5c8ff;
+    /* The minimap canvas reads these; they follow the surface and primary colors. */
+    --db-color-minimap-background: color-mix(in srgb, var(--db-color-surface) 90%, transparent);
+    --db-color-minimap-element: #868e96;
+    --db-color-minimap-viewport: var(--db-color-primary);
+    --db-color-minimap-viewport-fill: color-mix(
+      in srgb,
+      var(--db-color-minimap-viewport) 10%,
+      transparent
+    );
     --db-shadow-island: 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.08);
     --db-radius: 10px;
     --db-radius-small: 6px;
@@ -73,7 +87,21 @@
     --db-color-bar: #2e2d39;
     --db-color-bar-hover: #3a3946;
     --db-color-bar-active: #403e6a;
+    --db-color-bar-active-hover: color-mix(
+      in srgb,
+      var(--db-color-bar-active) 82%,
+      var(--db-color-primary)
+    );
     --db-color-bar-outline: #5c7cfa;
+    /* The minimap canvas reads these; they follow the surface and primary colors. */
+    --db-color-minimap-background: color-mix(in srgb, var(--db-color-surface) 90%, transparent);
+    --db-color-minimap-element: #adb5bd;
+    --db-color-minimap-viewport: var(--db-color-primary);
+    --db-color-minimap-viewport-fill: color-mix(
+      in srgb,
+      var(--db-color-minimap-viewport) 15%,
+      transparent
+    );
     --db-shadow-island: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 16px rgba(0, 0, 0, 0.35);
     color-scheme: dark;
   }
@@ -149,6 +177,11 @@
     justify-self: end;
   }
 
+  /* The last column, also without the toolbar in the middle one. */
+  .db-editor .db-top-right {
+    grid-column: -2;
+  }
+
   .db-editor .db-bottom-right {
     align-items: flex-end;
   }
@@ -190,6 +223,20 @@
     border-radius: var(--db-radius);
     box-shadow: var(--db-shadow-island);
     padding: var(--db-space-1);
+  }
+
+  /* Zen mode: only the icons stay, without shortcut hints. */
+  .db-editor .db-zen .db-island,
+  .db-editor .db-zen .db-pill,
+  .db-editor .db-zen .db-zoom > .db-island,
+  .db-editor .db-zen .db-top-right > .db-icon-button {
+    border-color: transparent;
+    background: none;
+    box-shadow: none;
+  }
+
+  .db-editor .db-zen .db-tool-key {
+    display: none;
   }
 
   .db-editor .db-row {
@@ -290,6 +337,7 @@
   }
 
   .db-editor .db-bottom-left > .db-island,
+  .db-editor .db-bottom-right > .db-help,
   .db-editor .db-zoom > .db-island {
     height: calc(var(--db-button-size) + 2px);
     padding: 1px;
@@ -300,12 +348,21 @@
   }
 
   .db-editor .db-bottom-left > .db-island .db-icon-button,
+  .db-editor .db-bottom-right > .db-help .db-icon-button,
   .db-editor .db-zoom > .db-island .db-icon-button {
     border-radius: 7px;
   }
 
-  .db-editor .db-bottom-left > .db-island .db-icon-button:hover:not(:disabled),
-  .db-editor .db-zoom > .db-island .db-icon-button:hover:not(:disabled) {
+  /* Pressed buttons keep their brand hover. */
+  .db-editor
+    .db-bottom-left
+    > .db-island
+    .db-icon-button:hover:not(:disabled, [aria-pressed='true']),
+  .db-editor
+    .db-bottom-right
+    > .db-help
+    .db-icon-button:hover:not(:disabled, [aria-pressed='true']),
+  .db-editor .db-zoom > .db-island .db-icon-button:hover:not(:disabled, [aria-pressed='true']) {
     background: var(--db-color-bar-hover);
   }
 
@@ -340,6 +397,11 @@
     box-shadow: inset 0 0 0 1px var(--db-color-bar-outline);
   }
 
+  .db-editor .db-zoom-level[aria-expanded='true']:hover,
+  .db-editor .db-zoom .db-minimap-toggle[aria-pressed='true']:hover:not(:disabled) {
+    background: var(--db-color-bar-active-hover);
+  }
+
   .db-editor .db-minimap-card {
     position: absolute;
     left: 0;
@@ -354,6 +416,11 @@
     background: var(--db-color-surface);
     box-shadow: var(--db-shadow-island);
     cursor: pointer;
+  }
+
+  .db-editor .db-pill:hover,
+  .db-editor .db-zen .db-pill:hover {
+    background: var(--db-color-surface-hover);
   }
 
   .db-editor .db-primary {
@@ -1241,7 +1308,8 @@
   /* Link editor: a single-row popover above the selected element, like Excalidraw's. */
   .db-editor .db-link-popover {
     position: absolute;
-    z-index: 11;
+    /* Above the canvas, below the toolbar and side panels (.db-overlay). */
+    z-index: 9;
     align-items: center;
     gap: 2px;
     width: 320px;
@@ -1353,6 +1421,8 @@
     inset: 0;
     z-index: 40;
     display: grid;
+    /* A definite row, so the dialog's max-height applies and its body scrolls. */
+    grid-template-rows: minmax(0, 1fr);
     place-items: center;
     padding: var(--db-space-4);
     background: var(--db-color-backdrop);
@@ -1372,6 +1442,19 @@
   .db-editor .db-dialog-body {
     overflow: auto;
     min-height: 0;
+  }
+
+  .db-editor .db-dialog-body .db-search {
+    position: sticky;
+    top: 0;
+    margin: 0;
+    padding-bottom: var(--db-space-2);
+    background: var(--db-color-surface);
+  }
+
+  /* The scrolling body would clip an outer ring. */
+  .db-editor .db-dialog-body .db-search input:focus-visible {
+    outline-offset: -2px;
   }
 
   .db-editor .db-export {
@@ -1395,20 +1478,40 @@
   }
 
   .db-editor .db-shortcuts {
-    columns: 2 240px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+    align-items: start;
     gap: var(--db-space-4);
+    margin-top: var(--db-space-4);
+  }
+
+  .db-editor .db-shortcuts section + section {
+    margin-top: var(--db-space-4);
+  }
+
+  .db-editor .db-shortcuts h3 {
+    margin: 0 0 var(--db-space-2);
+    font-size: 13px;
+    font-weight: 600;
   }
 
   .db-editor .db-shortcuts dl {
-    margin: 0 0 var(--db-space-3);
+    margin: 0;
+    border: 1px solid var(--db-color-border);
+    border-radius: var(--db-radius);
   }
 
   .db-editor .db-shortcut-row {
     display: flex;
+    align-items: center;
     justify-content: space-between;
-    gap: var(--db-space-2);
-    padding: 3px 0;
-    break-inside: avoid;
+    gap: var(--db-space-3);
+    min-height: 34px;
+    padding: 5px var(--db-space-3);
+  }
+
+  .db-editor .db-shortcut-row + .db-shortcut-row {
+    border-top: 1px solid var(--db-color-border);
   }
 
   .db-editor .db-shortcut-row dt {
@@ -1418,10 +1521,27 @@
   .db-editor .db-shortcut-row dd {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     justify-content: flex-end;
-    gap: 3px;
+    gap: 4px;
     margin: 0;
-    max-width: 60%;
+    color: var(--db-color-text-muted);
+    font-size: 12px;
+  }
+
+  .db-editor .db-shortcut-keys {
+    display: flex;
+    gap: 3px;
+  }
+
+  .db-editor .db-shortcuts kbd {
+    min-width: 22px;
+    padding: 3px 6px;
+    border: 0;
+    border-radius: var(--db-radius-small);
+    background: var(--db-color-bar-active);
+    color: var(--db-color-text);
+    text-align: center;
   }
 
   .db-editor .db-minimap {
@@ -1452,6 +1572,15 @@
   .db-editor .db-toast-info {
     background: var(--db-color-text);
     color: var(--db-color-surface);
+  }
+
+  /* On the toast's own color: the surface hover would put a light patch behind a light icon. */
+  .db-editor .db-toast .db-icon-button {
+    color: inherit;
+  }
+
+  .db-editor .db-toast .db-icon-button:hover:not(:disabled) {
+    background: color-mix(in srgb, currentColor 18%, transparent);
   }
 
   .db-editor .db-anchor {

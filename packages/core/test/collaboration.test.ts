@@ -286,6 +286,71 @@ describe('remote cursor interpolation', () => {
   });
 });
 
+describe('stale peers with a timer scheduler', () => {
+  /** A scheduler with `delay`, counting frame requests. */
+  class TimerScheduler extends ManualScheduler {
+    frames = 0;
+    readonly timers = new Map<object, { at: number; callback: () => void }>();
+
+    override request(callback: (timestamp: number) => void): unknown {
+      this.frames += 1;
+      return super.request(callback);
+    }
+
+    delay(callback: () => void, ms: number): unknown {
+      const handle = {};
+      this.timers.set(handle, { at: this.now() + ms, callback });
+      return handle;
+    }
+
+    override cancel(handle: unknown): void {
+      if (typeof handle === 'object' && handle !== null) {
+        this.timers.delete(handle);
+      }
+
+      super.cancel(handle);
+    }
+
+    override advance(milliseconds = 16): void {
+      super.advance(milliseconds);
+
+      for (const [handle, timer] of [...this.timers]) {
+        if (timer.at <= this.now()) {
+          this.timers.delete(handle);
+          timer.callback();
+        }
+      }
+    }
+  }
+
+  test('removes stale peers on a timer instead of polling every frame', () => {
+    const scheduler = new TimerScheduler();
+    const { editor } = setupEditor({ frameScheduler: scheduler });
+    editor.presence.configureRemote({ timeout: 1_000 });
+    editor.presence.update('peer-1', { name: 'Stale' });
+    const frames = scheduler.frames;
+
+    for (let elapsed = 0; elapsed < 960; elapsed += 16) {
+      scheduler.advance(16);
+    }
+
+    expect(editor.presence.get('peer-1')).toBeDefined();
+    expect(scheduler.frames).toBe(frames);
+    scheduler.advance(100);
+    expect(editor.presence.get('peer-1')).toBeUndefined();
+  });
+
+  test('a shorter timeout applies to the pending check', () => {
+    const scheduler = new TimerScheduler();
+    const { editor } = setupEditor({ frameScheduler: scheduler });
+    editor.presence.configureRemote({ timeout: 60_000 });
+    editor.presence.update('peer-1', { name: 'Stale' });
+    editor.presence.configureRemote({ timeout: 100 });
+    scheduler.advance(150);
+    expect(editor.presence.get('peer-1')).toBeUndefined();
+  });
+});
+
 describe('remote cursor idle timeout', () => {
   test('hides a cursor that has not moved, until it moves again', () => {
     const { editor, scheduler } = setupEditor();

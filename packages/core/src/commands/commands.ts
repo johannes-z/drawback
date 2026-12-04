@@ -8,6 +8,8 @@ export interface CommandContext {
 export interface CommandDefinition<Args = unknown> {
   readonly id: string;
   readonly label?: string;
+  /** Title of the section that lists the command in the shortcut reference. */
+  readonly category?: string;
   run(args: Args, context: CommandContext): unknown;
   canRun?(args: Args, context: CommandContext): boolean;
 }
@@ -15,6 +17,7 @@ export interface CommandDefinition<Args = unknown> {
 export interface CommandInfo {
   readonly id: string;
   readonly label?: string;
+  readonly category?: string;
 }
 
 export interface CommandsApi {
@@ -119,6 +122,7 @@ export class CommandRegistry {
           Object.freeze({
             id: command.id,
             ...(command.label === undefined ? {} : { label: command.label }),
+            ...(command.category === undefined ? {} : { category: command.category }),
           }),
         ),
     };

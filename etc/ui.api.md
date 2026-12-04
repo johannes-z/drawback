@@ -39,6 +39,7 @@ export function builtinContextMenuItems(t: Translate, ui?: BuiltinContextMenuSta
 // @public
 export interface BuiltinContextMenuState {
     readonly compact?: boolean;
+    isHidden?(id: string): boolean;
     // (undocumented)
     isOpen(panel: PanelId): boolean;
 }
@@ -140,6 +141,7 @@ export interface ContextMenuContext {
     // (undocumented)
     readonly editor: AnyEditor;
     readonly element?: ElementRecord;
+    readonly layer?: LayerRecord;
     // (undocumented)
     readonly selection: readonly ElementId[];
     // (undocumented)
@@ -166,6 +168,7 @@ export interface ContextMenuItem {
     run(context: ContextMenuContext): void;
     // (undocumented)
     readonly shortcut?: string;
+    readonly target?: 'canvas' | 'layer';
     // (undocumented)
     when?(context: ContextMenuContext): boolean;
 }
@@ -177,6 +180,7 @@ export interface ContextMenuRequest {
     // (undocumented)
     readonly clientY: number;
     readonly elementId?: ElementId;
+    readonly layerId?: LayerId;
     // (undocumented)
     readonly world?: Point;
 }
@@ -248,6 +252,7 @@ export interface DefaultEditorProps {
     // (undocumented)
     readonly onLocaleChange?: (locale: string) => void;
     readonly onMount?: (view: CanvasView) => void;
+    readonly onOpenFile?: (file: File) => Promise<void>;
     // (undocumented)
     readonly onThemeChange?: (theme: ThemeSetting) => void;
     // (undocumented)
@@ -516,6 +521,7 @@ export const en: {
     readonly 'layers.collapse': 'Collapse';
     readonly 'layers.rename': 'Rename';
     readonly 'layers.delete': 'Delete layer';
+    readonly 'layers.deleteConfirm': 'Delete “{name}” with all its layers and elements?';
     readonly 'layers.group': 'Group';
     readonly 'layers.empty': 'Nothing here yet';
     readonly 'layers.noMatches': 'No matches';
@@ -525,8 +531,8 @@ export const en: {
     readonly 'menu.open': 'Open…';
     readonly 'menu.save': 'Save to file';
     readonly 'menu.exportImage': 'Export image…';
-    readonly 'menu.exportBundle': 'Save with images';
     readonly 'menu.reset': 'Reset the canvas';
+    readonly 'menu.openConfirm': 'Opening “{name}” replaces everything in your current drawing. Continue?';
     readonly 'menu.resetConfirm': 'This will clear the whole canvas. Continue?';
     readonly 'menu.shortcuts': 'Keyboard shortcuts';
     readonly 'menu.canvas': 'Canvas settings';
@@ -547,10 +553,43 @@ export const en: {
     readonly 'export.padding': 'Padding';
     readonly 'export.download': 'Download';
     readonly 'export.warnings': '{count, plural, one {# warning} other {# warnings}}';
+    readonly 'command.core.cancel': 'Cancel';
+    readonly 'command.core.delete': 'Delete';
+    readonly 'command.core.selectAll': 'Select all';
+    readonly 'command.core.duplicate': 'Duplicate';
+    readonly 'command.core.flipHorizontal': 'Flip horizontal';
+    readonly 'command.core.flipVertical': 'Flip vertical';
+    readonly 'command.core.undo': 'Undo';
+    readonly 'command.core.redo': 'Redo';
+    readonly 'command.core.zoomIn': 'Zoom in';
+    readonly 'command.core.zoomOut': 'Zoom out';
+    readonly 'command.core.resetZoom': 'Reset zoom';
+    readonly 'command.core.zoomToFit': 'Zoom to fit';
+    readonly 'command.core.zoomToSelection': 'Zoom to selection';
+    readonly 'command.core.tool.toggleLock': 'Toggle tool lock';
+    readonly 'command.core.group': 'Group';
+    readonly 'command.core.ungroup': 'Ungroup';
+    readonly 'command.core.bringForward': 'Bring forward';
+    readonly 'command.core.sendBackward': 'Send backward';
+    readonly 'command.core.bringToFront': 'Bring to front';
+    readonly 'command.core.sendToBack': 'Send to back';
+    readonly 'command.core.lock.toggle': 'Lock or unlock';
+    readonly 'command.core.zen.toggle': 'Zen mode';
+    readonly 'command.core.nudge': 'Nudge';
+    readonly 'command.core.text.edit': 'Edit text';
+    readonly 'command.core.linear.edit': 'Edit line or arrow points';
+    readonly 'command.core.grid.toggle': 'Toggle grid';
+    readonly 'command.core.snapping.toggle': 'Toggle snapping';
+    readonly 'command.core.snapping.objects.toggle': 'Snap to objects';
+    readonly 'command.core.view.toggle': 'View mode';
+    readonly 'command.core.style.copy': 'Copy style';
+    readonly 'command.core.style.paste': 'Paste style';
     readonly 'shortcuts.title': 'Keyboard shortcuts';
     readonly 'shortcuts.search': 'Search shortcuts';
     readonly 'shortcuts.tools': 'Tools';
+    readonly 'shortcuts.view': 'View';
     readonly 'shortcuts.commands': 'Editor';
+    readonly 'shortcuts.other': 'Other';
     readonly 'dialog.close': 'Close';
     readonly 'minimap.label': 'Minimap';
     readonly 'minimap.toggle': 'Toggle minimap';
@@ -758,6 +797,7 @@ export interface MainMenuProps {
     readonly fileName?: string;
     // (undocumented)
     readonly items?: ReactNode;
+    readonly onOpenFile?: (file: File) => Promise<void>;
 }
 
 // @public (undocumented)

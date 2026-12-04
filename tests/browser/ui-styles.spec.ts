@@ -303,9 +303,8 @@ test('actions are grouped into rows with separators, like the toolbar', async ({
           .join(' '),
       );
   expect(await groups(0)).toBe('Duplicate Delete | Group selection Ungroup');
-  expect(await groups(1)).toBe(
-    'Flip horizontal Flip vertical | Lock or unlock Edit link… Crop image',
-  );
+  // Cropping only shows for an image.
+  expect(await groups(1)).toBe('Flip horizontal Flip vertical | Lock or unlock Edit link…');
 
   // Each row stays on one line in the panel.
   for (let row = 0; row < 2; row += 1) {
@@ -317,4 +316,8 @@ test('actions are grouped into rows with separators, like the toolbar', async ({
       );
     expect(tops).toBe(1);
   }
+
+  const image = await createElement(page, { type: 'core.image', x: 400, y: 200, w: 100, h: 80 });
+  await select(page, [image]);
+  await expect(actions.getByRole('button', { name: 'Crop image' })).toBeVisible();
 });

@@ -143,6 +143,17 @@ describe('UiProvider compact layout', () => {
     view.unmount();
   });
 
+  test('setOpen keeps its identity across layout changes, so effects using it do not re-run', () => {
+    const view = mount({ compact: false });
+    const setOpen = view.current().setOpen;
+    view.rerender(true);
+    expect(view.current().setOpen).toBe(setOpen);
+    act(() => setOpen('properties', true));
+    act(() => setOpen('layers', true));
+    expect(open(view)).toEqual(['layers']);
+    view.unmount();
+  });
+
   test('leaving the compact layout keeps the open panel', () => {
     const view = mount({ compact: true });
     act(() => view.current().setOpen('layers', true));

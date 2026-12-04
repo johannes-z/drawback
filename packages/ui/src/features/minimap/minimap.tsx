@@ -4,20 +4,36 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { useUi } from '../../stores/ui-context.js';
 import { Island } from '../../components/primitives.js';
 
-const PALETTES = {
-  light: {
-    background: 'rgba(255, 255, 255, 0.9)',
-    element: '#868e96',
-    viewport: '#4263eb',
-    viewportFill: 'rgba(66, 99, 235, 0.1)',
-  },
-  dark: {
-    background: 'rgba(35, 35, 41, 0.9)',
-    element: '#adb5bd',
-    viewport: '#91a7ff',
-    viewportFill: 'rgba(145, 167, 255, 0.15)',
-  },
+const COLOR_TOKENS = {
+  background: '--db-color-minimap-background',
+  element: '--db-color-minimap-element',
+  viewport: '--db-color-minimap-viewport',
+  viewportFill: '--db-color-minimap-viewport-fill',
 } as const;
+
+/**
+ * The minimap colors from the theme's custom properties, as plain colors the canvas can draw with:
+ * a probe element resolves `var()` and `color-mix()`.
+ */
+function readColors(host: HTMLElement): Record<keyof typeof COLOR_TOKENS, string> {
+  const probe = document.createElement('span');
+  probe.style.display = 'none';
+  host.append(probe);
+  try {
+    const resolve = (token: string) => {
+      probe.style.color = `var(${token})`;
+      return getComputedStyle(probe).color;
+    };
+    return {
+      background: resolve(COLOR_TOKENS.background),
+      element: resolve(COLOR_TOKENS.element),
+      viewport: resolve(COLOR_TOKENS.viewport),
+      viewportFill: resolve(COLOR_TOKENS.viewportFill),
+    };
+  } finally {
+    probe.remove();
+  }
+}
 
 export interface MinimapProps {
   readonly width?: number;
@@ -47,8 +63,12 @@ export function Minimap({ width = 200, height = 140, renderers }: MinimapProps):
   }, [editor, width, height]);
 
   useEffect(() => {
+    if (host.current === null) {
+      return;
+    }
+    // Read again when the theme changes, as the tokens differ per theme.
     view.current?.setOptions({
-      colors: PALETTES[theme],
+      colors: readColors(host.current),
       ...(renderers === undefined ? {} : { renderers }),
     });
   }, [theme, renderers]);

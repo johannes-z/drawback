@@ -130,6 +130,11 @@ export interface CursorChangeEvent {
   readonly previous: string;
 }
 
+export interface HandleHoverEvent {
+  /** Id of the selection handle under the mouse or pen. */
+  readonly id: string | undefined;
+}
+
 export interface KeyBindingOptions {
   readonly args?: unknown;
   readonly when?: (context: KeyBindingContext) => boolean;
@@ -171,5 +176,7 @@ export interface InputApi {
   settings(): InputSettings;
   pointer(): PointerState | undefined;
   cursor(): string;
+  /** Id of the selection handle under the mouse or pen. */
+  hoveredHandle(): string | undefined;
   isSpacePressed(): boolean;
 }

@@ -1,4 +1,4 @@
-import type { AnyEditor, Modifiers, Platform, Point, PointerSample } from '@drawback/core';
+import type { AnyEditor, Modifiers, Point, PointerSample } from '@drawback/core';
 
 interface GestureLike extends Event {
   readonly scale?: number;
@@ -7,35 +7,6 @@ interface GestureLike extends Event {
 }
 
 const EDITABLE_TAGS = new Set(['input', 'textarea', 'select']);
-
-export function detectPlatform(): Platform {
-  const navigatorObject = Reflect.get(globalThis, 'navigator');
-
-  if (navigatorObject === null || typeof navigatorObject !== 'object') {
-    return 'other';
-  }
-
-  const userAgentData = Reflect.get(navigatorObject, 'userAgentData');
-  const platformValue =
-    (userAgentData !== null && typeof userAgentData === 'object'
-      ? Reflect.get(userAgentData, 'platform')
-      : undefined) ?? Reflect.get(navigatorObject, 'platform');
-  const platform = typeof platformValue === 'string' ? platformValue.toLowerCase() : '';
-
-  if (platform.includes('mac') || platform.includes('iphone') || platform.includes('ipad')) {
-    return 'mac';
-  }
-
-  if (platform.includes('win')) {
-    return 'windows';
-  }
-
-  if (platform.includes('linux') || platform.includes('android')) {
-    return 'linux';
-  }
-
-  return 'other';
-}
 
 function closest(target: EventTarget | null, selector: string): boolean {
   if (target === null || typeof target !== 'object') {

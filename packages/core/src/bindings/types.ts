@@ -24,7 +24,7 @@ export interface ElementBinding {
   readonly gap: number;
 }
 
-/** A fixed point on the target outline, normalized to the target's local box (0–1). */
+/** A fixed point on or inside the target, normalized to the target's local box (0–1). */
 export interface BoundaryBinding {
   readonly elementId: ElementId;
   readonly mode: 'boundary';

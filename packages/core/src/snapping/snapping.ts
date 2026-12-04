@@ -408,6 +408,10 @@ export class SnappingController {
 
       try {
         for (const anchor of definition?.geometry?.anchors?.(element as never) ?? []) {
+          if (anchor.snap === false) {
+            continue;
+          }
+
           points.push({
             ...base,
             point: local(anchor.x, anchor.y),

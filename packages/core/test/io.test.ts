@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import {
+  asLayerId,
+  NotFoundError,
   PermissionDeniedError,
   ValidationError,
   type AnyEditor,
@@ -118,6 +120,64 @@ describe('document files', () => {
     expect(ids.size).toBe(7);
   });
 
+  test('merge import nests the file inside a given layer', () => {
+    const { editor: source } = setupEditor();
+    source.elements.create({ type: 'core.rectangle', x: 0, y: 0, w: 40, h: 40 });
+    const extra = source.layers.create({ name: 'Notes' });
+    source.layers.create({ name: 'Inner', parentId: extra });
+    source.layers.setActive(extra);
+    source.elements.create({ type: 'core.ellipse', x: 0, y: 0, w: 10, h: 10 });
+    const file = source.io.exportDocument();
+    const { editor } = setupEditor({ idGenerator: idGenerator('into') });
+    const host = editor.layers.create({ name: 'Imported' });
+    const existing = editor.layers.create({ name: 'Existing', parentId: host });
+    const topBefore = editor.layers.list().filter((layer) => layer.parentId === undefined);
+
+    editor.io.importDocument(file, { mode: 'merge', into: host });
+
+    expect(editor.layers.list().filter((layer) => layer.parentId === undefined)).toEqual(topBefore);
+    const children = editor.layers.list().filter((layer) => layer.parentId === host);
+    expect(children.map((layer) => layer.id)[0]).toBe(existing);
+    expect(children.slice(1).map((layer) => layer.name)).toEqual(
+      source.layers
+        .list()
+        .filter((layer) => layer.parentId === undefined)
+        .map((layer) => layer.name),
+    );
+    const notes = children.find((layer) => layer.name === 'Notes');
+    expect(editor.layers.list().find((layer) => layer.name === 'Inner')?.parentId).toBe(notes?.id);
+    expect(editor.elements.query()).toHaveLength(2);
+    expect(() =>
+      editor.io.importDocument(file, { mode: 'merge', into: asLayerId('missing') }),
+    ).toThrow(NotFoundError);
+  });
+
+  test('merge import can put content into the layers the document already has', () => {
+    const { editor: source } = setupEditor();
+    const base = source.layers.list()[0]!.id;
+    const sub = source.layers.create({ name: 'Sub', parentId: base });
+    source.elements.create({ type: 'core.rectangle', x: 0, y: 0, w: 40, h: 40 });
+    source.layers.setActive(sub);
+    source.elements.create({ type: 'core.ellipse', x: 0, y: 0, w: 10, h: 10 });
+    const file = source.io.exportDocument();
+    const { editor } = setupEditor({ idGenerator: idGenerator('reuse') });
+    editor.transact((transaction) => transaction.layers.create({ id: base, name: 'Base' }));
+    const layersBefore = editor.layers.list().length;
+
+    editor.io.importDocument(file, { mode: 'merge', reuseLayers: true });
+
+    expect(editor.layers.list()).toHaveLength(layersBefore + 1);
+    const imported = editor.layers.list().find((layer) => layer.name === 'Sub');
+    expect(imported?.parentId).toBe(base);
+    expect(imported?.id).not.toBe(sub);
+    expect(editor.elements.query({ layerId: base }).map((element) => element.type)).toEqual([
+      'core.rectangle',
+    ]);
+    expect(editor.elements.query({ layerId: imported!.id }).map((element) => element.type)).toEqual(
+      ['core.ellipse'],
+    );
+  });
+
   test('unknown element types survive and migrations upgrade old files', () => {
     const { editor } = setupEditor();
     const file = editor.io.exportDocument();
@@ -166,8 +226,13 @@ describe('bundles', () => {
     const { editor } = setupEditor();
     const { asset } = scene(editor);
     const missing = editor.assets.register({ src: 'https://cdn.example.com/missing.png' });
+    const page = editor.assets.register({ src: 'https://cdn.example.com/login.png' });
     const { bundle, unembedded } = await editor.io.exportBundle({
       fetchAsset: async (record: AssetRecord) => {
+        if (record.id === page) {
+          return new Blob(['<!doctype html><p>Sign in']) as never;
+        }
+
         if (record.id === missing) {
           throw new Error('HTTP 404');
         }
@@ -177,7 +242,10 @@ describe('bundles', () => {
     });
     expect(Object.keys(bundle.assets)).toEqual([asset]);
     expect(bundle.assets[asset]).toMatchObject({ bytes: 64 });
-    expect(unembedded).toEqual([{ id: missing, reason: 'HTTP 404' }]);
+    expect(unembedded).toEqual([
+      { id: missing, reason: 'HTTP 404' },
+      { id: page, reason: 'The file is not a supported image.' },
+    ]);
     expect(JSON.stringify(bundle.file)).not.toContain('data:');
   });
 

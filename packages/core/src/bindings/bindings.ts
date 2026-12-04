@@ -18,6 +18,8 @@ import {
   connectorWorldPath,
   deriveConnectorUpdate,
   elementAnchors,
+  focusBinding,
+  pointBinding,
   resolveBindingPoint,
   type BindingContext,
   type ResolvedAnchor,
@@ -48,7 +50,8 @@ export interface BindingOptions {
   /** Holding this modifier while dragging an endpoint disables binding. */
   readonly disableModifier: 'mod' | 'alt' | 'shift' | 'none';
   readonly defaultGap: number;
-  readonly defaultMode: 'element' | 'boundary';
+  /** `inside` keeps ends dropped inside a shape at that point; the others end at its outline. */
+  readonly defaultMode: 'inside' | 'element' | 'boundary';
 }
 
 export interface BindingCandidate {
@@ -63,6 +66,8 @@ export interface BindingCandidateOptions {
   readonly connectorId?: ElementId;
   readonly exclude?: readonly ElementId[];
   readonly modes?: readonly BindingMode[];
+  /** Bind to exactly the query point instead of an anchor or the outline. */
+  readonly exact?: boolean;
   /** World point the connector comes from; defaults to the query point. */
   readonly reference?: Point;
 }
@@ -109,7 +114,7 @@ const DEFAULT_OPTIONS: BindingOptions = Object.freeze({
   distance: 12,
   disableModifier: 'mod',
   defaultGap: 4,
-  defaultMode: 'element',
+  defaultMode: 'inside',
 });
 
 const TARGET_FIELDS = [
@@ -672,7 +677,11 @@ export class BindingsController {
       const gap = this.#settings.defaultGap;
       let binding: Binding | undefined;
 
-      if (modes.has('anchor')) {
+      if (options.exact === true && modes.has('boundary')) {
+        binding = pointBinding(target, world);
+      }
+
+      if (binding === undefined && modes.has('anchor')) {
         let best: { anchor: ResolvedAnchor; distance: number } | undefined;
 
         for (const anchor of anchors) {
@@ -701,6 +710,17 @@ export class BindingsController {
         binding = this.#boundaryBinding(target, world, gap);
       }
 
+      // Elbow arrows leave out `element`: they end at the outline unless `exact` is set.
+      if (
+        binding === undefined &&
+        this.#settings.defaultMode === 'inside' &&
+        modes.has('element') &&
+        modes.has('boundary') &&
+        this.#contains(context, target, world)
+      ) {
+        binding = pointBinding(target, world);
+      }
+
       if (binding === undefined && modes.has('element')) {
         binding = { elementId: id, mode: 'element', gap };
       }
@@ -725,6 +745,14 @@ export class BindingsController {
     return undefined;
   }
 
+  #contains(context: BindingContext, target: ElementRecord, world: Point): boolean {
+    const shape = targetShape(context, target);
+    return (
+      shape !== undefined &&
+      containsPoint(shape, applyMatrix(invertMatrix(elementMatrix(target)), world))
+    );
+  }
+
   #boundaryBinding(target: ElementRecord, world: Point, gap: number): Binding {
     const local = applyMatrix(invertMatrix(elementMatrix(target)), world);
     let point = local;
@@ -737,16 +765,7 @@ export class BindingsController {
       this.#host.report(error, `geometry:${target.type}`);
     }
 
-    const clamp = (value: number): number => Math.min(1, Math.max(0, value));
-    return {
-      elementId: target.id,
-      mode: 'boundary',
-      focus: {
-        x: target.w === 0 ? 0.5 : clamp(point.x / target.w),
-        y: target.h === 0 ? 0.5 : clamp(point.y / target.h),
-      },
-      gap,
-    };
+    return focusBinding(target, point, gap);
   }
 
   #stale(): readonly ElementId[] {
@@ -836,8 +855,10 @@ export class BindingsController {
     }
 
     if (options.defaultMode !== undefined) {
-      if (options.defaultMode !== 'element' && options.defaultMode !== 'boundary') {
-        throw new ValidationError('bindings.defaultMode must be "element" or "boundary".');
+      if (!['inside', 'element', 'boundary'].includes(options.defaultMode)) {
+        throw new ValidationError(
+          'bindings.defaultMode must be "inside", "element" or "boundary".',
+        );
       }
 
       next.defaultMode = options.defaultMode;
