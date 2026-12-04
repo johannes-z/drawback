@@ -365,6 +365,14 @@ test('shortcut reference lists tools and commands and filters', async ({ page })
   await dialog.getByTestId('shortcuts-search').fill('');
   await expect(dialog.getByText('Undo', { exact: true })).toBeVisible();
   expect(await dialog.boundingBox()).toEqual(size);
+
+  const search = dialog.getByTestId('shortcuts-search');
+  const place = await search.boundingBox();
+  const last = dialog.locator('dt').last();
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport();
+  await expect(dialog.getByText('Rectangle', { exact: true })).not.toBeInViewport();
+  expect(await search.boundingBox()).toEqual(place);
 });
 
 test('command categories are sections of the shortcut reference', async ({ page }) => {

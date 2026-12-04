@@ -1444,6 +1444,14 @@
     min-height: 0;
   }
 
+  .db-editor .db-dialog-body .db-search {
+    position: sticky;
+    top: 0;
+    margin: 0;
+    padding-bottom: var(--db-space-2);
+    background: var(--db-color-surface);
+  }
+
   /* The scrolling body would clip an outer ring. */
   .db-editor .db-dialog-body .db-search input:focus-visible {
     outline-offset: -2px;
