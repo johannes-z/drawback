@@ -152,6 +152,118 @@ test('draws an arrow between shapes that follows a moved target and undoes in on
   expect(restored).toMatchObject({ x: arrow?.x, y: arrow?.y, w: arrow?.w, h: arrow?.h });
 });
 
+/** Draws an arrow from inside one shape to inside another, and one within the second shape. */
+async function drawInsideArrows(page: Page): Promise<string> {
+  const left = await rectangle(page, 60, 100, { roughness: 0 });
+  await page.evaluate(() => {
+    const editor = window.__canvasPlayground!.editorA;
+    editor.elements.create({
+      type: 'core.ellipse',
+      x: 320,
+      y: 80,
+      w: 200,
+      h: 160,
+      style: { fillStyle: 'solid', fillColor: '#ffc9c9', roughness: 0 },
+    });
+    editor.tools.setDefaults('core.arrow', { style: { roughness: 0 } });
+  });
+  await activate(page, 'core.arrow');
+  await drag(page, [
+    [90, 160],
+    [200, 150],
+    [370, 130],
+  ]);
+  await activate(page, 'core.arrow');
+  await drag(page, [
+    [380, 190],
+    [420, 180],
+    [470, 170],
+  ]);
+  await page.evaluate(() => window.__canvasPlayground!.editorA.selection.clear());
+  return left;
+}
+
+async function arrowEnds(page: Page): Promise<number[][]> {
+  return page.evaluate(() => {
+    const editor = window.__canvasPlayground!.editorA;
+    return editor.elements.query({ type: 'core.arrow' }).map(({ id }) => {
+      const { start, end } = editor.bindings.resolve(id)!;
+      return [start.x, start.y, end.x, end.y].map(Math.round);
+    });
+  });
+}
+
+test('arrows stay at the points inside the shapes they connect', async ({ page }) => {
+  const left = await drawInsideArrows(page);
+  const ends = await arrowEnds(page);
+  expect(ends).toHaveLength(2);
+  expect(ends).toEqual(
+    expect.arrayContaining([
+      [90, 160, 370, 130],
+      [380, 190, 470, 170],
+    ]),
+  );
+
+  await activate(page, 'core.select');
+  await drag(page, [
+    [140, 120],
+    [140, 180],
+    [140, 240],
+  ]);
+  // Snapping may adjust where the shape lands.
+  const y = await page.evaluate(
+    (id) => window.__canvasPlayground!.editorA.elements.get(id as never)?.y ?? 0,
+    left,
+  );
+  expect(y).toBeGreaterThan(200);
+  expect(await arrowEnds(page)).toEqual(
+    expect.arrayContaining([
+      [90, Math.round(y + 60), 370, 130],
+      [380, 190, 470, 170],
+    ]),
+  );
+});
+
+test('matches the inside arrows visual baseline', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'chromium', 'Visual baselines use Chromium at DPR 1.');
+  const left = await drawInsideArrows(page);
+  await page.evaluate(
+    (id) => window.__canvasPlayground!.editorA.elements.update(id as never, { y: 200 }),
+    left,
+  );
+  await page.mouse.move(0, 0);
+  const base = await origin(page);
+  // Only the drawing: the page around it depends on the system's fonts.
+  await expect(page).toHaveScreenshot('inside-arrows.png', {
+    clip: { x: Math.round(base.x) + 40, y: Math.round(base.y) + 60, width: 500, height: 240 },
+  });
+});
+
+test('matches the arrow attachment guide visual baselines', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'chromium', 'Visual baselines use Chromium at DPR 1.');
+  await rectangle(page, 100, 100, { roughness: 0, fillStyle: 'none' });
+  await activate(page, 'core.arrow');
+  const base = await origin(page);
+  const clip = { x: Math.round(base.x) + 70, y: Math.round(base.y) + 70, width: 160, height: 140 };
+
+  for (const [name, x, y] of [
+    ['anchor', 196, 142],
+    ['edge', 206, 115],
+  ] as const) {
+    await page.mouse.move(base.x + x, base.y + y);
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const data =
+            window.__canvasPlayground?.editorA.overlays.get('core.binding-candidate')?.data;
+          return data?.anchor === undefined ? 'edge' : 'anchor';
+        }),
+      )
+      .toBe(name);
+    await expect(page).toHaveScreenshot(`arrow-guide-${name}.png`, { clip });
+  }
+});
+
 test('edits arrow points after a Mod+double-click and inserts points from midpoints', async ({
   page,
 }) => {

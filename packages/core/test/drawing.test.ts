@@ -30,7 +30,7 @@ describe('linear tools', () => {
     const b = editor.elements.create({ type: 'core.rectangle', x: 300, y: 0, w: 100, h: 100 });
 
     key(editor, 'a');
-    pointer.drag([30, 50], [370, 50]);
+    pointer.drag([108, 30], [292, 70]);
 
     const arrow = only(editor, 'core.arrow');
     expect(editor.bindings.get(arrow.id)).toMatchObject({
@@ -49,6 +49,84 @@ describe('linear tools', () => {
 
     editor.history.undo();
     expect(editor.elements.query({ type: 'core.arrow' })).toEqual([]);
+  });
+
+  test('arrows drawn from inside one shape to inside another keep both points', () => {
+    const { editor } = setupEditor();
+    const pointer = new Pointer(editor);
+    const a = editor.elements.create({ type: 'core.rectangle', x: 0, y: 0, w: 100, h: 100 });
+    const b = editor.elements.create({ type: 'core.ellipse', x: 300, y: 0, w: 100, h: 100 });
+
+    key(editor, 'a');
+    pointer.drag([30, 60], [370, 40]);
+    const { id } = only(editor, 'core.arrow');
+    expect(worldPoints(only(editor, 'core.arrow'))).toEqual([
+      [30, 60],
+      [370, 40],
+    ]);
+
+    editor.transform.move([a], { x: 0, y: 200 });
+    editor.elements.update(b, { w: 200 });
+    expect(worldPoints(only(editor, 'core.arrow'))).toEqual([
+      [30, 260],
+      [440, 40],
+    ]);
+
+    // Dragging an end moves it within its shape, or back to the edge.
+    editor.selection.set([id]);
+    pointer.drag([440, 40], [400, 70]);
+    expect(worldPoints(only(editor, 'core.arrow'))[1]).toEqual([400, 70]);
+    pointer.drag([400, 70], [450, 98]);
+    expect(editor.bindings.get(id).end).toMatchObject({ elementId: b, mode: 'element' });
+  });
+
+  test('arrows within one shape keep both ends, also when one starts at its edge', () => {
+    const { editor } = setupEditor();
+    const pointer = new Pointer(editor);
+    const a = editor.elements.create({ type: 'core.rectangle', x: 0, y: 0, w: 200, h: 200 });
+
+    key(editor, 'a');
+    pointer.drag([-6, 60], [150, 150]);
+    const { id } = only(editor, 'core.arrow');
+    expect(worldPoints(only(editor, 'core.arrow'))).toEqual([
+      [0, 60],
+      [150, 150],
+    ]);
+    editor.transform.move([a], { x: 10, y: 0 });
+    expect(worldPoints(only(editor, 'core.arrow'))).toEqual([
+      [10, 60],
+      [160, 150],
+    ]);
+
+    // Moving an end in from elsewhere keeps the other end where it is, too.
+    const b = editor.elements.create({ type: 'core.rectangle', x: 400, y: 0, w: 100, h: 200 });
+    editor.bindings.bind(id, 'start', { elementId: b, mode: 'element', gap: 4 });
+    const [start] = worldPoints(only(editor, 'core.arrow'));
+    editor.selection.set([id]);
+    pointer.drag([160, 150], [470, 150]);
+    expect(editor.bindings.get(id).end?.elementId).toBe(b);
+    expect(worldPoints(only(editor, 'core.arrow'))).toEqual([
+      [400, start?.[1] ?? 0],
+      [470, 150],
+    ]);
+  });
+
+  test('elbow arrows end at the edge unless Alt is held', () => {
+    const { editor } = setupEditor();
+    const pointer = new Pointer(editor);
+    editor.elements.create({ type: 'core.rectangle', x: 300, y: 0, w: 100, h: 100 });
+    editor.tools.setDefaults('core.arrow', { props: { elbowed: true } });
+
+    for (const alt of [false, true]) {
+      key(editor, 'a');
+      pointer.down(0, 40, { alt });
+      pointer.move(200, 40, { alt });
+      pointer.move(330, 40, { alt });
+      pointer.up(330, 40, { alt });
+      const arrow = only(editor, 'core.arrow');
+      expect(worldPoints(arrow).at(-1)).toEqual(alt ? [330, 40] : [296, 40]);
+      editor.transform.delete([arrow.id]);
+    }
   });
 
   test('Mod disables binding and Shift snaps to 15° steps', () => {

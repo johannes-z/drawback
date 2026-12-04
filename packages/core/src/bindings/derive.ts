@@ -7,7 +7,7 @@ import { elementCenter } from '../transform/math.js';
 import type { ConnectorHooks, ElementAnchor, ElementDefinition } from '../model/elements.js';
 import type { ElementId } from '../model/ids.js';
 import type { ElementRecord } from '../model/types.js';
-import type { Binding, ConnectorBindings, ConnectorEnd } from './types.js';
+import type { Binding, BoundaryBinding, ConnectorBindings, ConnectorEnd } from './types.js';
 
 export interface ResolvedAnchor {
   readonly id: string;
@@ -121,6 +121,41 @@ export function elementAnchors(
       ...(direction === undefined ? {} : { direction }),
     };
   });
+}
+
+/** Binding to a point in the target's local box. */
+export function focusBinding(target: ElementRecord, local: Point, gap: number): BoundaryBinding {
+  const unit = (value: number, size: number): number =>
+    size === 0 ? 0.5 : Math.min(1, Math.max(0, value / size));
+  return {
+    elementId: target.id,
+    mode: 'boundary',
+    focus: { x: unit(local.x, target.w), y: unit(local.y, target.h) },
+    gap,
+  };
+}
+
+/** Binding that keeps an end at exactly this world point of the target. */
+export function pointBinding(target: ElementRecord, world: Point): BoundaryBinding {
+  return focusBinding(target, applyMatrix(invertMatrix(elementMatrix(target)), world), 0);
+}
+
+/** Ends on the same target keep their points; aiming both at its center would flip the arrow. */
+export function pinSharedEnds(
+  element: (id: ElementId) => ElementRecord | undefined,
+  bindings: ConnectorBindings,
+  points: readonly Point[],
+): ConnectorBindings {
+  const { start, end } = bindings;
+  const target = start === null ? undefined : element(start.elementId);
+
+  if (target === undefined || start?.elementId !== end?.elementId) {
+    return bindings;
+  }
+
+  const pin = (binding: Binding | null, point: Point | undefined): Binding | null =>
+    binding?.mode === 'element' && point !== undefined ? pointBinding(target, point) : binding;
+  return { start: pin(start, points[0]), end: pin(end, points.at(-1)) };
 }
 
 /** True when the binding resolves to a point independent of the connector's other points. */

@@ -159,14 +159,49 @@ describe('bindings', () => {
       mode: 'anchor',
       anchor: 'center',
     });
-    expect(editor.bindings.candidate({ x: 10, y: 30 })?.binding).toMatchObject({
+    expect(editor.bindings.candidate({ x: 10, y: 30 })).toMatchObject({
+      binding: { elementId: a, mode: 'boundary', focus: { x: 0.25, y: 0.75 }, gap: 0 },
+      point: { x: 10, y: 30 },
+    });
+    expect(editor.bindings.candidate({ x: 10, y: 48 })?.binding).toMatchObject({
       elementId: a,
       mode: 'element',
     });
+    expect(editor.bindings.candidate({ x: 22, y: 20 }, { exact: true })?.point).toEqual({
+      x: 22,
+      y: 20,
+    });
     expect(editor.bindings.candidate({ x: 120, y: 300 })).toBeUndefined();
+
+    editor.bindings.configure({ defaultMode: 'element' });
+    expect(editor.bindings.candidate({ x: 10, y: 30 })?.binding.mode).toBe('element');
 
     editor.bindings.configure({ enabled: false });
     expect(editor.bindings.candidate({ x: 20, y: 20 })).toBeUndefined();
+  });
+
+  test('arrows snap to the corners of rectangles, also rounded and rotated ones', () => {
+    const { editor } = setupEditor();
+    const box = { type: 'core.rectangle', y: 0, w: 100, h: 100 } as const;
+    const sharp = editor.elements.create({ ...box, x: 0, style: { cornerRadius: 0 } });
+    const round = editor.elements.create({ ...box, x: 300, style: { cornerRadius: 20 } });
+    const turned = editor.elements.create({
+      ...box,
+      x: 600,
+      rotation: Math.PI / 2,
+      style: { cornerRadius: 0 },
+    });
+    const { binding, point } = editor.bindings.candidate({ x: 104, y: -3 })!;
+    expect(binding).toMatchObject({ elementId: sharp, mode: 'anchor', anchor: 'ne' });
+    // The gap of 4 leads away from the corner diagonally.
+    expect(point.x).toBeCloseTo(100 + 4 * Math.SQRT1_2);
+    expect(point.y).toBeCloseTo(-4 * Math.SQRT1_2);
+
+    const corner = editor.bindings.anchors(round).find(({ id }) => id === 'se')!.point;
+    expect(Math.hypot(corner.x - 380, corner.y - 80)).toBeCloseTo(20);
+    const rotated = editor.bindings.anchors(turned).find(({ id }) => id === 'nw')!.point;
+    expect(rotated.x).toBeCloseTo(700);
+    expect(rotated.y).toBeCloseTo(0);
   });
 
   test('stale connectors are reported and repaired', () => {

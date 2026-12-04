@@ -2,6 +2,7 @@ import {
   expandOrientedBox,
   type Box,
   type OrientedBox,
+  type Point,
   type SelectionHandle,
   type ViewportState,
 } from '@drawback/core';
@@ -28,12 +29,34 @@ export interface SelectionRenderer {
 const SELECTION_COLOR = '#6965db';
 const MARQUEE_FILL = 'rgb(105 101 219 / 8%)';
 /** Excalidraw's line points: ring, fill, middle dot and hover halo. */
-const POINT_STROKE = '#5e5ad8';
+export const POINT_STROKE = '#5e5ad8';
 const POINT_FILL = 'rgb(255 255 255 / 90%)';
 const MIDPOINT_FILL = 'rgb(177 151 252 / 70%)';
 const HOVER_FILL = 'rgb(105 101 219 / 40%)';
 /** Drawn knobs are a little smaller than their hit area (`handleSize`). */
 const KNOB_RATIO = 0.8;
+
+/** A round point of a line (`size` in world units), with a halo while hovered. */
+export function drawPoint(
+  context: CanvasRenderingContext2D,
+  { x, y }: Point,
+  size: number,
+  pixel: number,
+  hovered: boolean,
+  fill = POINT_FILL,
+): void {
+  if (hovered) {
+    context.beginPath();
+    context.arc(x, y, size, 0, Math.PI * 2);
+    context.fillStyle = HOVER_FILL;
+    context.fill();
+  }
+
+  context.beginPath();
+  context.arc(x, y, (size * KNOB_RATIO) / 2 + pixel, 0, Math.PI * 2);
+  context.fillStyle = fill;
+  context.fill();
+}
 
 function traceBox(context: CanvasRenderingContext2D, box: OrientedBox): void {
   const [first, ...rest] = box.corners;
@@ -91,30 +114,19 @@ export const defaultSelectionRenderer: SelectionRenderer = Object.freeze({
           continue;
         }
 
-        context.beginPath();
-
         if (handle.kind === 'point' || handle.kind === 'midpoint') {
-          if (handle.id === model.hoveredHandle) {
-            context.arc(
-              handle.position.x,
-              handle.position.y,
-              model.handleSize * pixel,
-              0,
-              Math.PI * 2,
-            );
-            context.fillStyle = HOVER_FILL;
-            context.fill();
-            context.beginPath();
-          }
-
-          context.arc(handle.position.x, handle.position.y, size / 2 + pixel, 0, Math.PI * 2);
-          context.fillStyle =
+          drawPoint(
+            context,
+            handle.position,
+            model.handleSize * pixel,
+            pixel,
+            handle.id === model.hoveredHandle,
             handle.selected === true
               ? SELECTION_COLOR
               : handle.kind === 'midpoint'
                 ? MIDPOINT_FILL
-                : POINT_FILL;
-          context.fill();
+                : POINT_FILL,
+          );
 
           if (handle.kind === 'point') {
             context.strokeStyle = POINT_STROKE;
@@ -124,6 +136,8 @@ export const defaultSelectionRenderer: SelectionRenderer = Object.freeze({
 
           continue;
         }
+
+        context.beginPath();
 
         if (handle.kind === 'rotate') {
           context.arc(handle.position.x, handle.position.y, size / 2, 0, Math.PI * 2);

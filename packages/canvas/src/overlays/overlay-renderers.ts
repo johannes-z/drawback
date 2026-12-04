@@ -10,6 +10,7 @@ import {
 } from '@drawback/core';
 
 import { createPath2D } from '../renderer.js';
+import { POINT_STROKE, drawPoint } from '../selection-renderer.js';
 
 export interface OverlayRenderContext {
   readonly editor: AnyEditor;
@@ -469,13 +470,15 @@ function pointOf(value: JsonValue | undefined): Point | undefined {
   return typeof x === 'number' && typeof y === 'number' ? { x, y } : undefined;
 }
 
-const BINDING_COLOR = '#4a6ee0';
+const BINDING_BAND_COLOR = 'rgb(134 142 150 / 25%)';
+/** Covers everything outside a target, so the band can be clipped to it. */
+const FAR = 1e6;
 
-/** Highlights the binding target's outline, its anchors and the focus point. */
+/** Shows the band around the target where ends attach to its border, and its anchors. */
 export const bindingCandidateOverlayRenderer = defineOverlayRenderer('core.binding-candidate', {
   draw(context, overlay, renderContext) {
     const editor = renderContext.editor;
-    const zoom = renderContext.viewport.zoom;
+    const pixel = 1 / renderContext.viewport.zoom;
     const id =
       typeof overlay.data.elementId === 'string'
         ? (overlay.data.elementId as ElementId)
@@ -487,17 +490,25 @@ export const bindingCandidateOverlayRenderer = defineOverlayRenderer('core.bindi
     }
 
     const { shape, matrix } = editor.elements.geometryFor(target);
+    const path = createPath2D(shape);
+    const outside = new Path2D();
+    outside.rect(-FAR, -FAR, 2 * FAR, 2 * FAR);
+    outside.addPath(path);
     context.save();
-    context.strokeStyle = BINDING_COLOR;
-    context.fillStyle = BINDING_COLOR;
-    context.lineWidth = 2 / zoom;
     context.save();
     context.transform(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f);
-    context.globalAlpha = 0.6;
-    context.stroke(createPath2D(shape));
+    context.clip(outside, 'evenodd');
+    context.strokeStyle = BINDING_BAND_COLOR;
+    context.lineJoin = 'round';
+    // Half of the line lies inside the target and is clipped.
+    context.lineWidth = 2 * editor.bindings.options().distance * pixel;
+    context.stroke(path);
     context.restore();
     const active = typeof overlay.data.anchor === 'string' ? overlay.data.anchor : undefined;
     const anchors = Array.isArray(overlay.data.anchors) ? overlay.data.anchors : [];
+    const size = editor.selection.options().handleSize * pixel;
+    context.strokeStyle = POINT_STROKE;
+    context.lineWidth = pixel;
 
     for (const entry of anchors) {
       const point = pointOf(entry);
@@ -508,20 +519,8 @@ export const bindingCandidateOverlayRenderer = defineOverlayRenderer('core.bindi
 
       const anchorId =
         entry !== null && typeof entry === 'object' && !Array.isArray(entry) ? entry.id : undefined;
-      context.beginPath();
-      context.arc(point.x, point.y, 4 / zoom, 0, Math.PI * 2);
-      context.fillStyle = anchorId === active ? BINDING_COLOR : '#ffffff';
-      context.fill();
+      drawPoint(context, point, size, pixel, anchorId !== undefined && anchorId === active);
       context.stroke();
-    }
-
-    const focus = pointOf(overlay.data.point);
-
-    if (focus !== undefined) {
-      context.beginPath();
-      context.arc(focus.x, focus.y, 3 / zoom, 0, Math.PI * 2);
-      context.fillStyle = BINDING_COLOR;
-      context.fill();
     }
 
     context.restore();

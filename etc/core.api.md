@@ -566,6 +566,7 @@ export interface BindingCandidate {
 export interface BindingCandidateOptions {
     // (undocumented)
     readonly connectorId?: ElementId;
+    readonly exact?: boolean;
     // (undocumented)
     readonly exclude?: readonly ElementId[];
     // (undocumented)
@@ -597,8 +598,7 @@ export type BindingMode = 'element' | 'boundary' | 'anchor';
 export interface BindingOptions {
     // (undocumented)
     readonly defaultGap: number;
-    // (undocumented)
-    readonly defaultMode: 'element' | 'boundary';
+    readonly defaultMode: 'inside' | 'element' | 'boundary';
     readonly disableModifier: 'mod' | 'alt' | 'shift' | 'none';
     readonly distance: number;
     // (undocumented)
@@ -1964,6 +1964,7 @@ export interface ElementAnchor {
     readonly direction?: Point;
     // (undocumented)
     readonly id: string;
+    readonly snap?: boolean;
     // (undocumented)
     readonly x: number;
     // (undocumented)

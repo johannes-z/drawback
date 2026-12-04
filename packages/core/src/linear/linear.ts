@@ -1,4 +1,9 @@
-import { bindingDisabled, showBindingCandidate } from '../bindings/overlay.js';
+import { pinSharedEnds } from '../bindings/derive.js';
+import {
+  bindingDisabled,
+  gestureBindingOptions,
+  showBindingCandidate,
+} from '../bindings/overlay.js';
 import type { Binding, ConnectorEnd } from '../bindings/types.js';
 import type { EditingHost, EditorSlice } from '../editing-host.js';
 import type { ElementUpdate, TransactionOptions } from '../editor.js';
@@ -418,10 +423,13 @@ export class LinearController {
 
     const last = base.length - 1;
     const connector = editor.elements.definitionOf(element.type)?.connector;
-    const candidateOptions = {
-      connectorId: element.id,
-      ...(elbowed ? { modes: ['anchor', 'boundary'] as const } : {}),
-    };
+    const candidateAt = (tip: Point, { modifiers }: ToolPointerEvent) =>
+      bindingDisabled(editor, modifiers)
+        ? undefined
+        : editor.bindings.candidate(tip, {
+            connectorId: element.id,
+            ...gestureBindingOptions(elbowed, modifiers),
+          });
     const draggedEnd: ConnectorEnd | undefined =
       connector === undefined || indices.length !== 1
         ? undefined
@@ -470,8 +478,7 @@ export class LinearController {
           tip !== undefined &&
           draggedEnd !== undefined &&
           connector !== undefined &&
-          !bindingDisabled(editor, event.modifiers) &&
-          editor.bindings.candidate(tip, candidateOptions) !== undefined;
+          candidateAt(tip, event) !== undefined;
 
         if (tip !== undefined && point !== undefined && !bound) {
           const snap = editor.snapping.snapPoint(tip, {
@@ -495,9 +502,7 @@ export class LinearController {
 
       if (draggedEnd !== undefined && connector !== undefined) {
         const tip = moved[draggedEnd === 'start' ? 0 : last] ?? event.world;
-        const candidate = bindingDisabled(editor, event.modifiers)
-          ? undefined
-          : editor.bindings.candidate(tip, candidateOptions);
+        const candidate = candidateAt(tip, event);
         showBindingCandidate(editor, candidate);
         patch = this.#withBinding(element, patch, draggedEnd, candidate?.binding ?? null);
       }
@@ -566,10 +571,12 @@ export class LinearController {
     }
 
     const next = { ...element, ...patch } as ElementRecord;
-    const bound = {
-      ...patch,
-      ...connector.withBindings(next, { [end]: binding }),
-    };
+    const ends = pinSharedEnds(
+      (id) => editor.elements.get(id),
+      { ...connector.endpoints(next), [end]: binding },
+      linearWorldPoints(next),
+    );
+    const bound = { ...patch, ...connector.withBindings(next, ends) };
     const snapped =
       binding === null ? undefined : editor.bindings.derive({ ...next, ...bound } as ElementRecord);
     return snapped === undefined ? bound : { ...bound, ...snapped };
