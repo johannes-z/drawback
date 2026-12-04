@@ -587,6 +587,7 @@ export {
   type IoExportEvent,
   type IoImportEvent,
 } from './io/io.js';
+export { convertExcalidraw } from './io/excalidraw.js';
 export * from './grid/index.js';
 export { type GridApi, type GridChangeEvent, type GridPatch } from './grid/grid.js';
 export {

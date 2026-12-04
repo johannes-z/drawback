@@ -226,8 +226,13 @@ describe('bundles', () => {
     const { editor } = setupEditor();
     const { asset } = scene(editor);
     const missing = editor.assets.register({ src: 'https://cdn.example.com/missing.png' });
+    const page = editor.assets.register({ src: 'https://cdn.example.com/login.png' });
     const { bundle, unembedded } = await editor.io.exportBundle({
       fetchAsset: async (record: AssetRecord) => {
+        if (record.id === page) {
+          return new Blob(['<!doctype html><p>Sign in']) as never;
+        }
+
         if (record.id === missing) {
           throw new Error('HTTP 404');
         }
@@ -237,7 +242,10 @@ describe('bundles', () => {
     });
     expect(Object.keys(bundle.assets)).toEqual([asset]);
     expect(bundle.assets[asset]).toMatchObject({ bytes: 64 });
-    expect(unembedded).toEqual([{ id: missing, reason: 'HTTP 404' }]);
+    expect(unembedded).toEqual([
+      { id: missing, reason: 'HTTP 404' },
+      { id: page, reason: 'The file is not a supported image.' },
+    ]);
     expect(JSON.stringify(bundle.file)).not.toContain('data:');
   });
 

@@ -1321,6 +1321,9 @@ export interface ContentBoundsOptions {
     readonly includeHidden?: boolean;
 }
 
+// @public
+export function convertExcalidraw(value: unknown): unknown;
+
 // @public (undocumented)
 export const CORE_CAPABILITIES: readonly (readonly [string, readonly CapabilityTarget[]])[];
 

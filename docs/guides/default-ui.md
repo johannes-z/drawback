@@ -51,9 +51,9 @@ The context menu follows Excalidraw's layout. On an element: cut / copy / paste,
 
 Links are edited in a popover above the single selected element (`LinkEditor`, hidden with `linkEditor`). When the element has a link it shows the URL (click to open), an edit button and a remove button; Mod+K, "Edit link…" in the context menu and the link button in the properties actions switch it to an input (command `ui.link.edit`). Enter or clicking away saves, Escape cancels, and an empty input removes the link. "Scroll back to content" appears when no content is visible and centers it at 100% zoom.
 
-Main menu item ids are `open`, `save`, `saveBundle`, `exportImage`, `canvas`, `shortcuts`, `theme-light`, `theme-dark`, `theme-system` and `reset`.
+Main menu item ids are `open`, `save`, `exportImage`, `canvas`, `shortcuts`, `theme-light`, `theme-dark`, `theme-system` and `reset`.
 
-View mode (Alt+R) hides drawing tools, properties and undo/redo; zen mode (Alt+Z) leaves only the toolbar and an exit button. `?` opens the shortcut reference.
+View mode (Alt+R) hides the toolbar, properties and undo/redo and switches to the hand tool; leaving it brings back the previous tool. Zen mode (Alt+Z) leaves only the toolbar's icons, the zoom level and an exit button. The menu saves `.drawback` files with their images embedded and opens them, older `.json` files and `.excalidraw` files. `?` opens the shortcut reference.
 
 ## Replacing and extending
 

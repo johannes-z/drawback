@@ -207,8 +207,9 @@ export const de: { readonly [Key in MessageKey]: string } = {
   'menu.open': 'Öffnen…',
   'menu.save': 'In Datei speichern',
   'menu.exportImage': 'Bild exportieren…',
-  'menu.exportBundle': 'Mit Bildern speichern',
   'menu.reset': 'Leinwand zurücksetzen',
+  'menu.openConfirm':
+    '„{name}“ zu öffnen ersetzt den gesamten Inhalt der aktuellen Zeichnung. Fortfahren?',
   'menu.resetConfirm': 'Die gesamte Leinwand wird geleert. Fortfahren?',
   'menu.shortcuts': 'Tastenkürzel',
   'menu.canvas': 'Leinwand-Einstellungen',

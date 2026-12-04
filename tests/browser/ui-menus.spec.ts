@@ -239,23 +239,58 @@ test('export dialog downloads PNG and SVG', async ({ page }) => {
 });
 
 test('save and open a document file', async ({ page }) => {
-  await createElement(page, { type: 'core.rectangle', x: 300, y: 200, w: 120, h: 80 });
+  await page.evaluate(async () => {
+    const editor = window.__defaultEditor!.editor;
+    const assetId = await editor.assets.addUrl(
+      new URL('/samples/quadrants.png', location.href).href,
+    );
+    editor.elements.create({
+      type: 'core.image',
+      x: 300,
+      y: 200,
+      w: 64,
+      h: 64,
+      props: { assetId, naturalWidth: 64, naturalHeight: 64 },
+    } as never);
+  });
   await editorA(page).getByTestId('main-menu').click();
   const [saved] = await Promise.all([
     page.waitForEvent('download'),
     page.getByTestId('menu-item-save').click(),
   ]);
+  expect(saved.suggestedFilename()).toBe('canvas.drawback');
   const json = await readFile((await saved.path()) ?? '');
+  expect(Object.keys(JSON.parse(json.toString()).assets)).toHaveLength(1);
   await page.evaluate(() => {
     const editor = window.__defaultEditor!.editor;
     editor.transform.delete(editor.elements.query().map((element) => element.id));
   });
   await editorA(page)
     .getByTestId('open-file')
-    .setInputFiles({ name: 'canvas.json', mimeType: 'application/json', buffer: json });
+    .setInputFiles({ name: 'canvas.drawback', mimeType: '', buffer: json });
   await expect
     .poll(() => page.evaluate(() => window.__defaultEditor!.editor.elements.query().length))
     .toBe(1);
+  // Opening replaces the drawing, so it asks first.
+  const messages: string[] = [];
+  page.once('dialog', (dialog) => {
+    messages.push(dialog.message());
+    void dialog.dismiss();
+  });
+  const empty = {
+    type: 'excalidraw',
+    elements: [],
+  };
+  await editorA(page)
+    .getByTestId('open-file')
+    .setInputFiles({
+      name: 'other.excalidraw',
+      mimeType: '',
+      buffer: Buffer.from(JSON.stringify(empty)),
+    });
+  await expect.poll(() => messages).toEqual([expect.stringContaining('other.excalidraw')]);
+  expect(await page.evaluate(() => window.__defaultEditor!.editor.elements.query().length)).toBe(1);
+  page.once('dialog', (dialog) => void dialog.accept());
   await editorA(page)
     .getByTestId('open-file')
     .setInputFiles({
@@ -264,6 +299,25 @@ test('save and open a document file', async ({ page }) => {
       buffer: Buffer.from('{"format":"nope"}'),
     });
   await expect(page.getByTestId('ui-error')).toContainText('Could not open the file');
+});
+
+test('opens Excalidraw files', async ({ page }) => {
+  const file = {
+    type: 'excalidraw',
+    elements: [{ id: 'a', type: 'diamond', x: 10, y: 20, width: 100, height: 60 }],
+  };
+  await editorA(page)
+    .getByTestId('open-file')
+    .setInputFiles({
+      name: 'drawing.excalidraw',
+      mimeType: '',
+      buffer: Buffer.from(JSON.stringify(file)),
+    });
+  await expect
+    .poll(() =>
+      page.evaluate(() => window.__defaultEditor!.editor.elements.query().map(({ type }) => type)),
+    )
+    .toEqual(['core.diamond']);
 });
 
 test('shortcut reference lists tools and commands and filters', async ({ page }) => {

@@ -531,8 +531,8 @@ export const en: {
     readonly 'menu.open': 'Open…';
     readonly 'menu.save': 'Save to file';
     readonly 'menu.exportImage': 'Export image…';
-    readonly 'menu.exportBundle': 'Save with images';
     readonly 'menu.reset': 'Reset the canvas';
+    readonly 'menu.openConfirm': 'Opening “{name}” replaces everything in your current drawing. Continue?';
     readonly 'menu.resetConfirm': 'This will clear the whole canvas. Continue?';
     readonly 'menu.shortcuts': 'Keyboard shortcuts';
     readonly 'menu.canvas': 'Canvas settings';

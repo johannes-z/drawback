@@ -633,6 +633,8 @@ export class IoController {
           throw new ValidationError(`bundle limit of ${maxBytes} bytes reached`);
         }
 
+        // Opening the bundle rejects unusable images, so they must not get into it.
+        await this.#host.editor.assets.prepareFile(blob);
         const bytes = new Uint8Array(await blob.arrayBuffer());
         total += bytes.length;
         assets[record.id] = {
