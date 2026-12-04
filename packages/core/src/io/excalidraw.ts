@@ -103,23 +103,19 @@ function shapeStyle(source: Source) {
   };
 }
 
-/** Ends on an outline stay attached; drawback has no attachment inside a shape. */
-function bindingOf(value: unknown, targets: ReadonlySet<string>) {
-  if (
-    !isSource(value) ||
-    value.mode === 'inside' ||
-    typeof value.elementId !== 'string' ||
-    !targets.has(value.elementId)
-  ) {
+/** Ends inside a shape and elbow ends keep their exact point; others aim at the shape. */
+function bindingOf(value: unknown, targets: ReadonlySet<string>, elbowed: boolean) {
+  if (!isSource(value) || typeof value.elementId !== 'string' || !targets.has(value.elementId)) {
     return { binding: null };
   }
 
-  const gap = clamp(number(value.gap, 4), 0, 100);
+  const inside = value.mode === 'inside';
+  const gap = inside ? 0 : clamp(number(value.gap, 4), 0, 100);
   const { elementId } = value;
   const [x, y] = list(value.fixedPoint);
   return {
     binding:
-      typeof x === 'number' && typeof y === 'number'
+      (inside || elbowed) && typeof x === 'number' && typeof y === 'number'
         ? { elementId, mode: 'boundary', focus: { x: clamp(x, 0, 1), y: clamp(y, 0, 1) }, gap }
         : { elementId, mode: 'element', gap },
   };
@@ -250,8 +246,8 @@ function shapeOf(source: Source, files: Source, bindable: ReadonlySet<string>) {
                 points,
                 curved: curved && source.elbowed !== true,
                 elbowed: source.elbowed === true,
-                start: bindingOf(source.startBinding, bindable),
-                end: bindingOf(source.endBinding, bindable),
+                start: bindingOf(source.startBinding, bindable, source.elbowed === true),
+                end: bindingOf(source.endBinding, bindable, source.elbowed === true),
               },
       };
     }

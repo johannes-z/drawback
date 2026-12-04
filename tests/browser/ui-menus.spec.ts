@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { expect, test } from './fixtures.js';
+import { expect, test, type Page } from './fixtures.js';
 import { canvasOrigin, createElement, editorA, elementOf, openEditor } from './ui-helpers.js';
 
 test.beforeEach(async ({ page }) => {
@@ -349,6 +349,98 @@ test('opens Excalidraw files', async ({ page }) => {
       page.evaluate(() => window.__defaultEditor!.editor.elements.query().map(({ type }) => type)),
     )
     .toEqual(['core.diamond']);
+});
+
+/** Opens a drawing with one arrow that ends inside both shapes and one that stops at their edges. */
+async function openAttachedArrows(page: Page): Promise<void> {
+  const shape = { width: 120, height: 100, roughness: 0, fillStyle: 'solid' };
+  const arrow = { type: 'arrow', roughness: 0, endArrowhead: 'arrow' };
+  const end = (elementId: string, mode: string, y: number) => ({
+    elementId,
+    mode,
+    fixedPoint: [0.5, y],
+  });
+  const file = {
+    type: 'excalidraw',
+    elements: [
+      { ...shape, id: 'box', type: 'rectangle', x: 320, y: 200, backgroundColor: '#a5d8ff' },
+      { ...shape, id: 'round', type: 'ellipse', x: 560, y: 200, backgroundColor: '#ffc9c9' },
+      {
+        ...arrow,
+        id: 'inside',
+        x: 380,
+        y: 225,
+        points: [
+          [0, 0],
+          [240, 0],
+        ],
+        startBinding: end('box', 'inside', 0.25),
+        endBinding: end('round', 'inside', 0.25),
+      },
+      {
+        ...arrow,
+        id: 'edge',
+        x: 444,
+        y: 250,
+        points: [
+          [0, 0],
+          [112, 0],
+        ],
+        startBinding: end('box', 'orbit', 0.5),
+        endBinding: end('round', 'orbit', 0.5),
+      },
+    ],
+  };
+  await editorA(page)
+    .getByTestId('open-file')
+    .setInputFiles({
+      name: 'drawing.excalidraw',
+      mimeType: '',
+      buffer: Buffer.from(JSON.stringify(file)),
+    });
+  await expect
+    .poll(() => page.evaluate(() => window.__defaultEditor!.editor.elements.query().length))
+    .toBe(4);
+  await page.evaluate(() => window.__defaultEditor!.editor.viewport.set({ x: 0, y: 0, zoom: 1 }));
+}
+
+test('arrows in opened Excalidraw files follow the shapes they end inside', async ({ page }) => {
+  await openAttachedArrows(page);
+  const ends = (id: string) =>
+    page.evaluate((arrowId) => {
+      const { start, end } = window.__defaultEditor!.editor.bindings.resolve(arrowId as never)!;
+      return [start.x, start.y, end.x, end.y].map(Math.round);
+    }, id);
+  expect(await ends('inside')).toEqual([380, 225, 620, 225]);
+
+  const origin = await canvasOrigin(page);
+  await page.mouse.move(origin.x + 340, origin.y + 280);
+  await page.mouse.down();
+  await page.mouse.move(origin.x + 340, origin.y + 330, { steps: 4 });
+  await page.mouse.move(origin.x + 340, origin.y + 380, { steps: 4 });
+  await page.mouse.up();
+
+  await expect.poll(() => ends('inside')).toEqual([380, 325, 620, 225]);
+  // The other arrow still starts outside the box, which now spans 320–440 × 300–400.
+  const [x = 0, y = 0] = await ends('edge');
+  expect(x > 440 || y < 300).toBe(true);
+
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(() => ends('inside')).toEqual([380, 225, 620, 225]);
+});
+
+test('matches the attached arrows visual baselines', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'chromium', 'Baselines are recorded in Chromium.');
+  await openAttachedArrows(page);
+  const origin = await canvasOrigin(page);
+  // Only the drawing: the surrounding UI depends on the system's fonts.
+  const clip = { x: origin.x + 300, y: origin.y + 180, width: 400, height: 240 };
+  await page.mouse.move(0, 0);
+  await expect(page).toHaveScreenshot('attached-arrows-opened.png', { clip });
+  await page.evaluate(() =>
+    window.__defaultEditor!.editor.elements.update('box' as never, { y: 300 }),
+  );
+  await expect(page).toHaveScreenshot('attached-arrows-moved.png', { clip });
 });
 
 test('shortcut reference lists tools and commands and filters', async ({ page }) => {

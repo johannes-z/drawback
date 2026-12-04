@@ -88,9 +88,8 @@ describe('Excalidraw files', () => {
     });
   });
 
-  test('keeps lines in place, closes polygons and attaches arrows at outlines only', async () => {
+  test('keeps lines in place, closes polygons and converts arrowheads', async () => {
     const path = { width: 100, height: 100, x: 200, y: 0 };
-    const end = (mode: string) => ({ elementId: 'box', mode, fixedPoint: [1.02, 0.5] });
     const editor = await open([
       rect('box'),
       rect('turned', {
@@ -113,20 +112,16 @@ describe('Excalidraw files', () => {
           [0, 0],
         ],
       }),
-      ...['orbit', 'inside'].map((mode) =>
-        rect(mode, {
-          ...path,
-          type: 'arrow',
-          startBinding: end(mode),
-          endBinding: null,
-          startArrowhead: null,
-          endArrowhead: 'triangle_outline',
-          points: [
-            [0, 0],
-            [100, 100],
-          ],
-        }),
-      ),
+      rect('arrow', {
+        ...path,
+        type: 'arrow',
+        startArrowhead: null,
+        endArrowhead: 'triangle_outline',
+        points: [
+          [0, 0],
+          [100, 100],
+        ],
+      }),
     ]);
     const of = (id: string) => editor.elements.get(id as never) as ElementRecord;
     const [start] = linearWorldPoints(of('turned'));
@@ -135,11 +130,74 @@ describe('Excalidraw files', () => {
     expect(start?.y).toBeCloseTo(0);
     expect(of('polygon').props).toMatchObject({ closed: true });
     expect(linearWorldPoints(of('polygon'))).toHaveLength(3);
-    expect(editor.bindings.get('orbit' as never).start?.elementId as string).toBe('box');
-    expect(editor.bindings.get('inside' as never).start).toBeNull();
-    expect(of('orbit').style).toMatchObject({
+    expect(of('arrow').style).toMatchObject({
       startArrowhead: 'none',
       endArrowhead: 'triangle-outline',
+    });
+  });
+
+  describe('arrows attached to a shape', () => {
+    const arrow = (x: number, y: number, binding: object, extra: object = {}) =>
+      rect('arrow', {
+        type: 'arrow',
+        x,
+        y,
+        startBinding: { elementId: 'box', ...binding },
+        endBinding: null,
+        points: [
+          [0, 0],
+          [300, 0],
+        ],
+        ...extra,
+      });
+    const ends = (editor: Awaited<ReturnType<typeof open>>) => {
+      const points = linearWorldPoints(editor.elements.get('arrow' as never) as ElementRecord);
+      return [points[0], points.at(-1)].map((point) => ({
+        x: Math.round(point?.x ?? NaN),
+        y: Math.round(point?.y ?? NaN),
+      }));
+    };
+
+    for (const elbowed of [false, true]) {
+      test(`keeps ${elbowed ? 'elbow' : 'straight'} ends at their point inside it`, async () => {
+        const editor = await open([
+          rect('box'),
+          arrow(75, 30, { mode: 'inside', fixedPoint: [0.75, 0.5] }, { elbowed }),
+        ]);
+        expect(ends(editor)).toEqual([
+          { x: 75, y: 30 },
+          { x: 375, y: 30 },
+        ]);
+
+        editor.elements.update('box' as never, { x: 20, y: 100 });
+        expect(ends(editor)).toEqual([
+          { x: 95, y: 130 },
+          { x: 375, y: 30 },
+        ]);
+
+        editor.elements.update('box' as never, { w: 200 });
+        expect(ends(editor)[0]).toEqual({ x: 170, y: 130 });
+      });
+    }
+
+    test('keeps ends inside a rotated shape in place', async () => {
+      // A quarter turn around (50, 30) puts the local point (75, 30) at (50, 55).
+      const editor = await open([
+        rect('box', { angle: Math.PI / 2 }),
+        arrow(50, 55, { mode: 'inside', fixedPoint: [0.75, 0.5] }),
+      ]);
+      expect(editor.bindings.stale()).toEqual([]);
+      editor.elements.update('box' as never, { x: 10 });
+      expect(ends(editor)[0]).toEqual({ x: 60, y: 55 });
+    });
+
+    test('keeps ends at the edge outside when they aim at a point inside', async () => {
+      const editor = await open([
+        rect('box'),
+        arrow(104, 30, { mode: 'orbit', fixedPoint: [0.6, 0.5] }),
+      ]);
+      editor.elements.update('box' as never, { x: 20 });
+      expect(ends(editor)[0]).toEqual({ x: 124, y: 30 });
     });
   });
 
