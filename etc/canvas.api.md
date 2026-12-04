@@ -12,6 +12,7 @@ import { AssetLoader } from '@drawback/core';
 import { AssetState } from '@drawback/core';
 import { Box } from '@drawback/core';
 import { ClipboardPayload } from '@drawback/core';
+import { detectPlatform } from '@drawback/core';
 import { Editor } from '@drawback/core';
 import { ElementDefinition } from '@drawback/core';
 import { ElementGeometryResult } from '@drawback/core';
@@ -28,7 +29,6 @@ import { LayerApi } from '@drawback/core';
 import { LayerId } from '@drawback/core';
 import { OrientedBox } from '@drawback/core';
 import { Overlay } from '@drawback/core';
-import { Platform } from '@drawback/core';
 import { Point } from '@drawback/core';
 import { SelectionHandle } from '@drawback/core';
 import { Shape } from '@drawback/core';
@@ -218,8 +218,7 @@ export function defineOverlayRenderer(kind: string, definition: OverlayRendererD
 // @public (undocumented)
 export function defineRenderer<Record extends ElementRecord = ElementRecord>(type: string, definition: RendererDefinition<Record>): CanvasRenderer;
 
-// @public (undocumented)
-export function detectPlatform(): Platform;
+export { detectPlatform }
 
 // @public (undocumented)
 export interface DrawableImage {

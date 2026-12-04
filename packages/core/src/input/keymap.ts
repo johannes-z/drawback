@@ -68,6 +68,18 @@ export function codeToKey(code: string): string | undefined {
       return ']';
     case 'Quote':
       return "'";
+    case 'Semicolon':
+      return ';';
+    case 'Comma':
+      return ',';
+    case 'Period':
+      return '.';
+    case 'Slash':
+      return '/';
+    case 'Backslash':
+      return '\\';
+    case 'Backquote':
+      return '`';
     default:
       return undefined;
   }

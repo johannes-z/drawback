@@ -1397,6 +1397,8 @@
     inset: 0;
     z-index: 40;
     display: grid;
+    /* A definite row, so the dialog's max-height applies and its body scrolls. */
+    grid-template-rows: minmax(0, 1fr);
     place-items: center;
     padding: var(--db-space-4);
     background: var(--db-color-backdrop);
@@ -1416,6 +1418,11 @@
   .db-editor .db-dialog-body {
     overflow: auto;
     min-height: 0;
+  }
+
+  /* The scrolling body would clip an outer ring. */
+  .db-editor .db-dialog-body .db-search input:focus-visible {
+    outline-offset: -2px;
   }
 
   .db-editor .db-export {
@@ -1439,20 +1446,40 @@
   }
 
   .db-editor .db-shortcuts {
-    columns: 2 240px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+    align-items: start;
     gap: var(--db-space-4);
+    margin-top: var(--db-space-4);
+  }
+
+  .db-editor .db-shortcuts section + section {
+    margin-top: var(--db-space-4);
+  }
+
+  .db-editor .db-shortcuts h3 {
+    margin: 0 0 var(--db-space-2);
+    font-size: 13px;
+    font-weight: 600;
   }
 
   .db-editor .db-shortcuts dl {
-    margin: 0 0 var(--db-space-3);
+    margin: 0;
+    border: 1px solid var(--db-color-border);
+    border-radius: var(--db-radius);
   }
 
   .db-editor .db-shortcut-row {
     display: flex;
+    align-items: center;
     justify-content: space-between;
-    gap: var(--db-space-2);
-    padding: 3px 0;
-    break-inside: avoid;
+    gap: var(--db-space-3);
+    min-height: 34px;
+    padding: 5px var(--db-space-3);
+  }
+
+  .db-editor .db-shortcut-row + .db-shortcut-row {
+    border-top: 1px solid var(--db-color-border);
   }
 
   .db-editor .db-shortcut-row dt {
@@ -1462,10 +1489,27 @@
   .db-editor .db-shortcut-row dd {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     justify-content: flex-end;
-    gap: 3px;
+    gap: 4px;
     margin: 0;
-    max-width: 60%;
+    color: var(--db-color-text-muted);
+    font-size: 12px;
+  }
+
+  .db-editor .db-shortcut-keys {
+    display: flex;
+    gap: 3px;
+  }
+
+  .db-editor .db-shortcuts kbd {
+    min-width: 22px;
+    padding: 3px 6px;
+    border: 0;
+    border-radius: var(--db-radius-small);
+    background: var(--db-color-bar-active);
+    color: var(--db-color-text);
+    text-align: center;
   }
 
   .db-editor .db-minimap {

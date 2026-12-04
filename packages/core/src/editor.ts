@@ -135,6 +135,7 @@ import {
   type PermissionsApi,
   type RecordLookup,
 } from './permissions/permissions.js';
+import { detectPlatform } from './input/platform.js';
 import { ModeController, type ModesApi } from './modes/modes.js';
 import { LayerController, type LayerApi } from './layers/layers.js';
 import { GroupController, type GroupsApi } from './groups/groups.js';
@@ -779,7 +780,9 @@ export class EditorInstance<
       editor: this,
       extensionEditor: this,
       scheduler,
-      platform: options.platform ?? 'other',
+      // Servers have no user whose keyboard matters.
+      platform:
+        options.platform ?? (Reflect.has(globalThis, 'document') ? detectPlatform() : 'other'),
       emit: (name, value) => this.#emitEvent(name, value),
       nextId: () => this.#nextId(),
       report: (error, context) => this.#eventHub.report(error, context),

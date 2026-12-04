@@ -11,6 +11,7 @@ import {
   type RefObject,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { isShownShortcut, keyLabel, shortcutParts } from '../lib/keyboard-layout.js';
 import { useUi } from '../stores/ui-context.js';
 import { Icon } from './icons.js';
 
@@ -49,6 +50,7 @@ export function IconButton({
 }: IconButtonProps): ReactNode {
   const { t } = useUi();
   const keys = (typeof shortcut === 'string' ? [shortcut] : (shortcut ?? []))
+    .filter(isShownShortcut)
     .map((key) => formatShortcut(key))
     .filter((key): key is string => key !== undefined && key !== '');
   const title =
@@ -98,27 +100,29 @@ export function Island({
   );
 }
 
+const isMac = (): boolean =>
+  typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+
+/** The keys of `Mod+Shift+Z` as labelled on the user's platform and keyboard. */
+export function shortcutKeys(shortcut: string): string[] {
+  const mac = isMac();
+  const parts = shortcutParts(shortcut);
+  return parts.map((part) =>
+    part === 'Mod'
+      ? mac
+        ? '⌘'
+        : 'Ctrl'
+      : part === 'Shift' && mac
+        ? '⇧'
+        : part === 'Alt' && mac
+          ? '⌥'
+          : keyLabel(part, parts.includes('Shift')),
+  );
+}
+
 /** Formats `Mod+Shift+Z` for the platform (⌘⇧Z on macOS). */
 export function formatShortcut(shortcut: string | undefined): string | undefined {
-  if (shortcut === undefined) {
-    return undefined;
-  }
-
-  const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
-  return shortcut
-    .split('+')
-    .map((part) =>
-      part === 'Mod'
-        ? mac
-          ? '⌘'
-          : 'Ctrl'
-        : part === 'Shift' && mac
-          ? '⇧'
-          : part === 'Alt' && mac
-            ? '⌥'
-            : part,
-    )
-    .join(mac ? '' : '+');
+  return shortcut === undefined ? undefined : shortcutKeys(shortcut).join(isMac() ? '' : '+');
 }
 
 function focusables(root: HTMLElement): HTMLElement[] {
@@ -276,11 +280,20 @@ export function Popover({
   const positioned = style.visibility !== 'hidden';
 
   useEffect(() => {
-    if (open && positioned) {
-      // Content can mark its preferred first focus (e.g. the active color) with data-autofocus.
-      const preferred = ref.current?.querySelector<HTMLElement>('[data-autofocus]:not(:disabled)');
-      (preferred ?? focusables(ref.current ?? document.body)[0])?.focus();
+    if (!open || !positioned) {
+      return undefined;
     }
+
+    const previous = document.activeElement as HTMLElement | null;
+    // Content can mark its preferred first focus (e.g. the active color) with data-autofocus.
+    const preferred = ref.current?.querySelector<HTMLElement>('[data-autofocus]:not(:disabled)');
+    (preferred ?? focusables(ref.current ?? document.body)[0])?.focus();
+    return () => {
+      // The focused item is gone with the panel; a click elsewhere has already moved the focus.
+      if (document.activeElement === document.body) {
+        previous?.focus({ preventScroll: true });
+      }
+    };
   }, [open, positioned]);
 
   if (!open) {
@@ -385,7 +398,8 @@ export function Dialog({ open, onClose, title, testId, wide, children }: DialogP
     }
 
     const previous = document.activeElement as HTMLElement | null;
-    focusables(ref.current ?? document.body)[0]?.focus();
+    const root = ref.current ?? document.body;
+    (root.querySelector<HTMLElement>('[data-autofocus]') ?? focusables(root)[0])?.focus();
     // Catch Escape outside the dialog too: Safari doesn't focus clicked buttons, downloads blur.
     const onDocumentKey = (event: globalThis.KeyboardEvent): void => {
       if (
@@ -435,8 +449,10 @@ export function Dialog({ open, onClose, title, testId, wide, children }: DialogP
     <Portal>
       <div
         className="db-dialog-backdrop"
-        onPointerDown={(event) => {
+        onMouseDown={(event) => {
           if (event.target === event.currentTarget) {
+            // Else the press would take the focus the closing dialog gives back.
+            event.preventDefault();
             onClose();
           }
         }}

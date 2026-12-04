@@ -28,6 +28,7 @@ import {
   handleRovingKeys,
   type MenuEntry,
 } from '../../components/primitives.js';
+import { isShownShortcut } from '../../lib/keyboard-layout.js';
 import { layerMenuItems } from '../../lib/layers.js';
 import { byOrder, type ContextMenuContext, type ContextMenuItem } from '../../lib/registry.js';
 
@@ -211,7 +212,9 @@ export function builtinContextMenuItems(
 }
 
 function shortcutFor(editor: AnyEditor, item: ContextMenuItem): string | undefined {
-  return item.shortcut ?? formatShortcut(editor.commands.shortcutsFor(item.id)[0]);
+  return (
+    item.shortcut ?? formatShortcut(editor.commands.shortcutsFor(item.id).find(isShownShortcut))
+  );
 }
 
 /** Menu for the current context-menu request (right click on the canvas or a panel row). */

@@ -1208,6 +1208,7 @@ export interface CommandContext {
 export interface CommandDefinition<Args = unknown> {
     // (undocumented)
     canRun?(args: Args, context: CommandContext): boolean;
+    readonly category?: string;
     // (undocumented)
     readonly id: string;
     // (undocumented)
@@ -1218,6 +1219,8 @@ export interface CommandDefinition<Args = unknown> {
 
 // @public (undocumented)
 export interface CommandInfo {
+    // (undocumented)
+    readonly category?: string;
     // (undocumented)
     readonly id: string;
     // (undocumented)
@@ -1514,6 +1517,9 @@ export interface DeleteOperation {
 
 // @public
 export function describeElement(element: ElementRecord, definition: ElementDefinition | undefined): ElementDescription;
+
+// @public
+export function detectPlatform(): Platform;
 
 // @public (undocumented)
 export const diamondElement: ElementDefinition<string, ObjectSchema<    {}, undefined>>;

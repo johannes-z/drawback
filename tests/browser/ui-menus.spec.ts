@@ -272,9 +272,47 @@ test('shortcut reference lists tools and commands and filters', async ({ page })
   const dialog = page.getByTestId('shortcuts-dialog');
   await expect(dialog.getByText('Rectangle', { exact: true })).toBeVisible();
   await expect(dialog.getByText('Undo', { exact: true })).toBeVisible();
+  const size = await dialog.boundingBox();
   await dialog.getByTestId('shortcuts-search').fill('zen');
   await expect(dialog.getByText('Zen mode')).toBeVisible();
   await expect(dialog.getByText('Undo', { exact: true })).toHaveCount(0);
+  expect(await dialog.boundingBox()).toEqual(size);
+  await dialog.getByTestId('shortcuts-search').fill('');
+  await expect(dialog.getByText('Undo', { exact: true })).toBeVisible();
+  expect(await dialog.boundingBox()).toEqual(size);
+});
+
+test('command categories are sections of the shortcut reference', async ({ page }) => {
+  await page.evaluate(() => {
+    const { editor } = window.__defaultEditor!;
+    const commands = [
+      ['app.roll', 'Roll dice', 'Dice', 'Alt+1'],
+      ['app.reroll', 'Reroll', 'Dice', 'Alt+2'],
+      ['app.next', 'Next turn', 'Combat', 'Alt+3'],
+      ['app.ping', 'Ping', undefined, 'Alt+4'],
+    ] as const;
+
+    for (const [id, label, category, shortcut] of commands) {
+      editor.commands.register({
+        id,
+        label,
+        ...(category === undefined ? {} : { category }),
+        run: () => undefined,
+      });
+      editor.input.keymap.bind(shortcut, id);
+    }
+  });
+  await editorA(page).getByTestId('main-menu').click();
+  await page.getByTestId('menu-item-shortcuts').click();
+  const section = (title: string) =>
+    page
+      .getByTestId('shortcuts-dialog')
+      .locator('section')
+      .filter({ has: page.getByRole('heading', { name: title, exact: true }) })
+      .locator('dt');
+  await expect(section('Dice')).toHaveText(['Roll dice', 'Reroll']);
+  await expect(section('Combat')).toHaveText(['Next turn']);
+  await expect(section('Other')).toHaveText(['Ping']);
 });
 
 test('canvas settings in the main menu change grid and background', async ({ page }) => {

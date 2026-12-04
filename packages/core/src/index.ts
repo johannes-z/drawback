@@ -430,6 +430,7 @@ export {
   type ToolsApi,
 } from './tools/tools.js';
 export { createShapeTool } from './tools/builtin.js';
+export { detectPlatform } from './input/platform.js';
 export type {
   CanvasBlurEvent,
   CanvasInputEvent,

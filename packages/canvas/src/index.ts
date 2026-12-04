@@ -17,7 +17,8 @@ export {
   type RendererDefinition,
   type RendererRegistryApi,
 } from './renderer.js';
-export { attachInput, detectPlatform } from './input/dom-input.js';
+export { attachInput } from './input/dom-input.js';
+export { detectPlatform } from '@drawback/core';
 export {
   defaultSelectionRenderer,
   type SelectionRenderModel,

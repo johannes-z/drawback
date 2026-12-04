@@ -383,6 +383,20 @@ export function EditorRoot({
       data-layout={compact ? 'compact' : 'regular'}
       dir={dir}
       data-testid="db-editor"
+      onClick={(event) => {
+        const focused = document.activeElement;
+
+        // Clicked buttons would keep the focus, and with it every shortcut, from the canvas.
+        // Keyboard clicks have no `detail`, so tabbing through the buttons keeps its place.
+        if (
+          event.detail > 0 &&
+          (focused === document.body ||
+            (focused instanceof HTMLButtonElement &&
+              focused.closest('.db-popover, .db-dialog, [role="tree"]') === null))
+        ) {
+          element?.querySelector<HTMLElement>('.drawback-canvas')?.focus({ preventScroll: true });
+        }
+      }}
     >
       {children}
     </div>

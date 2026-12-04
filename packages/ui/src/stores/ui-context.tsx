@@ -19,6 +19,7 @@ import {
 } from '../lib/i18n.js';
 import { createUiRegistry, type UiRegistry } from '../lib/registry.js';
 import { nextOpenPanels, withoutSheets } from '../lib/compact-layout.js';
+import { keyboardLayout, subscribeKeyboardLayout } from '../lib/keyboard-layout.js';
 import { useLatest } from '../hooks/use-latest.js';
 
 export type ThemeSetting = 'light' | 'dark' | 'system';
@@ -210,6 +211,7 @@ export function UiProvider({
       setOpenState(withoutSheets);
     }
   }, [compact]);
+  const keyboard = useSyncExternalStore(subscribeKeyboardLayout, keyboardLayout, () => undefined);
   const value = useMemo<UiContextValue>(
     () => ({
       t,
@@ -245,6 +247,8 @@ export function UiProvider({
       open,
       setOpen,
       contextMenu,
+      // Shortcut labels depend on it: a new value re-renders everything that shows them.
+      keyboard,
     ],
   );
   return <UiContext value={value}>{children}</UiContext>;
