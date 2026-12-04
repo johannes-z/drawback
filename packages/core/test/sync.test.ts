@@ -369,4 +369,19 @@ describe('two-editor synchronization', () => {
     fresh.elements.create({ type: 'core.rectangle', x: 5, y: 5, w: 1, h: 1 });
     expect(fresh.elements.query()).toHaveLength(2);
   });
+
+  test('keeps changes made by load listeners available to changesSince', () => {
+    const editor = createEditor({ idGenerator: idGenerator('load') });
+    const snapshot = editor.document.snapshot();
+    editor.elements.create({ type: 'core.rectangle', x: 0, y: 0, w: 1, h: 1 });
+    let loaded = -1;
+    editor.events.on('document.load', () => {
+      loaded = editor.document.revision;
+      editor.elements.create({ type: 'core.rectangle', x: 5, y: 5, w: 1, h: 1 });
+    });
+    editor.document.load(snapshot);
+
+    expect(editor.sync.changesSince(loaded)).toHaveLength(1);
+    expect(() => editor.sync.changesSince(loaded - 1)).toThrow(RevisionUnavailableError);
+  });
 });

@@ -18,10 +18,10 @@ import { ValidationError, toError } from '../errors.js';
 import type { ElementDefinition } from '../model/elements.js';
 import { asElementId, type ElementId, type LayerId } from '../model/ids.js';
 import { resolveStyle, type ElementStyleDefaults } from '../model/style.js';
-import type { DocumentRecord, ElementRecord, RecordKind } from '../model/types.js';
+import type { DocumentRecord, ElementRecord } from '../model/types.js';
 import { recordKey } from '../model/records.js';
 import { FRAME_TYPE } from '../model/frame.js';
-import type { ChangeOperation, ChangeSet } from '../tx/change-set.js';
+import { operationId, operationKind, type ChangeSet } from '../tx/change-set.js';
 import { LayerOrder } from './order.js';
 import { SpatialIndex } from '../spatial/index.js';
 
@@ -61,14 +61,6 @@ export interface SceneOptions {
 
 function isElementRecord(record: DocumentRecord | undefined): record is ElementRecord {
   return record?.kind === 'element';
-}
-
-function operationKind(operation: ChangeOperation): RecordKind {
-  return operation.op === 'put' ? operation.record.kind : operation.kind;
-}
-
-function operationId(operation: ChangeOperation): string {
-  return operation.op === 'put' ? operation.record.id : operation.id;
 }
 
 /** Fields a local shape may depend on. */

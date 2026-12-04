@@ -1,6 +1,4 @@
 export {
-  CHANGE_SET_FORMAT,
-  CHANGE_SET_FORMAT_VERSION,
   createEditor,
   type AnyEditor,
   type ApplyChangesOptions,
@@ -279,6 +277,8 @@ export {
   type StylePatch,
 } from './model/style.js';
 export {
+  CHANGE_SET_FORMAT,
+  CHANGE_SET_FORMAT_VERSION,
   createChangeSet,
   normalizeChangeSet,
   stripPreviousValues,

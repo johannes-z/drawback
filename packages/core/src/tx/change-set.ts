@@ -221,7 +221,10 @@ function requireString(
   return value;
 }
 
-function normalizeOrigin(value: unknown, budget: JsonCloneBudget): ChangeOrigin {
+export function normalizeOrigin(
+  value: unknown,
+  budget: JsonCloneBudget = createJsonCloneBudget(),
+): ChangeOrigin {
   const origin = cloneJsonObject(value, 'changeSet.origin', budget);
 
   for (const key of Object.keys(origin)) {
@@ -551,4 +554,12 @@ export function stripPreviousValues(changeSet: ChangeSet): ChangeSet {
   });
 
   return createChangeSet(changeSet.id, changeSet.origin, ops, changeSet.previewId);
+}
+
+export function operationKind(operation: ChangeOperation): RecordKind {
+  return operation.op === 'put' ? operation.record.kind : operation.kind;
+}
+
+export function operationId(operation: ChangeOperation): string {
+  return operation.op === 'put' ? operation.record.id : operation.id;
 }
