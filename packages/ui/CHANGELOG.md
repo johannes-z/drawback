@@ -1,5 +1,89 @@
 # @drawback/ui
 
+## 0.5.0
+
+### Minor Changes
+
+- 93d8a0d: New theme tokens. `--db-color-bar-active-hover` is the hover of an active control in the zoom and history bars (the open zoom menu, the pressed minimap toggle); it follows `--db-color-bar-active` and `--db-color-primary` by default. Pressed buttons in those bars, such as the grid toggle, now keep their `--db-color-primary-soft-hover` on hover instead of turning neutral. The minimap's colors are tokens too: `--db-color-minimap-background`, `-minimap-element`, `-minimap-viewport` and `-minimap-viewport-fill`. They default to the surface and primary colors, so hosts that theme those get a matching minimap; the defaults draw as before.
+
+  The help button is a bar like zoom and history (class `db-help`): same height, padding and bar colors, so the bottom row reads as one.
+
+- 6c48b10: Right-clicking a layer row in the layers panel opens a layer menu instead of the canvas menu for the current selection: cut, copy and paste (whole layers; paste puts copied elements into the layer and a copied layer above it), duplicate, lock or unlock, hide or show, and delete layer. Their shortcuts (Mod+X/C/V, Mod+D, Mod+Shift+L, Mod+Shift+H, Delete) show in the menu and work while a layer row has focus, as do those of registered layer items. Context menu items choose their menu with `target: 'canvas' | 'layer'` (default `'canvas'`); layer items get the layer as `context.layer`.
+
+  Layer rows also get a delete button. Deleting removes the layer with its nested layers and all their elements in one undoable step, asks first when the layer is not empty, and is offered only where `core.delete` allows it and at least one layer would remain. Hide the button and menu item with `layers:delete`.
+
+- 345457a: Merge imports take `into`, a layer the file's layers nest inside (and its loose elements go into), and `reuseLayers`, which puts content into the document's layers of the same id instead of adding them again.
+
+  `DefaultEditor` and `MainMenu` take `onOpenFile`, so a host decides what opening a file does; its errors show in the menu's toast. The main menu's Save now uses `DefaultEditor`'s `fileName`.
+
+  The close button on error toasts keeps its icon visible on hover.
+
+- 10e5a81: "Save to file" in the main menu saves `.drawback` files and always includes the images. The separate "Save with images" entry and its `menu.exportBundle` text are gone. Images that could not be opened again are no longer embedded; they keep their URL.
+
+  The main menu also opens drawings from another popular whiteboard app, including their images. Opening a file asks before it replaces the current drawing.
+
+- 721c117: Commands take a `category`: the keyboard shortcuts dialog lists them in a section with that title, so hosts can add as many sections as they need. Host commands without one are listed under "Other".
+
+  The dialog also groups built-in shortcuts into Tools, View and Editor, shows every key separately, focuses the search field when it opens and keeps its size while searching.
+
+- dd994e4: View mode hides the toolbar and switches to the hand tool; leaving it brings back the tool used before. Modes can set their own `tool`.
+
+  Zen mode shows the toolbar and the zoom level without background, shadow and shortcut hints, and a button to leave it.
+
+### Patch Changes
+
+- 6e88361: Bulk edits, large documents, multiplayer previews and PNG exports take less time or no longer freeze the page. The exact repaint after panning a crowded scene is spread over several frames.
+
+  PNG exports contain images at full resolution, and no web worker is used.
+
+- d7c0e90: The properties panel shows "Crop image" only when a single image is selected, instead of disabling it for everything else.
+- 721c117: Shortcuts are shown with the keys of the user's keyboard layout, for example `Ctrl+Ä` instead of `Ctrl+'` on a German keyboard. Shortcuts with `/`, `\`, `;`, `,`, `.` or a backtick also work by physical key, so `Alt+/` can be pressed where `/` needs Shift.
+
+  `Mod++` zooms in on every layout, and `Mod+ArrowUp` and `Mod+ArrowDown` bring the selection forward and send it backward. Shortcuts keep working after clicking buttons, menus and dialogs: the canvas gets the focus back.
+
+  Editors created in a browser detect the platform when `createEditor` gets no `platform`, so Cmd shortcuts work on Macs without setting it.
+
+- a53b66b: The link popover no longer covers the properties and layers panels: it now sits below the editor controls.
+- d43557e: "Reset the canvas" also deletes locked and hidden elements and all layers, leaving one new empty layer. Layers and elements that `core.delete` protects stay.
+- 6990155: Fixes:
+
+  - Duplicating a layer binds copied arrows to the copied shapes and keeps aspect locks.
+  - An internal copy larger than 5 MB can be pasted again.
+  - Commit hooks run once for checked change sets applied while an event is dispatched.
+  - Writes that also change a group or layer reject unknown, non-namespaced style keys.
+  - A lower `presence.configureRemote({ timeout })` applies to peers that are already connected.
+  - HTML views are no longer re-attached on every repaint, so their iframes don't reload and their inputs keep focus.
+  - The link popover stays open when the layout switches between compact and regular.
+  - Layer thumbnails no longer flash a broken image while they update.
+
+  Faster:
+
+  - `document.snapshot()` and `serialize()` are about 4× faster on large documents. `snapshotFor()` no longer builds and discards a full snapshot.
+  - Creating an element no longer re-sorts the whole render order.
+  - Stale-peer checks use a timer when the scheduler supports `delay`, not a callback every frame.
+  - `useCommand` no longer re-checks on every pan or zoom frame.
+  - Setting unchanged canvas options, or a runtime change on one element, no longer repaints the whole scene.
+
+  `ElementQuery.includeRestricted` is deprecated. It never had an effect, because `elements.query` always includes elements hidden by `core.view`.
+
+- b04c9f5: The search field of the keyboard shortcuts dialog stays visible while scrolling.
+- Updated dependencies [d362bef]
+- Updated dependencies [fa368f4]
+- Updated dependencies [6e88361]
+- Updated dependencies [6c48b10]
+- Updated dependencies [9e9ef5a]
+- Updated dependencies [345457a]
+- Updated dependencies [461a44e]
+- Updated dependencies [721c117]
+- Updated dependencies [eedcc6e]
+- Updated dependencies [6990155]
+- Updated dependencies [10e5a81]
+- Updated dependencies [721c117]
+- Updated dependencies [dd994e4]
+  - @drawback/core@0.5.0
+  - @drawback/canvas@0.5.0
+  - @drawback/react@0.5.0
+
 ## 0.4.0
 
 ### Minor Changes
