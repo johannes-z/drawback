@@ -3,6 +3,7 @@ import type { Binding, ConnectorEnd } from '../bindings/types.js';
 import type { EditingHost, EditorSlice } from '../editing-host.js';
 import type { ElementUpdate, TransactionOptions } from '../editor.js';
 import { CapabilityError, NotFoundError, ValidationError } from '../errors.js';
+import { distance } from '../geometry/shapes.js';
 import type { Point } from '../geometry/types.js';
 import type { ToolPointerEvent } from '../input/types.js';
 import type { PointerSession } from '../model/elements.js';
@@ -15,6 +16,7 @@ import {
   elbowFixedSegmentsWorld,
   isArrowElbowed,
   isLinearClosed,
+  isLinearCurved,
   isLinearElement,
   linearUpdateFromWorld,
   linearWorldPoints,
@@ -34,6 +36,7 @@ type HostEditor = EditorSlice<{
   snapping: 'showGuides' | 'snapPoint';
   tools: 'active';
   transact: true;
+  viewport: 'get';
 }>;
 
 export interface LinearOptions {
@@ -102,6 +105,10 @@ const DEFAULT_OPTIONS: LinearOptions = Object.freeze({
   midpointHandles: true,
 });
 const QUANTUM = 0.01;
+/** Screen pixels a straight line needs for a bend handle, so short ones can still be moved. */
+const MIN_BEND_LENGTH = 40;
+/** Screen pixels that keep the resize knobs clear of the points in the corners. */
+const BOX_HANDLE_GAP = 8;
 
 /** Snaps `to` so the segment from `from` is a multiple of `stepDegrees`. */
 export function snapToAngle(from: Point, to: Point, stepDegrees: number): Point {
@@ -116,6 +123,23 @@ export function snapToAngle(from: Point, to: Point, stepDegrees: number): Point 
   return {
     x: from.x + Math.cos(angle) * length,
     y: from.y + Math.sin(angle) * length,
+  };
+}
+
+/** The middle of a segment, on the curve (Catmull-Rom at its center) for curved lines. */
+function segmentMidpoint(element: ElementRecord, points: readonly Point[], index: number): Point {
+  const count = points.length;
+  const at = (position: number): Point =>
+    points[
+      isLinearClosed(element)
+        ? (position + count) % count
+        : Math.max(0, Math.min(count - 1, position))
+    ] as Point;
+  const [before, start, end, after] = [at(index - 1), at(index), at(index + 1), at(index + 2)];
+  const bulge = isLinearCurved(element) && count > 2 ? 1 / 16 : 0;
+  return {
+    x: (start.x + end.x) / 2 + (start.x + end.x - before.x - after.x) * bulge,
+    y: (start.y + end.y) / 2 + (start.y + end.y - before.y - after.y) * bulge,
   };
 }
 
@@ -178,7 +202,10 @@ export class LinearController {
   }
 
   /** Point and midpoint handles; `undefined` keeps the default box handles. */
-  handles(records: readonly ElementRecord[]): readonly SelectionHandle[] | undefined {
+  handles(
+    records: readonly ElementRecord[],
+    boxHandles: (gap: number) => readonly SelectionHandle[],
+  ): readonly SelectionHandle[] | undefined {
     const element = records.length === 1 ? records[0] : undefined;
 
     if (element === undefined || !isLinearElement(element) || !this.#canEdit(element)) {
@@ -190,10 +217,6 @@ export class LinearController {
 
     if (isArrowElbowed(element)) {
       return this.#elbowHandles(element, points);
-    }
-
-    if (!editing && points.length !== 2) {
-      return undefined;
     }
 
     const handles: SelectionHandle[] = points.map((position, index) => ({
@@ -208,24 +231,31 @@ export class LinearController {
       elementId: element.id,
     }));
 
-    if (editing && this.#settings.midpointHandles) {
+    // Like Excalidraw, bent lines only show segment handles in point editing.
+    if (this.#settings.midpointHandles && (editing || points.length === 2)) {
+      const zoom = this.#host.editor.viewport.get().zoom;
       const segments = isLinearClosed(element) ? points.length : points.length - 1;
 
       for (let index = 0; index < segments; index += 1) {
-        const start = points[index];
-        const end = points[(index + 1) % points.length];
+        const start = points[index] as Point;
+        const end = points[(index + 1) % points.length] as Point;
 
-        if (start !== undefined && end !== undefined) {
+        if (editing || distance(start, end) * zoom >= MIN_BEND_LENGTH) {
           handles.push({
             id: `midpoint:${index}`,
             kind: 'midpoint',
             index,
-            position: { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 },
+            position: segmentMidpoint(element, points, index),
             cursor: 'copy',
             elementId: element.id,
           });
         }
       }
+    }
+
+    // Straight lines have no box: their two points already resize and rotate them.
+    if (!editing && points.length > 2) {
+      handles.push(...boxHandles(BOX_HANDLE_GAP));
     }
 
     return handles;
@@ -363,6 +393,8 @@ export class LinearController {
 
     const original = linearWorldPoints(element);
     const inserting = handle.kind === 'midpoint' && !elbowed;
+    // Outside point editing, the middle handle bends a straight line into a curve.
+    const bending = inserting && this.#state?.id !== element.id;
 
     if (elbowed && handle.kind !== 'point') {
       return undefined;
@@ -372,18 +404,12 @@ export class LinearController {
     let indices: readonly number[];
 
     if (inserting) {
-      const start = original[index];
-      const end = original[(index + 1) % original.length];
-
-      if (start === undefined || end === undefined || original.length >= MAX_LINEAR_POINTS) {
+      if (original[index] === undefined || original.length >= MAX_LINEAR_POINTS) {
         return undefined;
       }
 
       base = [...original];
-      base.splice(index + 1, 0, {
-        x: (start.x + end.x) / 2,
-        y: (start.y + end.y) / 2,
-      });
+      base.splice(index + 1, 0, segmentMidpoint(element, original, index));
       indices = [index + 1];
     } else {
       const selected = this.#state?.id === element.id ? this.#state.selectedPoints : [];
@@ -463,6 +489,10 @@ export class LinearController {
       );
       let patch: ElementUpdate = linearUpdateFromWorld(element, moved, QUANTUM);
 
+      if (bending) {
+        patch = { ...patch, props: { ...(patch.props as JsonObject), curved: true } };
+      }
+
       if (draggedEnd !== undefined && connector !== undefined) {
         const tip = moved[draggedEnd === 'start' ? 0 : last] ?? event.world;
         const candidate = bindingDisabled(editor, event.modifiers)
@@ -472,7 +502,8 @@ export class LinearController {
         patch = this.#withBinding(element, patch, draggedEnd, candidate?.binding ?? null);
       }
 
-      if (elbowed) {
+      // Bound ends re-aim when inner points move: preview what the commit will derive.
+      if (elbowed || draggedEnd === undefined) {
         const routed = editor.bindings.derive({
           ...element,
           ...patch,
@@ -494,7 +525,7 @@ export class LinearController {
           update(event);
           // After the final update, which shows the candidate again.
           showBindingCandidate(editor, undefined);
-          gesture.commit({ label: inserting ? 'Add point' : 'Move points' });
+          gesture.commit({ label: bending ? 'Bend' : inserting ? 'Add point' : 'Move points' });
           return;
         }
 

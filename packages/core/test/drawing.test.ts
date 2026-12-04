@@ -147,8 +147,11 @@ describe('point editing', () => {
     editor.events.on('linear.edit', (event) => events.push(event));
 
     editor.selection.set([line]);
-    expect(editor.selection.handles().some((handle) => handle.kind === 'point')).toBe(false);
-    key(editor, 'Enter');
+    const resting = editor.selection.handles().map((handle) => handle.id);
+    expect(resting.slice(0, 3)).toEqual(['point:0', 'point:1', 'point:2']);
+    expect(resting).toContain('se');
+    expect(resting).not.toContain('midpoint:0');
+    key(editor, 'Enter', { mod: true });
     expect(editor.linear.editing()).toEqual({ id: line, selectedPoints: [] });
     expect(editor.selection.handles().map((handle) => handle.id)).toEqual([
       'point:0',
@@ -185,6 +188,94 @@ describe('point editing', () => {
 
     editor.history.undo();
     expect(linearWorldPoints(editor.elements.get(line) as ElementRecord)).toHaveLength(3);
+  });
+
+  test('the middle handle of a selected straight arrow bends it, and the bend stays draggable', () => {
+    const { editor } = setupEditor();
+    const pointer = new Pointer(editor);
+    const straight = (length: number) =>
+      editor.elements.create({
+        type: 'core.arrow',
+        x: 0,
+        y: 300,
+        w: length,
+        h: 0,
+        props: {
+          points: [
+            [0, 0],
+            [length, 0],
+          ],
+        },
+      });
+    const arrow = straight(200);
+    const points = () => worldPoints(editor.elements.get(arrow) as ElementRecord);
+    editor.selection.set([arrow]);
+
+    pointer.move(100, 300);
+    expect(editor.input.hoveredHandle()).toBe('midpoint:0');
+    pointer.drag([100, 300], [100, 360]);
+    expect(points()).toEqual([
+      [0, 300],
+      [100, 360],
+      [200, 300],
+    ]);
+    expect(editor.elements.get(arrow)?.props).toMatchObject({ curved: true });
+    expect(editor.linear.editing()).toBeUndefined();
+
+    pointer.wait(1_000);
+    pointer.drag([100, 360], [120, 250]);
+    expect(points()[1]).toEqual([120, 250]);
+
+    // Point editing (Mod+Enter) adds more bends, grabbed on the curve.
+    expect(editor.selection.handles().some((handle) => handle.kind === 'midpoint')).toBe(false);
+    key(editor, 'Enter', { mod: true });
+    pointer.wait(1_000);
+    const grab = editor.selection.handles().find((handle) => handle.id === 'midpoint:0')!.position;
+    expect(editor.elements.hitTest(grab, { tolerance: 0.5 })).toContain(arrow);
+    pointer.drag([grab.x, grab.y], [40, 380]);
+    expect(points()).toHaveLength(4);
+    expect(points()[1]).toEqual([40, 380]);
+
+    editor.history.undo();
+    editor.history.undo();
+    editor.history.undo();
+    expect(points()).toHaveLength(2);
+    expect(editor.elements.get(arrow)?.props).toMatchObject({ curved: false });
+
+    editor.selection.set([straight(30)]);
+    expect(editor.selection.handles().some((handle) => handle.kind === 'midpoint')).toBe(false);
+  });
+
+  test('a bound arrow follows its target the same way while bending and after', () => {
+    const { editor } = setupEditor();
+    const pointer = new Pointer(editor);
+    const target = editor.elements.create({ type: 'core.rectangle', x: 300, y: 0, w: 100, h: 100 });
+    const arrow = editor.elements.create({
+      type: 'core.arrow',
+      x: 0,
+      y: 50,
+      w: 290,
+      h: 0,
+      props: {
+        points: [
+          [0, 0],
+          [290, 0],
+        ],
+      },
+    });
+    editor.bindings.bind(arrow, 'end', { elementId: target, mode: 'element', gap: 4 });
+    editor.selection.set([arrow]);
+    const middle = editor.selection
+      .handles()
+      .find((handle) => handle.kind === 'midpoint')!.position;
+
+    pointer.down(middle.x, middle.y);
+    pointer.move(middle.x, middle.y + 100);
+    pointer.move(middle.x, middle.y + 200);
+    const preview = worldPoints(editor.interactions.effective(arrow) as ElementRecord);
+    pointer.up(middle.x, middle.y + 200);
+    expect(editor.bindings.get(arrow).end?.elementId).toBe(target);
+    expect(worldPoints(editor.elements.get(arrow) as ElementRecord)).toEqual(preview);
   });
 
   test('selected points nudge with arrow keys and delete with Delete', () => {

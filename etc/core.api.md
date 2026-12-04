@@ -1790,6 +1790,8 @@ export interface EditorEventMap {
     // (undocumented)
     'group.change': GroupChangeEvent;
     // (undocumented)
+    'handle.hover': HandleHoverEvent;
+    // (undocumented)
     'history.change': HistoryChangeEvent;
     // (undocumented)
     'history.conflict': HistoryConflictEvent;
@@ -3035,6 +3037,11 @@ export interface GroupTreeNode {
     readonly group: GroupRecord;
 }
 
+// @public (undocumented)
+export interface HandleHoverEvent {
+    readonly id: string | undefined;
+}
+
 // @public
 export function headingFromBox(point: Point, box: Box): ElbowHeading;
 
@@ -3342,6 +3349,7 @@ export interface InputApi {
     dispatch(event: CanvasInputEvent): InputDispatchResult;
     // (undocumented)
     enabled(): InputEnabledOptions;
+    hoveredHandle(): string | undefined;
     // (undocumented)
     isSpacePressed(): boolean;
     // (undocumented)

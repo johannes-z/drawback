@@ -2,6 +2,8 @@ import {
   boxIntersects,
   expandBox,
   isFrame,
+  linearWorldPoints,
+  isLinearElement,
   type Box,
   type Editor,
   type ElementDefinition,
@@ -516,6 +518,19 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
 
   const reportedOverlayKinds = new Set<string>();
 
+  /** A single straight line: its point handles show the selection, unless it can't be edited. */
+  const isStraightSelection = (): boolean => {
+    const [id, ...others] = editor.selection.get();
+    const element =
+      id === undefined || others.length > 0 ? undefined : editor.interactions.effective(id);
+    return (
+      element !== undefined &&
+      isLinearElement(element) &&
+      linearWorldPoints(element).length === 2 &&
+      editor.selection.handles().length > 0
+    );
+  };
+
   const renderSelection = (camera: ViewportState): void => {
     const selectionRenderer =
       options.selectionRenderer === null
@@ -531,12 +546,13 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
     try {
       const interacting = editor.interactions.active() !== undefined;
       selectionRenderer.draw(overlayContext, {
-        outline: editor.selection.outline(),
+        outline: isStraightSelection() ? undefined : editor.selection.outline(),
         outlines: editor.selection.outlines(),
         // Only computed when drawn: they are hidden during gestures and costly for many elements.
         get handles() {
           return showSelection ? editor.selection.handles() : [];
         },
+        hoveredHandle: editor.input.hoveredHandle(),
         marquee: editor.interactions.marquee(),
         handleSize: editor.selection.options().handleSize,
         padding: editor.selection.options().padding,
@@ -1371,6 +1387,12 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
     editor.events.on('viewport.change', () => refresh()),
     editor.events.on('selection.change', () =>
       invalidate({ sceneDirty: false, htmlDirty: true, overlayDirty: true }),
+    ),
+    editor.events.on('linear.edit', () =>
+      invalidate({ sceneDirty: false, htmlDirty: false, overlayDirty: true }),
+    ),
+    editor.events.on('handle.hover', () =>
+      invalidate({ sceneDirty: false, htmlDirty: false, overlayDirty: true }),
     ),
     editor.events.on('tool.change', () =>
       invalidate({ sceneDirty: false, htmlDirty: false, overlayDirty: true }),

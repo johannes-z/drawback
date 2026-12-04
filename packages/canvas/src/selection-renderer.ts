@@ -10,6 +10,8 @@ export interface SelectionRenderModel {
   readonly outline: OrientedBox | undefined;
   readonly outlines: readonly OrientedBox[];
   readonly handles: readonly SelectionHandle[];
+  /** Id of the handle under the mouse or pen. */
+  readonly hoveredHandle?: string | undefined;
   readonly marquee: Box | undefined;
   readonly handleSize: number;
   /** Screen pixels between the shapes and their selection outline (`selection.options().padding`). */
@@ -25,7 +27,11 @@ export interface SelectionRenderer {
 /** Excalidraw's selection lavender. */
 const SELECTION_COLOR = '#6965db';
 const MARQUEE_FILL = 'rgb(105 101 219 / 8%)';
-const MIDPOINT_FILL = 'rgb(105 101 219 / 35%)';
+/** Excalidraw's line points: ring, fill, middle dot and hover halo. */
+const POINT_STROKE = '#5e5ad8';
+const POINT_FILL = 'rgb(255 255 255 / 90%)';
+const MIDPOINT_FILL = 'rgb(177 151 252 / 70%)';
+const HOVER_FILL = 'rgb(105 101 219 / 40%)';
 /** Drawn knobs are a little smaller than their hit area (`handleSize`). */
 const KNOB_RATIO = 0.8;
 
@@ -88,16 +94,34 @@ export const defaultSelectionRenderer: SelectionRenderer = Object.freeze({
         context.beginPath();
 
         if (handle.kind === 'point' || handle.kind === 'midpoint') {
-          const radius = handle.kind === 'point' ? size / 2 + pixel : size / 3;
-          context.arc(handle.position.x, handle.position.y, radius, 0, Math.PI * 2);
+          if (handle.id === model.hoveredHandle) {
+            context.arc(
+              handle.position.x,
+              handle.position.y,
+              model.handleSize * pixel,
+              0,
+              Math.PI * 2,
+            );
+            context.fillStyle = HOVER_FILL;
+            context.fill();
+            context.beginPath();
+          }
+
+          context.arc(handle.position.x, handle.position.y, size / 2 + pixel, 0, Math.PI * 2);
           context.fillStyle =
             handle.selected === true
               ? SELECTION_COLOR
               : handle.kind === 'midpoint'
                 ? MIDPOINT_FILL
-                : '#ffffff';
+                : POINT_FILL;
           context.fill();
-          context.stroke();
+
+          if (handle.kind === 'point') {
+            context.strokeStyle = POINT_STROKE;
+            context.stroke();
+            context.strokeStyle = SELECTION_COLOR;
+          }
+
           continue;
         }
 

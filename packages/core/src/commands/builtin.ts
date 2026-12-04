@@ -704,7 +704,7 @@ export function builtinCommands(): readonly CommandDefinition[] {
     },
     {
       id: 'core.linear.edit',
-      label: 'Edit points',
+      label: 'Edit line or arrow points',
       run: (_args, { editor }) => {
         const id = editor.selection.get()[0];
 
@@ -836,6 +836,7 @@ export function bindDefaultShortcuts(keymap: KeymapApi): void {
     ['Shift+ArrowUp', 'core.nudge', { x: 0, y: -1, large: true }, true],
     ['Shift+ArrowDown', 'core.nudge', { x: 0, y: 1, large: true }, true],
     ['Enter', 'core.text.edit'],
+    ['Mod+Enter', 'core.linear.edit'],
     ["Mod+'", 'core.grid.toggle'],
     ["Mod+Shift+'", 'core.snapping.toggle'],
     ['Alt+S', 'core.snapping.objects.toggle'],

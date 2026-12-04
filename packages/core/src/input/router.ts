@@ -96,6 +96,7 @@ export class InputController {
   #pointerState: PointerState | undefined;
   #currentCursor = 'default';
   #hoverCursor: string | undefined;
+  #hoveredHandle: string | undefined;
   #pinch: PinchState | undefined;
   #gesturePinch: { readonly zoom: number } | undefined;
   #lastClick: ClickRecord | undefined;
@@ -141,6 +142,7 @@ export class InputController {
       settings: () => this.#inputSettings,
       pointer: () => this.#pointerState,
       cursor: () => this.#currentCursor,
+      hoveredHandle: () => this.#hoveredHandle,
       isSpacePressed: () => this.#spaceDown,
     };
   }
@@ -721,6 +723,12 @@ export class InputController {
       this.#host.editor.transform.eligible([hovered.id], 'move').length > 0;
     this.#hoverCursor = handle?.cursor ?? (movable ? 'move' : undefined);
     this.refreshCursor();
+    const hoveredHandle = event.pointerType === 'touch' ? undefined : handle?.id;
+
+    if (hoveredHandle !== this.#hoveredHandle) {
+      this.#hoveredHandle = hoveredHandle;
+      this.#host.emit('handle.hover', { id: hoveredHandle });
+    }
   }
 
   #movePinch(): void {

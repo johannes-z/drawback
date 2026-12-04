@@ -50,7 +50,9 @@ Missing anchors fall back to `element` mode and are reported.
 
 ## Point editing
 
-Double-click a line or arrow (or call `linear.edit(id)`) to edit points: drag points, drag midpoints to insert, Delete removes selected points, Shift snaps to `linear.options().angleStep`. `linear.insertPoint`, `removePoints`, `movePoints`, `setCurved`, `setClosed` and `setArrowType` are available without the UI.
+Drag the middle dot of a selected straight line or arrow to bend it into a curve. Selected lines and arrows with more points show them, and each can be dragged.
+
+Press Ctrl/Cmd+Enter with a line or arrow selected, double-click a line, Ctrl/Cmd+double-click an arrow (or call `linear.edit(id)`) to edit points: drag points, drag midpoints to insert, Delete removes selected points, Shift snaps to `linear.options().angleStep`. `linear.insertPoint`, `removePoints`, `movePoints`, `setCurved`, `setClosed` and `setArrowType` are available without the UI.
 
 New lines are curved by default (`tools.setDefaults('core.line', { props: { curved: false } })` changes that). `linear.setClosed(ids, true)` turns lines with three or more points into fillable polygons; clicking the first point while drawing does the same.
 

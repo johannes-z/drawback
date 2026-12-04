@@ -438,6 +438,7 @@ export type {
   CanvasPointerEvent,
   CanvasWheelEvent,
   CursorChangeEvent,
+  HandleHoverEvent,
   InputApi,
   InputDispatchResult,
   InputEnabledOptions,

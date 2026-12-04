@@ -183,6 +183,38 @@ test('edits arrow points after a Mod+double-click and inserts points from midpoi
   );
 });
 
+test('Mod+Enter shows the segment handles of a bent arrow right away', async ({ page }) => {
+  await activate(page, 'core.arrow');
+  await drag(page, [
+    [100, 300],
+    [300, 300],
+  ]);
+  await activate(page, 'core.select');
+  const [arrow] = await ofType(page, 'core.arrow');
+  await page.evaluate((id) => {
+    const editor = window.__canvasPlayground!.editorA;
+    editor.linear.insertPoint(id as never, 1, { x: 200, y: 200 });
+    editor.selection.set([id as never]);
+  }, arrow?.id);
+  const pixels = () =>
+    page.evaluate(
+      () =>
+        new Promise<string>((done) => {
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() =>
+              done([...document.querySelectorAll('canvas')].map((c) => c.toDataURL()).join()),
+            ),
+          );
+        }),
+    );
+  const resting = await pixels();
+  expect(await pixels()).toBe(resting);
+  await page.keyboard.press('ControlOrMeta+Enter');
+  await expect.poll(pixels).not.toBe(resting);
+  await page.keyboard.press('Escape');
+  await expect.poll(pixels).toBe(resting);
+});
+
 test('binding an arrow end by dragging it clears the target highlight', async ({ page }) => {
   await page.evaluate(() => {
     window.__canvasPlayground?.editorA.transact((transaction) => {

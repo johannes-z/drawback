@@ -719,6 +719,7 @@ export interface SelectionRenderModel {
     readonly handles: readonly SelectionHandle[];
     // (undocumented)
     readonly handleSize: number;
+    readonly hoveredHandle?: string | undefined;
     // (undocumented)
     readonly interacting: boolean;
     // (undocumented)

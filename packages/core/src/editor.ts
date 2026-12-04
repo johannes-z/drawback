@@ -968,8 +968,9 @@ export class EditorInstance<
     ];
     this.images = this.#imagesController.api;
     this.#selectionController.setHandleOverride(
-      (records) =>
-        this.#imagesController.handles(records) ?? this.#linearController.handles(records),
+      (records, boxHandles) =>
+        this.#imagesController.handles(records) ??
+        this.#linearController.handles(records, boxHandles),
     );
     inputController.setPointSessions(
       (handle, down) =>

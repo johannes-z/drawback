@@ -24,7 +24,7 @@ import type {
   InteractionEvent,
   InteractionPreviewEvent,
 } from './interactions/interactions.js';
-import type { CursorChangeEvent, PointerMoveEvent } from './input/types.js';
+import type { CursorChangeEvent, HandleHoverEvent, PointerMoveEvent } from './input/types.js';
 import type { ToolChangeEvent } from './tools/tools.js';
 import type { HistoryChangeEvent, HistoryConflictEvent } from './history/history.js';
 import type { PermissionsChangeEvent } from './permissions/permissions.js';
@@ -165,6 +165,7 @@ export interface EditorEventMap {
   'history.change': HistoryChangeEvent;
   'history.conflict': HistoryConflictEvent;
   'cursor.change': CursorChangeEvent;
+  'handle.hover': HandleHoverEvent;
   'pointer.move': PointerMoveEvent;
   'transaction.commit': TransactionCommitEvent;
   'transaction.rejected': TransactionRejectedEvent;
