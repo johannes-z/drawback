@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { createEditor } from '@drawback/core';
 import { createTranslator } from '../src/lib/i18n.js';
+import { resetCanvas } from '../src/lib/layers.js';
 import {
   activeGuide,
   buildLayerRows,
@@ -191,6 +192,56 @@ describe('registry', () => {
     stopTop();
     expect(registry.propertyEditors.get('example.card')).toBeUndefined();
     expect(registry.propertyEditors.placement('example.card')).toBe('end');
+  });
+});
+
+describe('resetCanvas', () => {
+  test('leaves one new layer, also after locked, hidden and nested content', () => {
+    const { editor, base, top, a, c, group } = setup();
+    const nested = editor.layers.create({ name: 'Nested', parentId: top });
+    editor.elements.create({ type: 'core.rectangle', x: 0, y: 0, w: 9, h: 9, layerId: nested });
+    editor.elements.update(a, { locked: true });
+    editor.elements.update(c, { hidden: true });
+    editor.layers.setLocked(nested, true);
+    editor.layers.setVisible(base, false);
+    const before = editor.document.serialize();
+
+    resetCanvas(editor);
+    expect(editor.elements.query({ includeHidden: true })).toEqual([]);
+    expect(editor.groups.get(group)).toBeUndefined();
+    expect(editor.layers.list()).toMatchObject([{ name: 'Layer 1', hidden: false, locked: false }]);
+    expect([base, top, nested]).not.toContain(editor.layers.active());
+    editor.elements.create({ type: 'core.rectangle', x: 0, y: 0, w: 9, h: 9 });
+
+    editor.history.undo();
+    editor.history.undo();
+    expect(editor.document.serialize().records).toEqual(before.records);
+  });
+
+  test('keeps protected layers and elements, with the layers around them', () => {
+    const { editor, base, top, a, b, c } = setup();
+    const nested = editor.layers.create({ name: 'Nested', parentId: top });
+    const other = editor.layers.create({ name: 'Other', parentId: base });
+    editor.layers.moveElements([c], nested);
+    editor.permissions.setResolver((target, computed) =>
+      target.record?.id === base || target.record?.id === c
+        ? computed.without('core.delete')
+        : computed,
+    );
+
+    resetCanvas(editor);
+    expect(editor.elements.query({ includeHidden: true }).map(({ id }) => id)).toEqual([c]);
+    expect(new Set(editor.layers.list().map(({ id }) => id))).toEqual(new Set([base, top, nested]));
+    expect([a, b].map((id) => editor.elements.get(id))).toEqual([undefined, undefined]);
+    expect(editor.layers.get(other)).toBeUndefined();
+  });
+
+  test('keeps a layer when new ones are not allowed', () => {
+    const { editor, base } = setup();
+    editor.permissions.setResolver((_target, computed) => computed.without('core.manage-layers'));
+    resetCanvas(editor);
+    expect(editor.layers.list().map(({ id }) => id)).toEqual([base]);
+    expect(editor.elements.query({ includeHidden: true })).toEqual([]);
   });
 });
 

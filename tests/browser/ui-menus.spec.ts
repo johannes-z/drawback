@@ -301,6 +301,37 @@ test('save and open a document file', async ({ page }) => {
   await expect(page.getByTestId('ui-error')).toContainText('Could not open the file');
 });
 
+test('reset clears locked shapes and extra layers', async ({ page }) => {
+  await page.evaluate(() => {
+    const { editor } = window.__defaultEditor!;
+    const outer = editor.layers.create({ name: 'Outer' });
+    const layerId = editor.layers.create({ name: 'Inner', parentId: outer });
+    editor.elements.create({
+      type: 'core.rectangle',
+      layerId,
+      x: 300,
+      y: 200,
+      w: 120,
+      h: 80,
+      locked: true,
+    });
+  });
+  page.once('dialog', (dialog) => void dialog.accept());
+  await editorA(page).getByTestId('main-menu').click();
+  await page.getByTestId('menu-item-reset').click();
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const { editor } = window.__defaultEditor!;
+        return {
+          elements: editor.elements.query({ includeHidden: true }).length,
+          layers: editor.layers.list().map((layer) => layer.name),
+        };
+      }),
+    )
+    .toEqual({ elements: 0, layers: ['Layer 1'] });
+});
+
 test('opens Excalidraw files', async ({ page }) => {
   const file = {
     type: 'excalidraw',

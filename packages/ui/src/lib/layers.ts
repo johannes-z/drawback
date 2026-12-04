@@ -1,4 +1,10 @@
-import { toError, type AnyEditor, type LayerId, type LayerRecord } from '@drawback/core';
+import {
+  DEFAULT_LAYER_NAME,
+  toError,
+  type AnyEditor,
+  type LayerId,
+  type LayerRecord,
+} from '@drawback/core';
 import type { Translate } from './i18n.js';
 import type { ContextMenuContext, ContextMenuItem } from './registry.js';
 
@@ -46,6 +52,58 @@ export function deleteLayer(editor: AnyEditor, id: LayerId, question: string): v
   } catch (error) {
     editor.events.reportError(toError(error), 'delete layer');
   }
+}
+
+/**
+ * Deletes every element, also locked and hidden ones, and every layer, leaving one new empty layer.
+ * What `core.delete` protects stays, with the layers it is in.
+ */
+export function resetCanvas(editor: AnyEditor): void {
+  const { elements, layers, permissions } = editor;
+  const all = elements.query({ includeHidden: true });
+  const deletable = all.filter(
+    ({ id }) => elements.capabilities(id).delete && permissions.can('core.delete', id),
+  );
+  const deleted = new Set(deletable);
+  const kept = new Set<LayerId>([
+    ...all.filter((element) => !deleted.has(element)).map((element) => element.layerId),
+    ...layers
+      .list()
+      .filter(({ id }) => !permissions.can('core.delete', { layer: id }))
+      .map(({ id }) => id),
+  ]);
+  const replace = kept.size === 0 && permissions.can('core.manage-layers');
+  const first = layers.list().find((layer) => layer.parentId === undefined);
+
+  if (kept.size === 0 && !replace && first !== undefined) {
+    kept.add(first.id);
+  }
+
+  // Also visits the parents it adds.
+  for (const id of kept) {
+    const parentId = layers.get(id)?.parentId;
+
+    if (parentId !== undefined) {
+      kept.add(parentId);
+    }
+  }
+
+  editor.transact(
+    (transaction) => {
+      if (replace) {
+        transaction.layers.create({ name: DEFAULT_LAYER_NAME });
+      }
+
+      for (const { id } of deletable) {
+        transaction.elements.delete(id);
+      }
+
+      for (const { id } of layers.list().filter((layer) => !kept.has(layer.id))) {
+        transaction.layers.delete(id);
+      }
+    },
+    { label: 'Reset canvas' },
+  );
 }
 
 /** An item of a layer row's menu; `context.layer` is always set there. */

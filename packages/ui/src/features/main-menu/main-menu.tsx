@@ -14,6 +14,7 @@ import {
   type MenuEntry,
 } from '../../components/primitives.js';
 import { download } from '../../lib/download.js';
+import { resetCanvas } from '../../lib/layers.js';
 
 /** Opens a document file, bundle or Excalidraw file chosen by the user (replace import). */
 export async function openFile(editor: AnyEditor, file: Blob): Promise<void> {
@@ -101,7 +102,7 @@ export function MainMenu({ items, fileName = 'canvas', onOpenFile }: MainMenuPro
           return;
         }
 
-        editor.transform.delete(editor.elements.query().map((element) => element.id));
+        resetCanvas(editor);
       },
     },
   ];
