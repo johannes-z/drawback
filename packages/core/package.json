@@ -1,6 +1,6 @@
 {
   "name": "@drawback/core",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Headless API-first engine for interactive canvas documents",
   "keywords": [
     "canvas",
