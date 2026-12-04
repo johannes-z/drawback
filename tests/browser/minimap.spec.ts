@@ -14,6 +14,21 @@ test('minimap toggles from the zoom controls', async ({ page }) => {
   await expect(editorA(page).getByTestId('minimap')).toHaveCount(0);
 });
 
+test('no gap shows between the active minimap toggle and its hovered neighbor', async ({
+  page,
+}) => {
+  await editorA(page).getByTestId('minimap-toggle').click();
+  await editorA(page).getByTestId('zoom-menu').hover();
+  await expect(editorA(page).getByTestId('zoom-menu')).toHaveCSS(
+    'border-radius',
+    '7px 0px 0px 7px',
+  );
+  await expect(editorA(page).getByTestId('minimap-toggle')).toHaveCSS(
+    'border-radius',
+    '0px 7px 7px 0px',
+  );
+});
+
 test('minimap keeps its scale and shows the preview while an element is dragged', async ({
   page,
 }) => {
@@ -54,7 +69,8 @@ test('minimap keeps its scale and shows the preview while an element is dragged'
         const b = data[index + 2] ?? 0;
         checksum = (checksum * 31 + r + g * 7 + b * 13) % 1_000_000_007;
 
-        if (r < 0x60 && g < 0x80 && b > 0xc0) {
+        // The tint of the visible area.
+        if (b - r > 25) {
           const x = (index / 4) % width;
           minX = Math.min(minX, x);
           maxX = Math.max(maxX, x);
@@ -95,7 +111,7 @@ test('minimap keeps its scale and shows the preview while an element is dragged'
   expect(widths.size).toBe(1);
 });
 
-test('minimap keeps the visible area centered while panning', async ({ page }) => {
+test('minimap fits the content and the visible area tightly', async ({ page }) => {
   await createElement(page, { type: 'core.rectangle', x: 200, y: 150, w: 120, h: 90 });
   await editorA(page).getByTestId('minimap-toggle').click();
   await expect(editorA(page).getByTestId('minimap')).toBeVisible();
@@ -103,40 +119,38 @@ test('minimap keeps the visible area centered while panning', async ({ page }) =
   await page.mouse.move(origin.x + 400, origin.y + 300);
   await page.mouse.wheel(1500, 900);
 
-  await expect
-    .poll(() =>
-      page.evaluate(() => {
-        const canvas = document.querySelector(
-          '[data-testid="editor-a"] canvas[data-testid="minimap"]',
-        ) as HTMLCanvasElement;
-        const { data, width, height } = canvas
-          .getContext('2d')!
-          .getImageData(0, 0, canvas.width, canvas.height);
-        let minX = Infinity;
-        let maxX = -Infinity;
-        let minY = Infinity;
-        let maxY = -Infinity;
+  // Margins between the map's edges and everything drawn on it, in CSS pixels.
+  const margins = () =>
+    page.evaluate(() => {
+      const canvas = document.querySelector(
+        '[data-testid="editor-a"] canvas[data-testid="minimap"]',
+      ) as HTMLCanvasElement;
+      const { data, width, height } = canvas
+        .getContext('2d')!
+        .getImageData(0, 0, canvas.width, canvas.height);
+      const ratio = width / canvas.clientWidth;
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minY = Infinity;
+      let maxY = -Infinity;
 
-        for (let index = 0; index < data.length; index += 4) {
-          if (
-            (data[index] ?? 0) < 0x60 &&
-            (data[index + 1] ?? 0) < 0x80 &&
-            (data[index + 2] ?? 0) > 0xc0
-          ) {
-            const x = (index / 4) % width;
-            const y = Math.floor(index / 4 / width);
-            minX = Math.min(minX, x);
-            maxX = Math.max(maxX, x);
-            minY = Math.min(minY, y);
-            maxY = Math.max(maxY, y);
-          }
+      for (let index = 0; index < data.length; index += 4) {
+        if ((data[index] ?? 0) < 0xf0) {
+          const x = (index / 4) % width;
+          const y = Math.floor(index / 4 / width);
+          minX = Math.min(minX, x);
+          maxX = Math.max(maxX, x);
+          minY = Math.min(minY, y);
+          maxY = Math.max(maxY, y);
         }
+      }
 
-        return Math.max(
-          Math.abs((minX + maxX) / 2 - width / 2),
-          Math.abs((minY + maxY) / 2 - height / 2),
-        );
-      }),
-    )
-    .toBeLessThan(3);
+      return {
+        tightest: Math.min(minX, minY) / ratio,
+        uneven: Math.max(Math.abs(minX - (width - 1 - maxX)), Math.abs(minY - (height - 1 - maxY))),
+      };
+    });
+  await expect.poll(async () => (await margins()).tightest).toBeLessThan(12);
+  expect((await margins()).tightest).toBeGreaterThan(4);
+  expect((await margins()).uneven).toBeLessThan(5);
 });

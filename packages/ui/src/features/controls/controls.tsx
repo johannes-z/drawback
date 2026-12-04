@@ -23,7 +23,7 @@ export function UndoRedo(): ReactNode {
   const redo = useCommand('core.redo');
   return (
     <Island
-      className="db-row"
+      className="db-bar"
       testId="undo-redo"
     >
       <IconButton
@@ -109,7 +109,7 @@ export function ZoomControls({ minimap }: ZoomControlsProps = {}): ReactNode {
     <div className="db-zoom">
       {minimapOpen && <div className="db-minimap-card">{minimap}</div>}
       <Island
-        className="db-row"
+        className="db-bar"
         testId="zoom-controls"
       >
         <button
@@ -131,7 +131,6 @@ export function ZoomControls({ minimap }: ZoomControlsProps = {}): ReactNode {
             label={t('minimap.toggle')}
             pressed={minimapOpen}
             onClick={() => setOpen('minimap', !minimapOpen)}
-            className="db-minimap-toggle"
             testId="minimap-toggle"
           />
         )}

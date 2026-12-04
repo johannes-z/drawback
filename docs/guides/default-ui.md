@@ -35,6 +35,8 @@ The editor fills its container and owns no page layout: the toolbar, panels and 
 | Bottom right | Zen toggle, `slots.bottomRight`                                                                | `zen`                                                                |
 | Canvas       | Context menu (right click)                                                                     | `contextMenu`                                                        |
 
+To match the default buttons, wrap your own in `<Island className="db-bar">`.
+
 The zoom percentage opens a menu (zoom in, zoom out, zoom to fit, zoom to selection, reset zoom). The map button next to it (or "Minimap" in the canvas context menu) shows the minimap above the bar (`initialOpen: ['minimap']` opens it on first render). A custom `components.ZoomControls` receives the minimap node as its `minimap` prop.
 
 The properties panel uses icon choices for stroke width (thin, medium, bold), stroke style, sloppiness (architect, artist, cartoonist), line edges, polygon and arrow type (sharp, curved, elbow). Changed styles also become the defaults of every drawing tool that supports them, so the next shape uses them.

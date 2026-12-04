@@ -32,7 +32,7 @@ Override custom properties on `.db-editor` or on a wrapper:
 | `--db-color-primary`, `-primary-soft`, `--db-color-on-primary`                                     | Active tools, selection, buttons                                 |
 | `--db-color-primary-hover`, `-primary-soft-hover`                                                  | Hover on active controls                                         |
 | `--db-color-border`, `--db-color-danger`, `--db-color-focus`                                       | Borders, destructive items, focus                                |
-| `--db-color-bar`, `-bar-hover`, `-bar-active`, `-bar-active-hover`, `-bar-outline`                 | Zoom and history bars (flat, no island shadow)                   |
+| `--db-color-bar`, `-bar-hover`, `-bar-active`, `-bar-active-hover`                                 | Menu, layers, zoom, history and help bars (flat, no shadow)      |
 | `--db-color-minimap-background`, `-minimap-element`, `-minimap-viewport`, `-minimap-viewport-fill` | Minimap canvas (resolved to plain colors when the theme changes) |
 | `--db-color-backdrop`, `--db-shadow-island`                                                        | Dialog backdrop, island shadow                                   |
 | `--db-radius`, `--db-radius-small`                                                                 | Corners                                                          |

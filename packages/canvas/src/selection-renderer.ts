@@ -25,14 +25,14 @@ export interface SelectionRenderer {
   draw(context: CanvasRenderingContext2D, model: SelectionRenderModel): void;
 }
 
-/** Excalidraw's selection lavender. */
-const SELECTION_COLOR = '#6965db';
-const MARQUEE_FILL = 'rgb(105 101 219 / 8%)';
-/** Excalidraw's line points: ring, fill, middle dot and hover halo. */
-export const POINT_STROKE = '#5e5ad8';
+/** The UI's primary blue. */
+const SELECTION_COLOR = '#4263eb';
+const MARQUEE_FILL = 'rgb(66 99 235 / 8%)';
+/** Line points: ring, fill, middle dot and hover halo. */
+export const POINT_STROKE = SELECTION_COLOR;
 const POINT_FILL = 'rgb(255 255 255 / 90%)';
-const MIDPOINT_FILL = 'rgb(177 151 252 / 70%)';
-const HOVER_FILL = 'rgb(105 101 219 / 40%)';
+const MIDPOINT_FILL = 'rgb(145 167 255 / 70%)';
+const HOVER_FILL = 'rgb(66 99 235 / 40%)';
 /** Drawn knobs are a little smaller than their hit area (`handleSize`). */
 const KNOB_RATIO = 0.8;
 

@@ -36,7 +36,7 @@ v1.0 rendered clean geometry and shipped a functional default UI. the architectu
 10. **Grid.** The default is lighter (`#868e9638` minor, `#868e9666` major) and has a major line every 5 cells.
     - Minor lines are dashed, and the dash period divides the cell size, so the dashes don't shift while panning.
     - Major lines, and all lines when only major lines are drawn, are solid.
-11. **Minimap.** The minimap keeps its extent while content and the viewport fit, grows when they don't, and shrinks only when more than 2× too large and no interaction is active. It draws interaction previews like the main view. `setOptions` ignores unchanged options, and the offscreen layer is only resized when its size changes.
+11. **Minimap.** The minimap fits the content and the visible area as large as possible. During an interaction it keeps its layout while they still fit. It draws interaction previews like the main view. `setOptions` ignores unchanged options, and the offscreen layer is only resized when its size changes.
 12. **Bottom-left controls.** `ZoomControls` is one island with a zoom % button and a minimap toggle.
     - The zoom % button opens a menu: zoom in/out, zoom to fit, zoom to selection and reset zoom.
     - The minimap toggle shows the minimap as a card above the bar.

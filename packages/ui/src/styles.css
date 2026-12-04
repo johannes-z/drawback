@@ -20,24 +20,19 @@
     --db-color-link: #1971c2;
     --db-color-focus: #5c7cfa;
     --db-color-backdrop: rgba(18, 18, 22, 0.35);
-    --db-color-bar: #ececf4;
-    --db-color-bar-hover: #e0dfee;
-    --db-color-bar-active: #e0dfff;
+    --db-color-bar: #e9ecef;
+    --db-color-bar-hover: #dee2e6;
+    --db-color-bar-active: var(--db-color-primary-soft);
     --db-color-bar-active-hover: color-mix(
       in srgb,
       var(--db-color-bar-active) 82%,
       var(--db-color-primary)
     );
-    --db-color-bar-outline: #a5c8ff;
     /* The minimap canvas reads these; they follow the surface and primary colors. */
     --db-color-minimap-background: color-mix(in srgb, var(--db-color-surface) 90%, transparent);
     --db-color-minimap-element: #868e96;
-    --db-color-minimap-viewport: var(--db-color-primary);
-    --db-color-minimap-viewport-fill: color-mix(
-      in srgb,
-      var(--db-color-minimap-viewport) 10%,
-      transparent
-    );
+    --db-color-minimap-viewport: transparent;
+    --db-color-minimap-viewport-fill: color-mix(in srgb, var(--db-color-primary) 20%, transparent);
     --db-shadow-island: 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.08);
     --db-radius: 10px;
     --db-radius-small: 6px;
@@ -84,24 +79,13 @@
     --db-color-link: #74c0fc;
     --db-color-focus: #91a7ff;
     --db-color-backdrop: rgba(0, 0, 0, 0.5);
-    --db-color-bar: #2e2d39;
-    --db-color-bar-hover: #3a3946;
-    --db-color-bar-active: #403e6a;
-    --db-color-bar-active-hover: color-mix(
-      in srgb,
-      var(--db-color-bar-active) 82%,
-      var(--db-color-primary)
-    );
-    --db-color-bar-outline: #5c7cfa;
+    --db-color-bar: #2e2e36;
+    --db-color-bar-hover: #383842;
     /* The minimap canvas reads these; they follow the surface and primary colors. */
     --db-color-minimap-background: color-mix(in srgb, var(--db-color-surface) 90%, transparent);
     --db-color-minimap-element: #adb5bd;
-    --db-color-minimap-viewport: var(--db-color-primary);
-    --db-color-minimap-viewport-fill: color-mix(
-      in srgb,
-      var(--db-color-minimap-viewport) 15%,
-      transparent
-    );
+    --db-color-minimap-viewport: transparent;
+    --db-color-minimap-viewport-fill: color-mix(in srgb, var(--db-color-primary) 20%, transparent);
     --db-shadow-island: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 16px rgba(0, 0, 0, 0.35);
     color-scheme: dark;
   }
@@ -192,12 +176,6 @@
     justify-content: center;
   }
 
-  .db-editor .db-top-right > .db-icon-button,
-  .db-editor .db-top-left > .db-anchor .db-icon-button {
-    background: var(--db-color-surface);
-    box-shadow: var(--db-shadow-island);
-  }
-
   .db-editor .db-middle {
     flex: 1;
     min-height: 0;
@@ -227,9 +205,7 @@
 
   /* Zen mode: only the icons stay, without shortcut hints. */
   .db-editor .db-zen .db-island,
-  .db-editor .db-zen .db-pill,
-  .db-editor .db-zen .db-zoom > .db-island,
-  .db-editor .db-zen .db-top-right > .db-icon-button {
+  .db-editor .db-zen .db-pill {
     border-color: transparent;
     background: none;
     box-shadow: none;
@@ -336,33 +312,32 @@
     margin: 0 var(--db-space-1);
   }
 
-  .db-editor .db-bottom-left > .db-island,
-  .db-editor .db-bottom-right > .db-help,
-  .db-editor .db-zoom > .db-island {
+  /* Floating buttons other than the toolbar: flat, with only the outer corners rounded. */
+  .db-editor .db-bar {
+    align-items: center;
     height: calc(var(--db-button-size) + 2px);
     padding: 1px;
-    gap: 0;
     border-radius: 8px;
     background: var(--db-color-bar);
     box-shadow: none;
   }
 
-  .db-editor .db-bottom-left > .db-island .db-icon-button,
-  .db-editor .db-bottom-right > .db-help .db-icon-button,
-  .db-editor .db-zoom > .db-island .db-icon-button {
-    border-radius: 7px;
+  .db-editor .db-bar > button {
+    border-radius: 0;
+  }
+
+  .db-editor .db-bar > button:first-child {
+    border-start-start-radius: 7px;
+    border-end-start-radius: 7px;
+  }
+
+  .db-editor .db-bar > button:last-child {
+    border-start-end-radius: 7px;
+    border-end-end-radius: 7px;
   }
 
   /* Pressed buttons keep their brand hover. */
-  .db-editor
-    .db-bottom-left
-    > .db-island
-    .db-icon-button:hover:not(:disabled, [aria-pressed='true']),
-  .db-editor
-    .db-bottom-right
-    > .db-help
-    .db-icon-button:hover:not(:disabled, [aria-pressed='true']),
-  .db-editor .db-zoom > .db-island .db-icon-button:hover:not(:disabled, [aria-pressed='true']) {
+  .db-editor .db-bar > .db-icon-button:hover:not(:disabled, [aria-pressed='true']) {
     background: var(--db-color-bar-hover);
   }
 
@@ -376,7 +351,6 @@
     height: var(--db-button-size);
     padding: 0 var(--db-space-2);
     border: 0;
-    border-radius: 7px;
     background: transparent;
     cursor: pointer;
     font-variant-numeric: tabular-nums;
@@ -391,14 +365,7 @@
     background: var(--db-color-bar-active);
   }
 
-  .db-editor .db-zoom .db-minimap-toggle[aria-pressed='true'] {
-    background: var(--db-color-bar-active);
-    color: inherit;
-    box-shadow: inset 0 0 0 1px var(--db-color-bar-outline);
-  }
-
-  .db-editor .db-zoom-level[aria-expanded='true']:hover,
-  .db-editor .db-zoom .db-minimap-toggle[aria-pressed='true']:hover:not(:disabled) {
+  .db-editor .db-zoom-level[aria-expanded='true']:hover {
     background: var(--db-color-bar-active-hover);
   }
 

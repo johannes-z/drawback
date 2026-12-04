@@ -79,7 +79,7 @@ test.describe('phone portrait', () => {
     await expect(editorA(page).getByTestId('redo')).toBeVisible();
     // Zoom (with the minimap), grid and the shortcuts help are not needed on a phone.
     await expect(editorA(page).locator('.db-zoom')).toHaveCount(0);
-    await expect(editorA(page).locator('.db-minimap-toggle')).toHaveCount(0);
+    await expect(editorA(page).getByTestId('minimap-toggle')).toHaveCount(0);
     await expect(editorA(page).getByTestId('help')).toHaveCount(0);
     await expect(editorA(page).getByTestId('grid-toggle')).toHaveCount(0);
     await expect(editorA(page).locator('.db-bottom-left > *')).toHaveCount(0);

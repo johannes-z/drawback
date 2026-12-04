@@ -8,6 +8,7 @@ import { CanvasPropertiesPanel } from './canvas-properties.js';
 import {
   Choice,
   IconButton,
+  Island,
   MenuItems,
   Popover,
   Portal,
@@ -114,13 +115,15 @@ export function MainMenu({ items, fileName = 'canvas', onOpenFile }: MainMenuPro
         ref={anchor}
         className="db-anchor"
       >
-        <IconButton
-          icon="menu"
-          label={t('menu.label')}
-          pressed={open}
-          onClick={() => setOpen('mainMenu', !open)}
-          testId="main-menu"
-        />
+        <Island className="db-bar">
+          <IconButton
+            icon="menu"
+            label={t('menu.label')}
+            pressed={open}
+            onClick={() => setOpen('mainMenu', !open)}
+            testId="main-menu"
+          />
+        </Island>
       </span>
       <input
         ref={input}

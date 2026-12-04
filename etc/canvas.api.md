@@ -440,7 +440,6 @@ export interface MinimapColors {
     readonly background: string;
     // (undocumented)
     readonly element: string;
-    // (undocumented)
     readonly viewport: string;
     // (undocumented)
     readonly viewportFill: string;
