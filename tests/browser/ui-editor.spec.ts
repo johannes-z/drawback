@@ -169,6 +169,8 @@ test.describe('properties panel', () => {
       focusedBox.x + focusedBox.width / 2,
       focusedBox.y + focusedBox.height / 2,
     );
+    // Slow runs must not split the wheel steps into several undo steps.
+    await page.evaluate(() => window.__defaultEditor!.editor.history.setMergeWindow(60_000));
     await page.mouse.wheel(0, -100);
     await page.mouse.wheel(0, -100);
     await expect(y).toHaveValue('202');
