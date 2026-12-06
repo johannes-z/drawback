@@ -1,46 +1,10 @@
 import { describe, expect, test } from 'bun:test';
-import { createEditor, type FrameScheduler, type ViewportChangeEvent } from '../src/index.js';
-
-class FakeFrameScheduler implements FrameScheduler {
-  private currentTime = 0;
-  private nextHandle = 0;
-  private readonly callbacks = new Map<number, (timestamp: number) => void>();
-
-  request(callback: (timestamp: number) => void): unknown {
-    this.nextHandle += 1;
-    this.callbacks.set(this.nextHandle, callback);
-    return this.nextHandle;
-  }
-
-  cancel(handle: unknown): void {
-    if (typeof handle === 'number') {
-      this.callbacks.delete(handle);
-    }
-  }
-
-  now(): number {
-    return this.currentTime;
-  }
-
-  advance(milliseconds: number): void {
-    this.currentTime += milliseconds;
-    const callbacks = [...this.callbacks.values()];
-    this.callbacks.clear();
-
-    for (const callback of callbacks) {
-      callback(this.currentTime);
-    }
-  }
-}
-
-function createIdGenerator(): () => string {
-  let next = 0;
-  return () => `viewport-${++next}`;
-}
+import { createEditor, type ViewportChangeEvent } from '../src/index.js';
+import { ManualScheduler, idGenerator } from './helpers.js';
 
 describe('viewport', () => {
   test('round trips screen and world points at extreme zoom and coordinates', async () => {
-    const editor = createEditor({ idGenerator: createIdGenerator() });
+    const editor = createEditor({ idGenerator: idGenerator('viewport') });
     editor.viewport.setSize({ width: 1920, height: 1080 });
 
     for (const zoom of [0.1, 1, 30]) {
@@ -60,7 +24,7 @@ describe('viewport', () => {
   });
 
   test('keeps the world point under the cursor fixed while zooming', async () => {
-    const editor = createEditor({ idGenerator: createIdGenerator() });
+    const editor = createEditor({ idGenerator: idGenerator('viewport') });
     editor.viewport.setSize({ width: 800, height: 600 });
     await editor.viewport.set({ x: -120, y: 80, zoom: 0.75 });
     const screenPoint = { x: 123, y: 418 };
@@ -75,7 +39,7 @@ describe('viewport', () => {
   });
 
   test('keeps the world point under the cursor fixed when zooming past a limit', async () => {
-    const editor = createEditor({ idGenerator: createIdGenerator() });
+    const editor = createEditor({ idGenerator: idGenerator('viewport') });
     editor.viewport.setSize({ width: 800, height: 600 });
     await editor.viewport.set({ x: -120, y: 80, zoom: 0.1 });
     const screenPoint = { x: 123, y: 418 };
@@ -91,7 +55,7 @@ describe('viewport', () => {
   });
 
   test('applies zoom limits, pan restrictions, forced changes, and bounds', async () => {
-    const editor = createEditor({ idGenerator: createIdGenerator() });
+    const editor = createEditor({ idGenerator: idGenerator('viewport') });
     editor.viewport.setSize({ width: 200, height: 100 });
     editor.viewport.setConstraints({ minZoom: 0.5, maxZoom: 4, allowPan: false });
     await editor.viewport.set({ x: 50, y: -40, zoom: 10 });
@@ -111,7 +75,7 @@ describe('viewport', () => {
   });
 
   test('emits resize and constraint reasons', () => {
-    const editor = createEditor({ idGenerator: createIdGenerator() });
+    const editor = createEditor({ idGenerator: idGenerator('viewport') });
     const reasons: ViewportChangeEvent['reason'][] = [];
     editor.viewport.subscribe((event) => reasons.push(event.reason));
 
@@ -125,10 +89,10 @@ describe('viewport', () => {
   });
 
   test('supersedes in-flight animations and resolves the latest target', async () => {
-    const scheduler = new FakeFrameScheduler();
+    const scheduler = new ManualScheduler();
     const editor = createEditor({
       frameScheduler: scheduler,
-      idGenerator: createIdGenerator(),
+      idGenerator: idGenerator('viewport'),
     });
     const first = editor.viewport.zoomTo(2, { animate: { duration: 100 } });
     // Not awaited: `first` only settles once the second zoom supersedes it.
@@ -144,13 +108,13 @@ describe('viewport', () => {
     const firstError = await firstOutcome;
 
     expect(firstError).toBeInstanceOf(Error);
-    expect((firstError as Error).message).toContain('superseded');
+    expect(String(firstError)).toContain('superseded');
     expect(editor.viewport.get().zoom).toBe(3);
     editor.dispose();
   });
 
   test('centers and fits element geometry through the public element API', async () => {
-    const editor = createEditor({ idGenerator: createIdGenerator() });
+    const editor = createEditor({ idGenerator: idGenerator('viewport') });
     editor.viewport.setSize({ width: 600, height: 400 });
     const id = editor.elements.create({
       type: 'core.rectangle',

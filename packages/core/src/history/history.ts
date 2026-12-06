@@ -1,11 +1,14 @@
 import { ValidationError } from '../errors.js';
 import type { EditingHost, EditorSlice } from '../editing-host.js';
+import type { HistoryMode } from '../editor-api.js';
 import type { TransactionCommitEvent } from '../events.js';
 import { asElementId, type ElementId } from '../model/ids.js';
 import { deepEqualJson, deepFreeze } from '../model/json.js';
 import type { DocumentRecord, JsonValue, RecordKind } from '../model/types.js';
 import {
   createChangeSet,
+  operationId,
+  operationKind,
   type ChangeOperation,
   type ChangeOrigin,
   type ChangeSet,
@@ -46,7 +49,7 @@ export interface HistoryConflictEvent {
 export type HistoryDirection = 'undo' | 'redo';
 
 export interface HistoryPolicy {
-  record?(event: TransactionCommitEvent): 'record' | 'skip' | 'merge' | 'amend' | undefined;
+  record?(event: TransactionCommitEvent): HistoryMode | undefined;
   invert?(
     entry: HistoryEntry,
     direction: HistoryDirection,
@@ -124,15 +127,6 @@ function writePaths(
   }
 
   return deepFreeze(root) as unknown as DocumentRecord;
-}
-
-function operationTarget(operation: ChangeOperation): {
-  kind: RecordKind;
-  id: string;
-} {
-  return operation.op === 'put'
-    ? { kind: operation.record.kind, id: operation.record.id }
-    : { kind: operation.kind, id: operation.id };
 }
 
 function patchOnly(changeSet: ChangeSet): boolean {
@@ -332,10 +326,9 @@ export class HistoryController {
         this.#host.emit('history.conflict', {
           entryId: entry.id,
           direction,
-          skipped: inverted.ops.map((operation) => {
-            const { kind, id } = operationTarget(operation);
-            return `${kind}:${id}`;
-          }),
+          skipped: inverted.ops.map(
+            (operation) => `${operationKind(operation)}:${operationId(operation)}`,
+          ),
           error: result.error,
         });
         this.#publish();
@@ -362,9 +355,9 @@ export class HistoryController {
       direction === 'undo'
         ? entry.selectionBefore
         : entry.changeSet.ops
-            .filter((operation) => operationTarget(operation).kind === 'element')
+            .filter((operation) => operationKind(operation) === 'element')
             .filter((operation) => operation.op !== 'delete')
-            .map((operation) => asElementId(operationTarget(operation).id));
+            .map((operation) => asElementId(operationId(operation)));
     this.#selection.restore(ids.filter((id) => editor.elements.get(id) !== undefined));
   }
 
@@ -381,7 +374,8 @@ export class HistoryController {
     const source = direction === 'undo' ? [...entry.changeSet.ops].reverse() : entry.changeSet.ops;
 
     for (const operation of source) {
-      const { kind, id } = operationTarget(operation);
+      const kind = operationKind(operation);
+      const id = operationId(operation);
       const current = editor.document.get(kind, id);
       const label = `${kind}:${id}`;
 

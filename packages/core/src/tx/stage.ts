@@ -1,4 +1,4 @@
-import { NotFoundError } from '../errors.js';
+import { NotFoundError, toError } from '../errors.js';
 import { recordKey, validateRecordChanges } from '../model/records.js';
 
 import type { DocumentRecord, ElementRecord, JsonObject } from '../model/types.js';
@@ -8,7 +8,6 @@ import { type MutableRecordMap, RecordOverlay } from '../tx/staging.js';
 import { applyPatchToRecord } from '../tx/record-patch.js';
 
 import type { ApplyChangesOptions, OperationResult } from '../editor.js';
-import { toError } from '../errors.js';
 
 /** How staged records are normalized (the editor's registered definitions). */
 export interface StageNormalizers {
@@ -32,6 +31,18 @@ export class OperationFailure extends Error {
     this.name = 'OperationFailure';
     this.results = results;
   }
+}
+
+function abortApplied(results: readonly OperationResult[]): OperationResult[] {
+  return results.map((result) =>
+    result.status === 'applied'
+      ? {
+          index: result.index,
+          status: 'aborted',
+          message: 'The transaction was rolled back atomically.',
+        }
+      : result,
+  );
 }
 
 export function stageOperations(
@@ -74,17 +85,11 @@ export function stageOperations(
         continue;
       }
 
-      const aborted: OperationResult[] = results.map((result) =>
-        result.status === 'applied'
-          ? {
-              index: result.index,
-              status: 'aborted',
-              message: 'The transaction was rolled back atomically.',
-            }
-          : result,
+      throw new OperationFailure(
+        normalizedError.message,
+        [...abortApplied(results), failed],
+        normalizedError,
       );
-      aborted.push(failed);
-      throw new OperationFailure(normalizedError.message, aborted, normalizedError);
     }
   }
 
@@ -92,28 +97,14 @@ export function stageOperations(
     validateRecordChanges(committed, records, changedKeys);
   } catch (error) {
     const normalizedError = toError(error);
-    const aborted = results.map((result) =>
-      result.status === 'applied'
-        ? {
-            index: result.index,
-            status: 'aborted' as const,
-            message: 'The transaction was rolled back atomically.',
-          }
-        : result,
-    );
-
     const failedIndex = changeSet.ops.findIndex((operation) =>
       normalizedError.message.includes(
         `"${operation.op === 'put' ? operation.record.id : operation.id}"`,
       ),
     );
-    const rejected = aborted.map((result) =>
+    const rejected = abortApplied(results).map((result): OperationResult =>
       result.index === failedIndex
-        ? {
-            index: result.index,
-            status: 'rejected' as const,
-            message: normalizedError.message,
-          }
+        ? { index: result.index, status: 'rejected', message: normalizedError.message }
         : result,
     );
 

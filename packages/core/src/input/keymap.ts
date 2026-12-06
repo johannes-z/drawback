@@ -40,7 +40,7 @@ function normalizeKey(key: string): string {
   return KEY_ALIASES[lower] ?? lower;
 }
 
-export function codeToKey(code: string): string | undefined {
+function codeToKey(code: string): string | undefined {
   if (/^Key[A-Z]$/.test(code)) {
     return code.slice(3).toLowerCase();
   }
@@ -85,7 +85,7 @@ export function codeToKey(code: string): string | undefined {
   }
 }
 
-export function parseShortcut(shortcut: string, platform: Platform): ParsedShortcut {
+function parseShortcut(shortcut: string, platform: Platform): ParsedShortcut {
   const parts = shortcut.split('+');
   const rawKey = parts.at(-1) === '' && parts.length > 1 ? '+' : parts.at(-1);
 
@@ -214,6 +214,7 @@ export class Keymap {
     try {
       signature = shortcutSignature(parseShortcut(target, this.#platform));
     } catch {
+      // A command id is not always a valid shortcut; it then matches by id only.
       signature = undefined;
     }
 

@@ -49,7 +49,7 @@ import {
 
 import type { ElementCreateInput, ElementUpdate } from '../editor-api.js';
 
-export const RECORD_LABELS = { layer: 'Layer', group: 'Group', asset: 'Asset' } as const;
+const RECORD_LABELS = { layer: 'Layer', group: 'Group', asset: 'Asset' } as const;
 export type RuntimeCreateInput = ElementCreateInput<string, unknown>;
 
 /** What the record writer needs from the editor. */

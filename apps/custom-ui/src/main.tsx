@@ -45,7 +45,7 @@ const noteElement = defineElement({
     }),
     filled: () => true,
   },
-  describe: (element) => ({ label: `Note: ${(element.props as { text: string }).text}` }),
+  describe: (element) => ({ label: `Note: ${element.props.text}` }),
 });
 
 const Brand = createContext('none');
@@ -92,7 +92,7 @@ function NoteProperties({ editor, elements }: PropertyEditorProps): ReactNode {
       defaultValue={note?.props.text ?? ''}
       onChange={(event) =>
         note !== undefined &&
-        editor.elements.update(note.id, { props: { text: event.target.value } } as never)
+        editor.elements.update(note.id, { props: { text: event.target.value } })
       }
     />
   );
@@ -107,7 +107,7 @@ editor.elements.create({
   w: 160,
   h: 80,
   props: { text: 'Remember the map' },
-} as never);
+});
 editor.history.clear();
 
 const registry = createUiRegistry();
@@ -167,7 +167,7 @@ function HostToolbar(): ReactNode {
             w: 160,
             h: 80,
             props: { text: 'New note' },
-          } as never);
+          });
           host.selection.set([id]);
         }}
       >
@@ -247,6 +247,6 @@ window.__customUi = { editor };
 
 declare global {
   interface Window {
-    __customUi?: { readonly editor: typeof editor };
+    __customUi: { readonly editor: typeof editor };
   }
 }

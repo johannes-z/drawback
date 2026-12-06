@@ -29,7 +29,7 @@ export function isCompactLayout({ width, height, coarsePointer }: LayoutSize): b
 }
 
 /** Panels shown as the bottom sheet in the compact layout; only one is open at a time. */
-export const SHEET_PANELS: readonly string[] = ['layers', 'properties'];
+const SHEET_PANELS: readonly string[] = ['layers', 'properties'];
 
 /**
  * The open panel set after opening or closing `panel`. In the compact layout, opening a sheet
@@ -84,7 +84,7 @@ function hasOtherSheet(current: ReadonlySet<string>, panel: string): boolean {
  * related tools that share a button: it shows the group's last used tool and opens a popover with
  * the others. Every tool not listed here goes into the "more tools" menu.
  */
-export const COMPACT_TOOLBAR: readonly (string | ToolGroupSpec)[] = [
+const COMPACT_TOOLBAR: readonly (string | ToolGroupSpec)[] = [
   'core.hand',
   'core.select',
   'core.freedraw',
@@ -99,7 +99,7 @@ export interface ToolGroupSpec {
 }
 
 /** Tools ordered at or after this go into the regular toolbar's "more tools" menu. */
-export const OVERFLOW_ORDER = 900;
+const OVERFLOW_ORDER = 900;
 
 export type ToolbarSlot<T> =
   | { readonly kind: 'tool'; readonly tool: T }
@@ -133,8 +133,10 @@ export function splitToolbar<T extends { readonly id: string; readonly order: nu
     const members = ids.flatMap((id) => byId.get(id) ?? []);
     members.forEach((tool) => placed.add(tool.id));
 
-    if (members.length === 1 || (typeof spec === 'string' && members.length > 0)) {
-      slots.push({ kind: 'tool', tool: members[0]! });
+    const [first] = members;
+
+    if (first !== undefined && (members.length === 1 || typeof spec === 'string')) {
+      slots.push({ kind: 'tool', tool: first });
     } else if (members.length > 1 && typeof spec !== 'string') {
       slots.push({ kind: 'group', id: spec.id, tools: members });
     }

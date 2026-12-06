@@ -1,6 +1,5 @@
-import type { Page } from '@playwright/test';
-import { expect, test } from './fixtures.js';
-import { createElement, editorA, openEditor } from './ui-helpers.js';
+import { expect, test, type Page } from './fixtures.js';
+import { canvasOrigin, createElement, editorA, openEditor } from './ui-helpers.js';
 
 test.beforeEach(({ page }) => openEditor(page));
 
@@ -26,18 +25,20 @@ const digits = (plain: string, shifted: string): Keyboard =>
     ]),
   );
 
+const US: Keyboard = {
+  ...letters(),
+  ...digits('1234567890', '!@#$%^&*()'),
+  Minus: ['-', '_'],
+  Equal: ['=', '+'],
+  BracketLeft: ['[', '{'],
+  BracketRight: [']', '}'],
+  Semicolon: [';', ':'],
+  Quote: ["'", '"'],
+  Slash: ['/', '?'],
+};
+
 const KEYBOARDS: Readonly<Record<string, Keyboard>> = {
-  US: {
-    ...letters(),
-    ...digits('1234567890', '!@#$%^&*()'),
-    Minus: ['-', '_'],
-    Equal: ['=', '+'],
-    BracketLeft: ['[', '{'],
-    BracketRight: [']', '}'],
-    Semicolon: [';', ':'],
-    Quote: ["'", '"'],
-    Slash: ['/', '?'],
-  },
+  US,
   German: {
     ...letters({ y: 'z', z: 'y' }),
     ...digits('1234567890', '!"§$%&/()='),
@@ -102,10 +103,21 @@ function pressShown(keyboard: Keyboard, shown: readonly string[], mac: boolean) 
   const modifiers = { ctrl: false, meta: false, alt: false, shift: false };
 
   for (const key of shown.slice(0, -1)) {
-    modifiers[MODIFIERS[key]!] = true;
+    const modifier = MODIFIERS[key];
+
+    if (modifier === undefined) {
+      throw new Error(`Unknown modifier "${key}".`);
+    }
+
+    modifiers[modifier] = true;
   }
 
-  const label = shown.at(-1)!;
+  const label = shown.at(-1);
+
+  if (label === undefined) {
+    throw new Error('A shortcut shows at least one key.');
+  }
+
   const named = { '←↑→↓': 'ArrowUp', '↑': 'ArrowUp', '↓': 'ArrowDown' }[label] ?? label;
 
   if (/^[A-Z]\w+$/.test(named)) {
@@ -113,16 +125,23 @@ function pressShown(keyboard: Keyboard, shown: readonly string[], mac: boolean) 
   }
 
   // Digits are printed on the number keys even where typing them needs Shift.
+  const keys = Object.entries(keyboard);
   const code = /^\d$/.test(label)
     ? `Digit${label}`
-    : (Object.keys(keyboard).find((name) => keyboard[name]![0].toUpperCase() === label) ??
-      Object.keys(keyboard).find((name) => keyboard[name]![1] === label));
+    : (keys.find(([, [plain]]) => plain.toUpperCase() === label) ??
+        keys.find(([, [, shifted]]) => shifted === label))?.[0];
 
   if (code === undefined) {
     return undefined;
   }
 
-  const [plain, shifted] = keyboard[code]!;
+  const typing = keyboard[code];
+
+  if (typing === undefined) {
+    throw new Error(`The keyboard has no ${code} key.`);
+  }
+
+  const [plain, shifted] = typing;
 
   if (plain.toUpperCase() !== label && shifted === label && !/^\d$/.test(label)) {
     modifiers.shift = true;
@@ -136,7 +155,7 @@ function pressShown(keyboard: Keyboard, shown: readonly string[], mac: boolean) 
 test.describe('shortcut reference', () => {
   for (const [name, keyboard, mac] of [
     ...Object.entries(KEYBOARDS).map((entry) => [...entry, false] as const),
-    ['US Mac', KEYBOARDS.US!, true] as const,
+    ['US Mac', US, true] as const,
   ]) {
     test(`every shortcut it shows works on a ${name} keyboard`, async ({ page }) => {
       await page.addInitScript(
@@ -166,7 +185,7 @@ test.describe('shortcut reference', () => {
         })),
       );
       const broken = await page.evaluate((list) => {
-        const { editor } = window.__defaultEditor!;
+        const { editor } = window.__defaultEditor;
         return list.flatMap(({ id, shown, event }) => {
           const bindings =
             event === undefined
@@ -228,7 +247,7 @@ test('tooltips and the context menu show German keys', async ({ page }) => {
   await reportKeyboard(page, KEYBOARDS.German);
   await expect(editorA(page).getByTestId('grid-toggle')).toHaveAttribute('title', /(Ctrl\+|⌘)Ä/);
   await createElement(page, { type: 'core.rectangle', x: 300, y: 200, w: 120, h: 80 });
-  const canvas = (await editorA(page).getByTestId('canvas-root').boundingBox())!;
+  const canvas = await canvasOrigin(page);
   const menu = page.getByTestId('context-menu');
   await page.mouse.click(canvas.x + 600, canvas.y + 500, { button: 'right' });
   await expect(menu.getByTestId('menu-item-core.grid.toggle')).toContainText(/(Ctrl\+|⌘)Ä/);
@@ -243,7 +262,7 @@ test('German key presses run their shortcuts', async ({ page }) => {
   await createElement(page, { type: 'core.rectangle', x: 300, y: 200, w: 120, h: 80 });
   const state = () =>
     page.evaluate(() => {
-      const { editor } = window.__defaultEditor!;
+      const { editor } = window.__defaultEditor;
       return {
         grid: editor.grid.visible(),
         zoom: editor.viewport.get().zoom,
@@ -324,7 +343,7 @@ test.describe('without a reported keyboard layout', () => {
 });
 
 test('shortcuts work after using buttons, menus and dialogs with the mouse', async ({ page }) => {
-  const gridVisible = () => page.evaluate(() => window.__defaultEditor!.editor.grid.visible());
+  const gridVisible = () => page.evaluate(() => window.__defaultEditor.editor.grid.visible());
   const expectToggle = async () => {
     const before = await gridVisible();
     // The key is "Ä" on German keyboards.

@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 import { object } from 'valibot';
 import {
+  createChangeSet,
   LABEL_STYLE_DEFAULTS,
+  asElementId,
   PermissionDeniedError,
   TEXT_STYLE_KEYS,
   defineElement,
@@ -9,30 +11,18 @@ import {
   createApproximateMeasurer,
   linearWorldPoints,
   readTextProps,
-  type AnyEditor,
   type ChangeSet,
-  type ElementId,
   type ElementRecord,
   type FontLoader,
   type FontStatusEvent,
   type InteractionPreviewEvent,
   type TextEditingEvent,
 } from '../src/index.js';
-import { Pointer, key, setupEditor } from './helpers.js';
+import { Pointer, defined, elementOf, key, setupEditor } from './helpers.js';
 
 const measurer = createApproximateMeasurer();
 const sans = { family: 'core.sans', size: 20, weight: 400, style: 'normal' } as const;
 const width = (text: string) => measurer.measure(text, sans).width;
-
-function element(editor: AnyEditor, id: ElementId): ElementRecord {
-  const record = editor.elements.get(id);
-
-  if (record === undefined) {
-    throw new Error(`Missing ${id}`);
-  }
-
-  return record;
-}
 
 function textOf(record: ElementRecord): string {
   return (record.props as { text: string }).text;
@@ -42,31 +32,31 @@ describe('text element', () => {
   test('auto boxes fit their text and keep the alignment anchor', () => {
     const { editor } = setupEditor();
     const id = editor.text.create({ text: 'Hello', x: 100, y: 50 });
-    const created = element(editor, id);
+    const created = elementOf(editor, id);
     expect(created.w).toBeCloseTo(width('Hello'));
     expect(created.h).toBeCloseTo(25);
     expect(created.style).toMatchObject({ fontFamily: 'core.sans', textAlign: 'left' });
 
     editor.elements.update(id, { props: { text: 'Hello\nworld!!', sizing: 'auto' } });
-    expect(element(editor, id)).toMatchObject({ x: 100, h: 50 });
+    expect(elementOf(editor, id)).toMatchObject({ x: 100, h: 50 });
 
     editor.styles.apply([id], { textAlign: 'center' });
-    const before = element(editor, id);
+    const before = elementOf(editor, id);
     const center = before.x + before.w / 2;
     editor.elements.update(id, { props: { text: 'Hi', sizing: 'auto' } });
-    const after = element(editor, id);
+    const after = elementOf(editor, id);
     expect(after.x + after.w / 2).toBeCloseTo(center);
 
     editor.styles.apply([id], { textAlign: 'right' });
-    const right = element(editor, id).x + element(editor, id).w;
+    const right = elementOf(editor, id).x + elementOf(editor, id).w;
     editor.elements.update(id, { props: { text: 'Hi there', sizing: 'auto' } });
-    expect(element(editor, id).x + element(editor, id).w).toBeCloseTo(right);
+    expect(elementOf(editor, id).x + elementOf(editor, id).w).toBeCloseTo(right);
   });
 
   test('fixed boxes wrap at their width and grow in height', () => {
     const { editor } = setupEditor();
     const id = editor.text.create({ text: 'one two three four', x: 0, y: 0, width: 80 });
-    const record = element(editor, id);
+    const record = elementOf(editor, id);
     expect(record.w).toBe(80);
     expect(record.h).toBeGreaterThan(25);
     expect(editor.text.layout(id)?.layout.lines.length).toBe(Math.round(record.h / 25));
@@ -75,7 +65,7 @@ describe('text element', () => {
   test('normalizes line endings and control characters', () => {
     const { editor } = setupEditor();
     const id = editor.text.create({ text: 'a\r\nb\rc\u0007d\te', x: 0, y: 0 });
-    expect(textOf(element(editor, id))).toBe('a\nb\ncd\te');
+    expect(textOf(elementOf(editor, id))).toBe('a\nb\ncd\te');
   });
 
   test('styles.apply refits every auto text in one change set', () => {
@@ -87,22 +77,22 @@ describe('text element', () => {
     editor.events.on('transaction.commit', (event) => commits.push(event.changeSet));
     editor.styles.apply(ids, { fontSize: 40 });
     expect(commits).toHaveLength(1);
-    expect(element(editor, ids[2]!).w).toBeCloseTo(
+    expect(elementOf(editor, defined(ids[2])).w).toBeCloseTo(
       measurer.measure('ccc', { ...sans, size: 40 }).width,
     );
-    expect(element(editor, ids[2]!).h).toBeCloseTo(50);
+    expect(elementOf(editor, defined(ids[2])).h).toBeCloseTo(50);
   });
 
   test('side resize switches to fixed width and corner resize scales the font', () => {
     const { editor } = setupEditor();
     const id = editor.text.create({ text: 'scale me', x: 0, y: 0 });
-    const record = element(editor, id);
+    const record = elementOf(editor, id);
     editor.elements.update(id, { w: record.w * 2, h: record.h * 2 });
-    expect(element(editor, id).style?.fontSize).toBeCloseTo(40);
-    expect((element(editor, id).props as { sizing: string }).sizing).toBe('auto');
+    expect(elementOf(editor, id).style?.fontSize).toBeCloseTo(40);
+    expect((elementOf(editor, id).props as { sizing: string }).sizing).toBe('auto');
 
     editor.elements.update(id, { w: 40 });
-    const narrowed = element(editor, id);
+    const narrowed = elementOf(editor, id);
     expect((narrowed.props as { sizing: string }).sizing).toBe('fixed');
     expect(narrowed.w).toBe(40);
     expect(narrowed.h).toBeGreaterThan(50);
@@ -112,18 +102,12 @@ describe('text element', () => {
     const { editor } = setupEditor();
     const id = editor.text.create({ text: 'short', x: 0, y: 0 });
     editor.sync.applyChanges(
-      {
-        format: 'drawback/changes',
-        formatVersion: 1,
-        id: 'remote-1',
-        origin: { kind: 'remote' },
-        ops: [
-          { op: 'patch', kind: 'element', id, set: { 'props.text': 'much longer text', w: 5 } },
-        ],
-      },
+      createChangeSet('remote-1', { kind: 'remote' }, [
+        { op: 'patch', kind: 'element', id, set: { 'props.text': 'much longer text', w: 5 } },
+      ]),
       { origin: { kind: 'remote', peerId: 'peer' } },
     );
-    expect(element(editor, id).w).toBe(5);
+    expect(elementOf(editor, id).w).toBe(5);
   });
 
   test('checked trust accepts derived sizes for content edits without resize rights', () => {
@@ -143,16 +127,12 @@ describe('text element', () => {
       trust: 'checked',
     });
     expect(result.status).toBe('applied');
-    expect(element(receiver, id).w).toBeCloseTo(element(sender, id).w);
+    expect(elementOf(receiver, id).w).toBeCloseTo(elementOf(sender, id).w);
 
     const resize = receiver.sync.applyChanges(
-      {
-        format: 'drawback/changes',
-        formatVersion: 1,
-        id: 'resize-only',
-        origin: { kind: 'remote' },
-        ops: [{ op: 'patch', kind: 'element', id, set: { w: 500 } }],
-      },
+      createChangeSet('resize-only', { kind: 'remote' }, [
+        { op: 'patch', kind: 'element', id, set: { w: 500 } },
+      ]),
       { origin: { kind: 'remote', peerId: 'sender' }, trust: 'checked' },
     );
     expect(resize.status).toBe('rejected');
@@ -163,15 +143,15 @@ describe('labels', () => {
   test('labels grow their shape and never shrink it', () => {
     const { editor } = setupEditor();
     const id = editor.elements.create({ type: 'core.rectangle', x: 0, y: 0, w: 100, h: 40 });
-    expect(element(editor, id).style).toMatchObject({
+    expect(elementOf(editor, id).style).toMatchObject({
       textAlign: 'center',
       verticalAlign: 'middle',
     });
     editor.elements.update(id, { label: { text: 'one\ntwo\nthree\nfour' } });
-    expect(element(editor, id).h).toBeCloseTo(4 * 25 + 16);
-    expect(element(editor, id).y).toBe(0);
+    expect(elementOf(editor, id).h).toBeCloseTo(4 * 25 + 16);
+    expect(elementOf(editor, id).y).toBe(0);
     editor.elements.update(id, { label: { text: 'one' } });
-    expect(element(editor, id).h).toBeCloseTo(4 * 25 + 16);
+    expect(elementOf(editor, id).h).toBeCloseTo(4 * 25 + 16);
 
     const ellipse = editor.elements.create({
       type: 'core.ellipse',
@@ -181,7 +161,7 @@ describe('labels', () => {
       h: 20,
       label: { text: 'x' },
     });
-    expect(element(editor, ellipse).h).toBeCloseTo((25 + 16) / Math.SQRT1_2);
+    expect(elementOf(editor, ellipse).h).toBeCloseTo((25 + 16) / Math.SQRT1_2);
     const diamond = editor.elements.create({
       type: 'core.diamond',
       x: 0,
@@ -190,7 +170,7 @@ describe('labels', () => {
       h: 20,
       label: { text: 'x' },
     });
-    expect(element(editor, diamond).h).toBeCloseTo((25 + 16) * 2);
+    expect(elementOf(editor, diamond).h).toBeCloseTo((25 + 16) * 2);
   });
 
   test('bound arrows follow label growth in the same transaction', () => {
@@ -214,8 +194,8 @@ describe('labels', () => {
     editor.events.on('transaction.commit', (event) => commits.push(event.changeSet));
     editor.elements.update(box, { label: { text: 'a\nb\nc\nd\ne\nf' } });
     expect(commits).toHaveLength(1);
-    const end = linearWorldPoints(element(editor, arrow)).at(-1);
-    expect(end?.y).toBeCloseTo(element(editor, box).h + 4, 0);
+    const end = linearWorldPoints(elementOf(editor, arrow)).at(-1);
+    expect(end?.y).toBeCloseTo(elementOf(editor, box).h + 4, 0);
   });
 
   test('validates labels only for labelable types', () => {
@@ -248,7 +228,7 @@ describe('labels', () => {
       h: 10,
       label: 'anything' as never,
     });
-    expect(element(editor, freedraw).label).toBe('anything');
+    expect(elementOf(editor, freedraw).label).toBe('anything');
   });
 
   test('custom elements opt in through the label hook', () => {
@@ -279,7 +259,7 @@ describe('labels', () => {
     const layout = editor.text.layout(id);
     expect(layout?.target).toBe('label');
     expect(layout?.box.minY).toBeGreaterThan(40);
-    expect(element(editor, id).h).toBe(40);
+    expect(elementOf(editor, id).h).toBe(40);
     expect(editor.text.canEdit(id)).toBe(true);
     expect(() => editor.elements.update(id, { label: { text: 'x', bad: true } as never })).toThrow(
       ValidationError,
@@ -325,7 +305,7 @@ describe('labels', () => {
         },
       ],
     } as never);
-    const layout = editor.text.layout('old-box' as ElementId);
+    const layout = editor.text.layout(asElementId('old-box'));
     expect(layout?.font).toEqual({ family: 'core.sans', size: 20, weight: 400, style: 'normal' });
     expect(layout?.align).toBe('center');
   });
@@ -345,10 +325,10 @@ describe('labels', () => {
         ],
       },
     });
-    const plain = editor.elements.bounds(arrow, 'geometric');
+    const plain = defined(editor.elements.bounds(arrow, 'geometric'));
     editor.elements.update(arrow, { label: { text: 'label\nsecond' } });
-    const labelled = editor.elements.bounds(arrow, 'geometric');
-    expect(labelled!.maxY - labelled!.minY).toBeGreaterThan(plain!.maxY - plain!.minY + 40);
+    const labelled = defined(editor.elements.bounds(arrow, 'geometric'));
+    expect(labelled.maxY - labelled.minY).toBeGreaterThan(plain.maxY - plain.minY + 40);
     expect(editor.elements.hitTest({ x: 100, y: 120 })).toContain(arrow);
     expect(editor.text.labelHit(arrow, { x: 100, y: 100 })).toBe(true);
     expect(editor.text.labelHit(arrow, { x: 5, y: 100 })).toBe(false);
@@ -373,14 +353,10 @@ describe('unbinding labels', () => {
     editor.selection.set([id]);
     expect(editor.commands.canExecute('core.text.unbind')).toBe(true);
 
-    const [textId] = editor.text.unbindLabels([id]);
+    const textId = defined(editor.text.unbindLabels([id])[0], 'text element');
 
-    if (textId === undefined) {
-      throw new Error('No text element was created.');
-    }
-
-    const text = element(editor, textId);
-    expect(element(editor, id).label).toBeUndefined();
+    const text = elementOf(editor, textId);
+    expect(elementOf(editor, id).label).toBeUndefined();
     expect(textOf(text)).toBe('Hello');
     // Cropped to the text and centered where the label was.
     expect(text.w).toBeCloseTo(width('Hello') * 1.5);
@@ -397,7 +373,7 @@ describe('unbinding labels', () => {
     expect(editor.commands.canExecute('core.text.unbind')).toBe(false);
 
     editor.history.undo();
-    expect(element(editor, id).label).toEqual({ text: 'Hello' });
+    expect(elementOf(editor, id).label).toEqual({ text: 'Hello' });
     expect(editor.elements.get(textId)).toBeUndefined();
   });
 
@@ -445,17 +421,17 @@ describe('editing sessions', () => {
     editor.text.update('Hi');
     expect(editor.interactions.preview(id)?.label).toEqual({ text: 'Hi' });
     editor.text.stopEditing();
-    expect(element(editor, id).label).toEqual({ text: 'Hi' });
+    expect(elementOf(editor, id).label).toEqual({ text: 'Hi' });
     expect(events.map((event) => event.state)).toEqual(['start', 'change', 'change', 'end']);
     expect(events.at(-1)?.reason).toBe('commit');
     editor.history.undo();
-    expect(element(editor, id).label).toBeUndefined();
+    expect(elementOf(editor, id).label).toBeUndefined();
     editor.history.redo();
 
     editor.text.startEditing(id);
     editor.text.update('changed');
     editor.text.stopEditing({ commit: false });
-    expect(element(editor, id).label).toEqual({ text: 'Hi' });
+    expect(elementOf(editor, id).label).toEqual({ text: 'Hi' });
     expect(editor.text.editing()).toBeUndefined();
     expect(editor.history.entries().length).toBe(undoBefore + 1);
   });
@@ -473,7 +449,7 @@ describe('editing sessions', () => {
     const session = editor.text.startCreating({ x: 10, y: 10 });
     editor.text.update('new text');
     editor.text.stopEditing();
-    expect(textOf(element(editor, session.elementId))).toBe('new text');
+    expect(textOf(elementOf(editor, session.elementId))).toBe('new text');
     expect(commits[0]?.previewId).toBe(session.id);
 
     editor.text.startEditing(session.elementId);
@@ -492,7 +468,7 @@ describe('editing sessions', () => {
     editor.text.startEditing(box);
     editor.text.update(' ');
     editor.text.stopEditing();
-    expect(element(editor, box).label).toBeUndefined();
+    expect(elementOf(editor, box).label).toBeUndefined();
   });
 
   test('composition pauses previews until it ends', () => {
@@ -510,7 +486,7 @@ describe('editing sessions', () => {
     scheduler.advance(20);
     expect(previews.at(-1)?.creations[0]?.props).toMatchObject({ text: '日本' });
     editor.text.stopEditing();
-    expect(textOf(element(editor, session.elementId))).toBe('日本');
+    expect(textOf(elementOf(editor, session.elementId))).toBe('日本');
   });
 
   test('editing requires content rights and is blocked in view mode', () => {
@@ -534,13 +510,7 @@ describe('editing sessions', () => {
     editor.text.startEditing(id);
     editor.text.update('xy');
     editor.sync.applyChanges(
-      {
-        format: 'drawback/changes',
-        formatVersion: 1,
-        id: 'remote-delete',
-        origin: { kind: 'remote' },
-        ops: [{ op: 'delete', kind: 'element', id }],
-      },
+      createChangeSet('remote-delete', { kind: 'remote' }, [{ op: 'delete', kind: 'element', id }]),
       { origin: { kind: 'remote', peerId: 'peer' } },
     );
     expect(editor.text.editing()).toBeUndefined();
@@ -553,7 +523,7 @@ describe('editing sessions', () => {
     editor.text.startEditing(id);
     editor.text.update('kept');
     editor.interactions.begin({ kind: 'translate' }).cancel();
-    expect(element(editor, id).label).toEqual({ text: 'kept' });
+    expect(elementOf(editor, id).label).toEqual({ text: 'kept' });
   });
 
   test('text tool clicks create text and double-click edits labels', () => {
@@ -591,7 +561,7 @@ describe('editing sessions', () => {
     const { editor: a, scheduler: aScheduler } = setupEditor();
     const b = setupEditor().editor;
     const id = a.elements.create({
-      id: 'box' as ElementId,
+      id: asElementId('box'),
       type: 'core.rectangle',
       x: 0,
       y: 0,
@@ -707,9 +677,9 @@ describe('fonts', () => {
       { replace: true },
     );
     expect(editor.document.revision).toBe(revision);
-    expect(editor.text.layout(id)?.layout.width).toBeGreaterThan(element(editor, id).w * 1.5);
+    expect(editor.text.layout(id)?.layout.width).toBeGreaterThan(elementOf(editor, id).w * 1.5);
     editor.text.refit();
-    expect(element(editor, id).w).toBeCloseTo(editor.text.layout(id)?.layout.width ?? 0);
+    expect(elementOf(editor, id).w).toBeCloseTo(editor.text.layout(id)?.layout.width ?? 0);
     expect(editor.history.canUndo()).toBe(true);
   });
 });

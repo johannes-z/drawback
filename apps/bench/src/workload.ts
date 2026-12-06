@@ -68,7 +68,7 @@ function installHelpers(): void {
 
   const frame = () => new Promise<void>((done) => requestAnimationFrame(() => done()));
   const bench = {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // shortcut: the page-side editor is untyped (the scenarios pass plain strings and loose inputs), type it once they use branded ids
     get editor(): any {
       return (Reflect.get(window, '__defaultEditor') as { editor: unknown }).editor;
     },
@@ -211,7 +211,7 @@ function installHelpers(): void {
 }
 
 // The page functions below run in the browser and read the helpers from there.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// shortcut: the page-side helpers are untyped like `editor` in installHelpers, type them once the scenarios use branded ids
 declare const __bench: any;
 
 const mean = (values: readonly number[]): number =>

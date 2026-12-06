@@ -85,17 +85,15 @@ export function familyOf(
 
   const value = color.trim().toLowerCase();
 
-  for (const [family, solid] of Object.entries(SOLID)) {
-    if (value === solid) {
-      return { family: family as ColorFamily, shade: undefined };
-    }
-  }
+  for (const { family } of COLOR_GRID) {
+    if (hasShades(family)) {
+      const shade = COLOR_SHADES[family].indexOf(value);
 
-  for (const [family, shades] of Object.entries(COLOR_SHADES)) {
-    const shade = shades.indexOf(value);
-
-    if (shade >= 0) {
-      return { family: family as ShadedFamily, shade };
+      if (shade >= 0) {
+        return { family, shade };
+      }
+    } else if (SOLID[family] === value) {
+      return { family, shade: undefined };
     }
   }
 

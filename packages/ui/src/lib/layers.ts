@@ -9,7 +9,7 @@ import type { Translate } from './i18n.js';
 import type { ContextMenuContext, ContextMenuItem } from './registry.js';
 
 /** The layer and every layer nested in it. */
-export function layerSubtree(editor: AnyEditor, id: LayerId): ReadonlySet<LayerId> {
+function layerSubtree(editor: AnyEditor, id: LayerId): ReadonlySet<LayerId> {
   const layers = editor.layers.list();
   const subtree = new Set<LayerId>([id]);
   let grew = true;
@@ -242,7 +242,7 @@ export function layerMenuItems(
 }
 
 /** Whether a key event is `shortcut` (`Mod+Shift+L` style; Backspace also counts as Delete). */
-export function matchesShortcut(
+function matchesShortcut(
   event: {
     readonly key: string;
     readonly code: string;

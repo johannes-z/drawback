@@ -16,6 +16,7 @@ import {
   type GridGeometry,
   type OffsetLayout,
 } from '../src/grid/index.js';
+import { defined } from './helpers.js';
 
 function random(seed: number): () => number {
   let state = seed >>> 0;
@@ -47,8 +48,8 @@ function insidePolygon(
     index < polygon.length;
     previous = index, index += 1
   ) {
-    const a = polygon[index]!;
-    const b = polygon[previous]!;
+    const a = defined(polygon[index]);
+    const b = defined(polygon[previous]);
 
     if (
       a.y > point.y !== b.y > point.y &&

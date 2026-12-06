@@ -2,6 +2,7 @@ import { expect, test, type Page } from './fixtures.js';
 import {
   canvasOrigin,
   createElement,
+  drag,
   editorA,
   elementOf,
   openEditor,
@@ -12,29 +13,16 @@ test.beforeEach(async ({ page }) => {
   await openEditor(page);
 });
 
-async function drag(
-  page: Page,
-  from: readonly [number, number],
-  to: readonly [number, number],
-): Promise<void> {
-  const origin = await canvasOrigin(page);
-  await page.mouse.move(origin.x + from[0], origin.y + from[1]);
-  await page.mouse.down();
+async function frameId(page: Page): Promise<string> {
+  const id = await page.evaluate(
+    () => window.__defaultEditor.editor.elements.query({ type: 'core.frame' })[0]?.id,
+  );
 
-  for (let step = 1; step <= 10; step += 1) {
-    await page.mouse.move(
-      origin.x + from[0] + ((to[0] - from[0]) * step) / 10,
-      origin.y + from[1] + ((to[1] - from[1]) * step) / 10,
-    );
+  if (id === undefined) {
+    throw new Error('No frame was created.');
   }
 
-  await page.mouse.up();
-}
-
-async function frameId(page: Page): Promise<string | undefined> {
-  return page.evaluate(
-    () => window.__defaultEditor!.editor.elements.query({ type: 'core.frame' })[0]?.id,
-  );
+  return id;
 }
 
 test('the frame tool draws a frame that adopts, moves and clips its children', async ({ page }) => {
@@ -52,18 +40,17 @@ test('the frame tool draws a frame that adopts, moves and clips its children', a
   await drag(page, [400, 200], [700, 400]);
 
   const frame = await frameId(page);
-  expect(frame).toBeDefined();
   expect((await elementOf(page, inside))?.frameId).toBe(frame);
 
   // Drag the frame by its name label: the child moves along.
-  await page.evaluate(() => window.__defaultEditor!.editor.selection.clear());
+  await page.evaluate(() => window.__defaultEditor.editor.selection.clear());
   await drag(page, [410, 188], [460, 188]);
-  expect((await elementOf(page, frame!))?.x).toBe(450);
+  expect((await elementOf(page, frame))?.x).toBe(450);
   expect((await elementOf(page, inside))?.x).toBe(500);
 
   // Partly outside: the child is clipped at the frame's right edge (750).
   await page.evaluate(
-    (id) => window.__defaultEditor!.editor.elements.update(id as never, { x: 720 }),
+    (id) => window.__defaultEditor.editor.elements.update(id as never, { x: 720 }),
     inside,
   );
   expect((await elementOf(page, inside))?.frameId).toBe(frame);
@@ -129,7 +116,7 @@ test('canvas elements stack between HTML views in render order', async ({ page }
 
   // Sent behind the first card, the rectangle no longer needs a canvas of its own.
   await page.evaluate(
-    (id) => window.__defaultEditor!.editor.order.sendToBack([id as never]),
+    (id) => window.__defaultEditor.editor.order.sendToBack([id as never]),
     middle,
   );
   await expect.poll(layers).toEqual(['canvas', 'html', 'html']);

@@ -1,30 +1,31 @@
 import { expect, test, type Locator, type Page } from './fixtures.js';
-import { canvasOrigin, createElement, editorA, openEditor, select } from './ui-helpers.js';
+import {
+  boxOf,
+  canvasOrigin,
+  createElement,
+  editorA,
+  openEditor,
+  select,
+  type Box,
+} from './ui-helpers.js';
 
 const PHONE = { width: 390, height: 844 };
 const PHONE_LANDSCAPE = { width: 844, height: 390 };
 
-type Box = {
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
-};
+function viewportOf(page: Page): { readonly width: number; readonly height: number } {
+  const size = page.viewportSize();
 
-async function box(locator: Locator): Promise<Box> {
-  const value = await locator.boundingBox();
-
-  if (value === null) {
-    throw new Error('Element has no layout box.');
+  if (size === null) {
+    throw new Error('The page has no viewport.');
   }
 
-  return value;
+  return size;
 }
 
 /** Asserts that `locator` lies fully inside the viewport. */
 async function expectOnScreen(page: Page, locator: Locator): Promise<void> {
-  const rect = await box(locator);
-  const viewport = page.viewportSize()!;
+  const rect = await boxOf(locator);
+  const viewport = viewportOf(page);
   expect(rect.x).toBeGreaterThanOrEqual(0);
   expect(rect.y).toBeGreaterThanOrEqual(0);
   expect(rect.x + rect.width).toBeLessThanOrEqual(viewport.width + 0.5);
@@ -55,15 +56,15 @@ test.describe('phone portrait', () => {
 
   test('uses the compact layout with the toolbar docked at the bottom', async ({ page }) => {
     await expect(root(page)).toHaveAttribute('data-layout', 'compact');
-    const bar = await box(toolbar(page));
-    const viewport = page.viewportSize()!;
+    const bar = await boxOf(toolbar(page));
+    const viewport = viewportOf(page);
     // Docked to the bottom edge, inside the screen.
     expect(viewport.height - (bar.y + bar.height)).toBeLessThan(24);
     await expectOnScreen(page, toolbar(page));
     // Shortcut hints are desktop-only.
     await expect(toolbar(page).locator('.db-tool-key').first()).toBeHidden();
     // Excalidraw-sized buttons: compact, still a comfortable tap target.
-    const select = await box(toolbar(page).getByTestId('tool-core.select'));
+    const select = await boxOf(toolbar(page).getByTestId('tool-core.select'));
     expect(select.height).toBe(36);
     expect(select.width).toBe(36);
   });
@@ -98,14 +99,14 @@ test.describe('phone portrait', () => {
     expect(style.shadow).toBe('none');
 
     // Aligned right: the redo icon sits right above the toolbar's last button.
-    const redo = await box(editorA(page).getByTestId('redo'));
-    const last = await box(toolbar(page).getByTestId('tool-overflow'));
+    const redo = await boxOf(editorA(page).getByTestId('redo'));
+    const last = await boxOf(toolbar(page).getByTestId('tool-overflow'));
     expect(Math.abs(redo.x + redo.width - (last.x + last.width))).toBeLessThanOrEqual(1);
     expect(redo.y + redo.height).toBeLessThanOrEqual(last.y);
     expect(last.y - (redo.y + redo.height)).toBeLessThan(32);
-    const undo = await box(editorA(page).getByTestId('undo'));
+    const undo = await boxOf(editorA(page).getByTestId('undo'));
     expect(undo.x).toBeGreaterThan(
-      (await box(toolbar(page))).x + (await box(toolbar(page))).width / 2,
+      (await boxOf(toolbar(page))).x + (await boxOf(toolbar(page))).width / 2,
     );
 
     // They still work.
@@ -113,13 +114,13 @@ test.describe('phone portrait', () => {
     await editorA(page).getByTestId('undo').click();
     expect(
       await page.evaluate(
-        () => window.__defaultEditor!.editor.elements.query({ type: 'core.rectangle' }).length,
+        () => window.__defaultEditor.editor.elements.query({ type: 'core.rectangle' }).length,
       ),
     ).toBe(0);
     await editorA(page).getByTestId('redo').click();
     expect(
       await page.evaluate(
-        () => window.__defaultEditor!.editor.elements.query({ type: 'core.rectangle' }).length,
+        () => window.__defaultEditor.editor.elements.query({ type: 'core.rectangle' }).length,
       ),
     ).toBe(1);
   });
@@ -136,13 +137,13 @@ test.describe('phone portrait', () => {
     }
 
     // The bottom controls never sit under the toolbar.
-    const bar = await box(toolbar(page));
+    const bar = await boxOf(toolbar(page));
 
     for (const selector of ['.db-bottom-left > *', '.db-bottom-right > *']) {
       const items = editorA(page).locator(selector).filter({ visible: true });
 
       for (let index = 0; index < (await items.count()); index += 1) {
-        expect(overlaps(await box(items.nth(index)), bar)).toBe(false);
+        expect(overlaps(await boxOf(items.nth(index)), bar)).toBe(false);
       }
     }
 
@@ -165,15 +166,15 @@ test.describe('phone portrait', () => {
 
     // The sheet spans the screen between the top bar and the bottom controls.
     await expectOnScreen(page, propertiesPanel(page));
-    const sheet = await box(propertiesPanel(page));
+    const sheet = await boxOf(propertiesPanel(page));
     expect(sheet.width).toBeGreaterThan(PHONE.width - 40);
-    expect(overlaps(sheet, await box(toolbar(page)))).toBe(false);
-    expect(overlaps(sheet, await box(editorA(page).locator('.db-bottom-left')))).toBe(false);
-    expect(overlaps(sheet, await box(propertiesToggle(page)))).toBe(false);
+    expect(overlaps(sheet, await boxOf(toolbar(page)))).toBe(false);
+    expect(overlaps(sheet, await boxOf(editorA(page).locator('.db-bottom-left')))).toBe(false);
+    expect(overlaps(sheet, await boxOf(propertiesToggle(page)))).toBe(false);
 
     // The panel's own content scrolls instead of growing past the sheet.
     const scroll = propertiesPanel(page).locator('.db-scroll').first();
-    const scrollBox = await box(scroll);
+    const scrollBox = await boxOf(scroll);
     expect(scrollBox.y + scrollBox.height).toBeLessThanOrEqual(sheet.y + sheet.height + 0.5);
 
     await propertiesToggle(page).click();
@@ -197,7 +198,7 @@ test.describe('phone portrait', () => {
     await expect(propertiesPanel(page)).toHaveCount(0);
     await expect(propertiesToggle(page)).toHaveAttribute('aria-pressed', 'false');
     await expectOnScreen(page, layersPanel(page));
-    expect(overlaps(await box(layersPanel(page)), await box(toolbar(page)))).toBe(false);
+    expect(overlaps(await boxOf(layersPanel(page)), await boxOf(toolbar(page)))).toBe(false);
 
     await propertiesToggle(page).click();
     await expect(propertiesPanel(page)).toBeVisible();
@@ -212,7 +213,7 @@ test.describe('phone portrait', () => {
     await opacity.scrollIntoViewIfNeeded();
     await opacity.fill('50');
     const opacityOf = await page.evaluate(
-      (elementId) => window.__defaultEditor!.editor.elements.get(elementId as never)?.opacity,
+      (elementId) => window.__defaultEditor.editor.elements.get(elementId as never)?.opacity,
       id,
     );
     expect(opacityOf).toBeCloseTo(0.5);
@@ -229,7 +230,7 @@ test.describe('phone portrait', () => {
         .locator(
           '[data-testid^="tool-core."], [data-testid^="tool-group-"], [data-testid="tool-overflow"]',
         )
-        .evaluateAll((list) => list.map((button) => (button as HTMLElement).dataset['testid'])),
+        .evaluateAll((list) => list.map((button) => button.getAttribute('data-testid'))),
     ).toEqual([
       'tool-core.hand',
       'tool-core.select',
@@ -258,8 +259,8 @@ test.describe('phone portrait', () => {
     const menu = editorA(page).getByTestId('tool-overflow-menu');
     await expect(menu).toBeVisible();
     await expectOnScreen(page, menu);
-    const menuBox = await box(menu);
-    expect(menuBox.y + menuBox.height).toBeLessThanOrEqual((await box(bar)).y + 0.5);
+    const menuBox = await boxOf(menu);
+    expect(menuBox.y + menuBox.height).toBeLessThanOrEqual((await boxOf(bar)).y + 0.5);
 
     const labels = await menu.getByRole('menuitem').allTextContents();
 
@@ -278,7 +279,7 @@ test.describe('phone portrait', () => {
     // Picking one activates it and marks the menu button as holding the active tool.
     await menu.getByRole('menuitem').filter({ hasText: 'Text' }).click();
     await expect(menu).toHaveCount(0);
-    expect(await page.evaluate(() => window.__defaultEditor!.editor.tools.active())).toBe(
+    expect(await page.evaluate(() => window.__defaultEditor.editor.tools.active())).toBe(
       'core.text',
     );
     await expect(overflow).toHaveAttribute('aria-pressed', 'true');
@@ -296,7 +297,7 @@ test.describe('phone portrait', () => {
     const bar = toolbar(page);
     const shapes = bar.getByTestId('tool-group-shapes');
     const popover = editorA(page).getByTestId('tool-group-shapes-menu');
-    const active = () => page.evaluate(() => window.__defaultEditor!.editor.tools.active());
+    const active = () => page.evaluate(() => window.__defaultEditor.editor.tools.active());
 
     // A tap activates the group's tool and shows its options.
     await shapes.click();
@@ -304,12 +305,12 @@ test.describe('phone portrait', () => {
     await expect(shapes).toHaveAttribute('aria-pressed', 'true');
     await expect(popover).toBeVisible();
     await expectOnScreen(page, popover);
-    const popoverBox = await box(popover);
-    expect(popoverBox.y + popoverBox.height).toBeLessThanOrEqual((await box(bar)).y + 0.5);
+    const popoverBox = await boxOf(popover);
+    expect(popoverBox.y + popoverBox.height).toBeLessThanOrEqual((await boxOf(bar)).y + 0.5);
     expect(
       await popover
         .locator('.db-icon-button')
-        .evaluateAll((list) => list.map((button) => (button as HTMLElement).dataset['testid'])),
+        .evaluateAll((list) => list.map((button) => button.getAttribute('data-testid'))),
     ).toEqual(['tool-core.rectangle', 'tool-core.diamond', 'tool-core.ellipse']);
     await expect(popover.getByTestId('tool-core.rectangle')).toHaveAttribute(
       'aria-pressed',
@@ -356,7 +357,7 @@ test.describe('phone portrait', () => {
     await page.mouse.move(origin.x + 220, origin.y + 330, { steps: 4 });
     await page.mouse.up();
     const rectangles = await page.evaluate(
-      () => window.__defaultEditor!.editor.elements.query({ type: 'core.rectangle' }).length,
+      () => window.__defaultEditor.editor.elements.query({ type: 'core.rectangle' }).length,
     );
     expect(rectangles).toBe(1);
   });
@@ -380,7 +381,7 @@ test.describe('phone portrait: no minimap', () => {
 
   test('the minimap command cannot run', async ({ page }) => {
     const result = await page.evaluate(() => {
-      const { editor } = window.__defaultEditor!;
+      const { editor } = window.__defaultEditor;
       return {
         canExecute: editor.commands.canExecute('ui.minimap.toggle'),
         executed: editor.commands.execute('ui.minimap.toggle'),
@@ -401,7 +402,7 @@ test.describe('phone landscape (touch)', () => {
     await propertiesToggle(page).tap();
     await expect(propertiesPanel(page)).toBeVisible();
     await expectOnScreen(page, propertiesPanel(page));
-    expect(overlaps(await box(propertiesPanel(page)), await box(toolbar(page)))).toBe(false);
+    expect(overlaps(await boxOf(propertiesPanel(page)), await boxOf(toolbar(page)))).toBe(false);
     await expectOnScreen(page, toolbar(page));
   });
 });

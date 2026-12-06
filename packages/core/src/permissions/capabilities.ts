@@ -1,3 +1,4 @@
+import { isNamespacedId } from '../model/ids.js';
 import { DuplicateIdError, ValidationError } from '../errors.js';
 
 export type CapabilityTarget = 'element' | 'layer' | 'group' | 'editor';
@@ -14,7 +15,6 @@ export interface CapabilityRegistration {
   readonly targets?: readonly CapabilityTarget[];
 }
 
-const CAPABILITY_PATTERN = /^[a-z][a-z0-9-]*(?:\.[a-z0-9-]+)+$/;
 const ALL_TARGETS: readonly CapabilityTarget[] = ['element', 'layer', 'group', 'editor'];
 
 export const CORE_CAPABILITIES: readonly (readonly [string, readonly CapabilityTarget[]])[] = [
@@ -89,7 +89,7 @@ export class CapabilityRegistry {
   }
 
   #add(id: string, options: CapabilityRegistration, builtin: boolean): void {
-    if (!CAPABILITY_PATTERN.test(id)) {
+    if (!isNamespacedId(id)) {
       throw new ValidationError(`Capability "${id}" must be a namespaced lowercase identifier.`);
     }
 

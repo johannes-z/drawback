@@ -2,6 +2,8 @@ import {
   applyMatrix,
   elementMatrix,
   multiplyMatrix,
+  translationMatrix,
+  viewportMatrix,
   type Editor,
   type ElementDefinition,
   type ElementRecord,
@@ -9,20 +11,12 @@ import {
   type Matrix2D,
   toError,
 } from '@drawback/core';
+import { matrixCss } from '../view/display.js';
 
 export interface TextEditorView {
   /** Mounts, positions or removes the textarea for the current session. */
   sync(): void;
-  element(): HTMLTextAreaElement | undefined;
   dispose(): void;
-}
-
-function matrixCss(matrix: Matrix2D): string {
-  return `matrix(${matrix.a},${matrix.b},${matrix.c},${matrix.d},${matrix.e},${matrix.f})`;
-}
-
-function translation(x: number, y: number): Matrix2D {
-  return { a: 1, b: 0, c: 0, d: 1, e: x, f: y };
 }
 
 function isMac(): boolean {
@@ -174,15 +168,7 @@ export function createTextEditor<Definitions extends readonly ElementDefinition[
     record: ElementRecord,
     text: ElementTextLayout,
   ): void => {
-    const camera = editor.viewport.get();
-    const view: Matrix2D = {
-      a: camera.zoom,
-      b: 0,
-      c: 0,
-      d: camera.zoom,
-      e: -camera.x * camera.zoom,
-      f: -camera.y * camera.zoom,
-    };
+    const view = viewportMatrix(editor.viewport.get());
     const local = elementMatrix(record);
     const width = text.box.maxX - text.box.minX;
     const height = Math.max(text.layout.height, text.layout.lineHeight);
@@ -193,7 +179,7 @@ export function createTextEditor<Definitions extends readonly ElementDefinition[
         x: (text.box.minX + text.box.maxX) / 2,
         y: (text.box.minY + text.box.maxY) / 2,
       });
-      matrix = multiplyMatrix(view, translation(center.x - width / 2, center.y - height / 2));
+      matrix = multiplyMatrix(view, translationMatrix(center.x - width / 2, center.y - height / 2));
     } else {
       const flip: Matrix2D = {
         a: record.flipX ? -1 : 1,
@@ -205,7 +191,7 @@ export function createTextEditor<Definitions extends readonly ElementDefinition[
       };
       matrix = multiplyMatrix(
         multiplyMatrix(view, local),
-        multiplyMatrix(flip, translation(text.box.minX, text.box.minY)),
+        multiplyMatrix(flip, translationMatrix(text.box.minX, text.box.minY)),
       );
     }
 
@@ -299,7 +285,6 @@ export function createTextEditor<Definitions extends readonly ElementDefinition[
 
   return {
     sync,
-    element: () => textarea,
     dispose: () => unmount(),
   };
 }

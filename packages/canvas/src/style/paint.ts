@@ -1,5 +1,13 @@
 import { shapeBounds, type Box, type ElementStyle, type Point, type Shape } from '@drawback/core';
-import { roughCircle, roughMark, roughPaths, type RoughFill, type RoughPaths } from './rough.js';
+import {
+  hatchGap,
+  hatchWeight,
+  isRoughFill,
+  roughCircle,
+  roughMark,
+  roughPaths,
+  type RoughPaths,
+} from './rough.js';
 
 /** Minimal render context needed by paint helpers; `RenderContext` satisfies it. */
 export interface PaintContext {
@@ -158,7 +166,7 @@ function drawHatch(
   shape: Shape,
   cross: boolean,
 ): void {
-  const gap = style.hachureGap > 0 ? style.hachureGap : Math.max(4, style.strokeWidth * 4);
+  const gap = hatchGap(style);
   const key = `${bounds.minX},${bounds.minY},${bounds.maxX},${bounds.maxY},${gap},${style.hachureAngle},${cross}`;
   let entry = hatchCache.get(shape);
 
@@ -173,8 +181,7 @@ function drawHatch(
     hatchCache.set(shape, entry);
   }
 
-  context.lineWidth =
-    style.fillWeight > 0 ? style.fillWeight : Math.max(0.5, style.strokeWidth / 2);
+  context.lineWidth = hatchWeight(style);
   context.strokeStyle = style.fillColor;
   context.setLineDash([]);
   context.lineCap = 'butt';
@@ -248,8 +255,6 @@ export function paintShape(
   }
 }
 
-const ROUGH_FILLS: readonly string[] = ['solid', 'hachure', 'cross-hatch'];
-
 function paintRough(
   context: CanvasRenderingContext2D,
   renderContext: PaintContext,
@@ -258,8 +263,7 @@ function paintRough(
   const { shape, path } = renderContext.geometry;
   const style = renderContext.style;
   const fillable = isFillableShape(shape);
-  const fill =
-    fillable && ROUGH_FILLS.includes(style.fillStyle) ? (style.fillStyle as RoughFill) : undefined;
+  const fill = fillable && isRoughFill(style.fillStyle) ? style.fillStyle : undefined;
   const paths = roughPaths(
     strokeShape,
     style,
@@ -284,8 +288,7 @@ function paintRough(
   }
 
   if (paths.sketch !== undefined) {
-    context.lineWidth =
-      style.fillWeight > 0 ? style.fillWeight : Math.max(0.5, style.strokeWidth / 2);
+    context.lineWidth = hatchWeight(style);
     context.strokeStyle = style.fillColor;
     context.setLineDash([]);
     context.lineCap = 'round';

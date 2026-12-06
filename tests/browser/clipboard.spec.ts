@@ -1,4 +1,5 @@
 import { expect, test, type Page } from './fixtures.js';
+import { boxOf } from './ui-helpers.js';
 
 const EMPTY = {
   format: 'drawback/document',
@@ -100,10 +101,7 @@ test('copy and paste through native clipboard events duplicate the selection', a
   );
   expect(new Set(ids).size).toBe(2);
 
-  const html = await clipboardEvent(page, '#canvas-a', 'paste', {
-    'text/html': written['text/html'] ?? '',
-  });
-  expect(html).toBeDefined();
+  await clipboardEvent(page, '#canvas-a', 'paste', { 'text/html': written['text/html'] ?? '' });
   expect(await count(page, 'editorA')).toBe(3);
 });
 
@@ -128,7 +126,7 @@ test('plain text pastes as a text element', async ({ page, browserName }) => {
     () => window.__canvasPlayground?.editorA.elements.query({ type: 'core.text' }) ?? [],
   );
   expect(texts).toHaveLength(1);
-  expect((texts[0]!.props as { text: string }).text).toBe('Hello table');
+  expect(texts[0]?.props).toMatchObject({ text: 'Hello table' });
 });
 
 test('Excalidraw clipboard data pastes as shapes with labels', async ({ page, browserName }) => {
@@ -222,12 +220,7 @@ test('toolbar commands fall back to the shared buffer between editors', async ({
 test('dropping a payload pastes at the drop point', async ({ page, browserName }) => {
   test.skip(browserName === 'firefox', SYNTHETIC_DATA);
   const written = await clipboardEvent(page, '#canvas-a', 'copy');
-  const bounds = await page.locator('#canvas-b').boundingBox();
-
-  if (bounds === null) {
-    throw new Error('Canvas host has no layout box.');
-  }
-
+  const bounds = await boxOf(page.locator('#canvas-b'));
   await page.evaluate(
     ([text, x, y]) => {
       const root = document.querySelector('#canvas-b [data-testid="canvas-root"]');

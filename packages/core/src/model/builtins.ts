@@ -7,7 +7,7 @@ import { createImageElement } from './image.js';
 import { MaskRegistry } from '../masks/masks.js';
 
 /** `core.image` with the built-in masks; each editor registers its own instance. */
-export const imageElement = createImageElement(new MaskRegistry());
+const imageElement = createImageElement(new MaskRegistry());
 
 export const builtinElements = [
   rectangleElement,

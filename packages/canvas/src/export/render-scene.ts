@@ -99,7 +99,7 @@ export function drawElement(
   const geometry = editor.elements.geometryFor(element);
   const layerState = editor.layers.effective(element.layerId);
 
-  if (geometry === undefined || layerState.hidden) {
+  if (layerState.hidden) {
     return false;
   }
 

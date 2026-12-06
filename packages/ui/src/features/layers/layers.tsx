@@ -240,16 +240,10 @@ export function LayersPanel({ thumbnails = false, onClose }: LayersPanelProps): 
 
       if (row.kind === 'layer') {
         const index = rows.indexOf(row);
-        const sibling = rows
-          .slice(0, index)
-          .reverse()
-          .concat(rows.slice(index + 1))
-          .find(
-            (entry) =>
-              entry.kind === 'layer' &&
-              entry.depth === row.depth &&
-              (up ? rows.indexOf(entry) < index : rows.indexOf(entry) > index),
-          );
+        const candidates = up ? rows.slice(0, index).reverse() : rows.slice(index + 1);
+        const sibling = candidates.find(
+          (entry) => entry.kind === 'layer' && entry.depth === row.depth,
+        );
 
         if (sibling !== undefined) {
           dropLayer(editor, row.record.id, sibling, up ? 'above' : 'below');
@@ -267,10 +261,11 @@ export function LayersPanel({ thumbnails = false, onClose }: LayersPanelProps): 
       toggleExpanded(row);
     } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
-      const next = (event.currentTarget.parentElement?.querySelector(
-        `[data-row-index="${rows.indexOf(row) + (event.key === 'ArrowDown' ? 1 : -1)}"]`,
-      ) ?? null) as HTMLElement | null;
-      next?.focus();
+      event.currentTarget.parentElement
+        ?.querySelector<HTMLElement>(
+          `[data-row-index="${rows.indexOf(row) + (event.key === 'ArrowDown' ? 1 : -1)}"]`,
+        )
+        ?.focus();
     }
   };
 

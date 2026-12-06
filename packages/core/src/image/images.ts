@@ -21,6 +21,7 @@ import {
   type ImageCrop,
   type ImageProps,
 } from '../model/image.js';
+import type { AssetCreateInput } from '../model/record-inputs.js';
 import type { AssetRecord, ElementRecord, JsonObject } from '../model/types.js';
 import type { SelectionHandle } from '../selection/selection.js';
 import type {
@@ -174,7 +175,7 @@ export class ImagesController {
     }
 
     let prepared: PreparedFile | undefined;
-    let urlAsset: { src: string; width?: number; height?: number } | undefined;
+    let urlAsset: Awaited<ReturnType<AssetController['prepareUrl']>> | undefined;
     let existing: AssetRecord | undefined;
 
     if (input.file !== undefined) {
@@ -235,10 +236,10 @@ export class ImagesController {
             naturalHeight,
             ...(input.mask === undefined || input.mask === 'rect' ? {} : { mask: input.mask }),
           },
-        } as never);
+        });
       },
       { label: 'Insert image', ...options },
-    ) as ElementId;
+    );
   }
 
   #placementSize(
@@ -281,38 +282,39 @@ export class ImagesController {
     }
 
     const assetId = asAssetId(this.#host.nextId());
-    let prepared: PreparedFile | undefined;
-    let urlAsset: { src: string; width?: number; height?: number } | undefined;
+    let assetInput: AssetCreateInput;
+    let width = 0;
+    let height = 0;
 
     if (typeof source === 'string') {
-      urlAsset = await this.#assets.prepareUrl(source);
+      const url = await this.#assets.prepareUrl(source);
+      width = url.width ?? 0;
+      height = url.height ?? 0;
+      assetInput = {
+        id: assetId,
+        type: 'image',
+        status: 'ready',
+        src: url.src,
+        ...(width > 0 ? { width, height } : {}),
+      };
     } else {
-      prepared = await this.#assets.api.prepareFile(source);
+      const prepared = await this.#assets.api.prepareFile(source);
       this.#assets.api.attachFile(assetId, prepared);
+      width = prepared.width ?? 0;
+      height = prepared.height ?? 0;
+      assetInput = this.#assets.pendingInput(prepared, assetId);
     }
 
-    const width = prepared?.width ?? urlAsset?.width ?? 0;
-    const height = prepared?.height ?? urlAsset?.height ?? 0;
     const props = readImageProps(this.#image(id) ?? element);
     this.#host.editor.transact(
       (transaction) => {
-        transaction.assets.create(
-          prepared !== undefined
-            ? this.#assets.pendingInput(prepared, assetId)
-            : {
-                id: assetId,
-                type: 'image',
-                status: 'ready',
-                src: (urlAsset as { src: string }).src,
-                ...(width > 0 ? { width, height } : {}),
-              },
-        );
+        transaction.assets.create(assetInput);
         transaction.elements.update(id, {
           props: withCrop(
             { ...props, assetId, naturalWidth: width, naturalHeight: height },
             undefined,
           ),
-        } as ElementUpdate);
+        });
       },
       { label: 'Replace image' },
     );
@@ -352,7 +354,7 @@ export class ImagesController {
           w,
           h,
           props: withCrop(props, undefined),
-        } as ElementUpdate,
+        },
       ]);
     }
 
@@ -383,7 +385,7 @@ export class ImagesController {
       (transaction) =>
         transaction.elements.update(id, {
           props: withCrop(props, clamped),
-        } as ElementUpdate),
+        }),
       { label: 'Crop image', ...options },
     );
   }
@@ -443,10 +445,9 @@ export class ImagesController {
 
     this.#host.editor.linear.exit();
 
-    if (
-      this.#host.editor.selection.get().length !== 1 ||
-      this.#host.editor.selection.get()[0] !== id
-    ) {
+    const selection = this.#host.editor.selection.get();
+
+    if (selection.length !== 1 || selection[0] !== id) {
       this.#host.editor.selection.set([id]);
     }
 
@@ -595,7 +596,7 @@ export class ImagesController {
         w,
         h,
         props: withCrop(props, crop),
-      } as ElementUpdate);
+      });
     };
 
     return {
@@ -647,7 +648,7 @@ export class ImagesController {
       const y = Math.min(Math.max(crop.y - delta.y / scaleY, 0), props.naturalHeight - crop.height);
       gesture.preview(id, {
         props: withCrop(props, { ...crop, x, y }),
-      } as ElementUpdate);
+      });
     };
 
     return {
@@ -697,9 +698,7 @@ export class ImagesController {
       JSON.stringify(crop) !== JSON.stringify(props.crop);
 
     return changed
-      ? ({
-          props: withCrop({ ...props, naturalWidth, naturalHeight }, crop),
-        } as ElementUpdate)
+      ? { props: withCrop({ ...props, naturalWidth, naturalHeight }, crop) }
       : undefined;
   }
 

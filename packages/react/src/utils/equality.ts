@@ -4,20 +4,16 @@ export function shallowEqual(left: unknown, right: unknown): boolean {
     return true;
   }
 
-  if (
-    left === null ||
-    right === null ||
-    typeof left !== 'object' ||
-    typeof right !== 'object' ||
-    Array.isArray(left) !== Array.isArray(right)
-  ) {
+  if (left === null || right === null || typeof left !== 'object' || typeof right !== 'object') {
     return false;
   }
 
-  if (Array.isArray(left)) {
-    const other = right as unknown[];
+  if (Array.isArray(left) || Array.isArray(right)) {
     return (
-      left.length === other.length && left.every((value, index) => Object.is(value, other[index]))
+      Array.isArray(left) &&
+      Array.isArray(right) &&
+      left.length === right.length &&
+      left.every((value, index) => Object.is(value, right[index]))
     );
   }
 
@@ -39,20 +35,16 @@ export function deepEqual(left: unknown, right: unknown): boolean {
     return true;
   }
 
-  if (
-    left === null ||
-    right === null ||
-    typeof left !== 'object' ||
-    typeof right !== 'object' ||
-    Array.isArray(left) !== Array.isArray(right)
-  ) {
+  if (left === null || right === null || typeof left !== 'object' || typeof right !== 'object') {
     return false;
   }
 
-  if (Array.isArray(left)) {
-    const other = right as unknown[];
+  if (Array.isArray(left) || Array.isArray(right)) {
     return (
-      left.length === other.length && left.every((value, index) => deepEqual(value, other[index]))
+      Array.isArray(left) &&
+      Array.isArray(right) &&
+      left.length === right.length &&
+      left.every((value, index) => deepEqual(value, right[index]))
     );
   }
 

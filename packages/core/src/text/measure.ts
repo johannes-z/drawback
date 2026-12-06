@@ -27,7 +27,8 @@ export interface FontMetrics {
   readonly avgAdvance?: number;
 }
 
-const DEFAULT_METRICS: FontMetrics = { ascent: 0.9, descent: 0.22, avgAdvance: 0.55 };
+const DEFAULT_ADVANCE = 0.55;
+const DEFAULT_METRICS: FontMetrics = { ascent: 0.9, descent: 0.22, avgAdvance: DEFAULT_ADVANCE };
 const WIDE_RANGES: readonly (readonly [number, number])[] = [
   [0x1100, 0x115f],
   [0x2e80, 0x303e],
@@ -80,7 +81,7 @@ export function createApproximateMeasurer(
   return {
     measure(text, font) {
       const metrics = metricsOf(font.family) ?? DEFAULT_METRICS;
-      const advance = metrics.avgAdvance ?? DEFAULT_METRICS.avgAdvance ?? 0.55;
+      const advance = metrics.avgAdvance ?? DEFAULT_ADVANCE;
       const weight = 1 + Math.max(0, font.weight - 400) / 2000;
       let em = 0;
 

@@ -21,10 +21,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
   fonts: 2,
 };
 
-function scripts(directory: string): string[] {
+function moduleFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const path = join(directory, entry.name);
-    return entry.isDirectory() ? scripts(path) : entry.name.endsWith('.mjs') ? [path] : [];
+    return entry.isDirectory() ? moduleFiles(path) : entry.name.endsWith('.mjs') ? [path] : [];
   });
 }
 
@@ -32,7 +32,7 @@ const problems: string[] = [];
 const sizes: { name: string; unit: string; value: number }[] = [];
 
 for (const [name, budget] of Object.entries(BUDGETS)) {
-  const files = scripts(join(ROOT, 'packages', name, 'dist'));
+  const files = moduleFiles(join(ROOT, 'packages', name, 'dist'));
 
   if (files.length === 0) {
     problems.push(`@drawback/${name}: no build output; run \`bun run build\` first.`);

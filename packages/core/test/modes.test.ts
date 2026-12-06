@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { PermissionDeniedError, type ModeChangeEvent } from '../src/index.js';
+import { createChangeSet, PermissionDeniedError, type ModeChangeEvent } from '../src/index.js';
 import { key, setupEditor } from './helpers.js';
 
 describe('modes', () => {
@@ -24,13 +24,11 @@ describe('modes', () => {
     expect(editor.selection.handles()).toEqual([]);
 
     expect(
-      editor.sync.applyChanges({
-        format: 'drawback/changes',
-        formatVersion: 1,
-        id: 'gm',
-        origin: { kind: 'remote' },
-        ops: [{ op: 'patch', kind: 'element', id, set: { x: 50 } }],
-      }).status,
+      editor.sync.applyChanges(
+        createChangeSet('gm', { kind: 'remote' }, [
+          { op: 'patch', kind: 'element', id, set: { x: 50 } },
+        ]),
+      ).status,
     ).toBe('applied');
 
     editor.tools.activate('core.laser');

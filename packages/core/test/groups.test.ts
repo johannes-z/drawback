@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'bun:test';
 import type { GroupId, LayerId } from '../src/index.js';
-import { Pointer, key, setupEditor } from './helpers.js';
+import { Pointer, baseLayer, key, setupEditor } from './helpers.js';
 
 function grouped() {
   const { editor } = setupEditor();
-  const base = editor.layers.list()[0]?.id as LayerId;
+  const base = baseLayer(editor);
   const other = editor.layers.create({ name: 'Other' });
   const create = (x: number, layerId: LayerId) =>
     editor.elements.create({

@@ -5,17 +5,11 @@ import {
   type Point,
   toError,
 } from '@drawback/core';
+import { isEditable } from '../input/editable-target.js';
 import { attachImageTransfer } from '../input/transfer.js';
 
 const HTML_ATTRIBUTE = 'data-drawback-clipboard';
 let sharedPayload: ClipboardPayload | undefined;
-
-function isEditable(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLElement &&
-    (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
-  );
-}
 
 function encodeBase64(text: string): string {
   let binary = '';
@@ -249,7 +243,7 @@ export function attachClipboard(
         if (sharedPayload !== undefined) {
           return {
             payload: sharedPayload,
-            fallback: error instanceof Error ? error.message : String(error),
+            fallback: toError(error).message,
           };
         }
 

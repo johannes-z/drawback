@@ -23,8 +23,14 @@ export function consumeJsonCloneBudget(budget: JsonCloneBudget, count: number, p
   }
 }
 
-function isJsonArray(value: JsonValue): value is readonly JsonValue[] {
+export function isJsonArray(value: JsonValue): value is readonly JsonValue[] {
   return Array.isArray(value);
+}
+
+export function isJsonObject(value: JsonValue): value is JsonObject;
+export function isJsonObject(value: unknown): value is Readonly<Record<string, unknown>>;
+export function isJsonObject(value: unknown): boolean {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 function isArrayValue(value: unknown, path: string): value is unknown[] {

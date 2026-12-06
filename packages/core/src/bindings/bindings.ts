@@ -7,11 +7,11 @@ import { containsPoint, distanceToOutline } from '../geometry/shapes.js';
 import { applyMatrix, elementMatrix, invertMatrix } from '../geometry/matrix.js';
 import type { Point } from '../geometry/types.js';
 import type { ElementDefinition } from '../model/elements.js';
-import { asElementId, type ElementId } from '../model/ids.js';
+import type { ElementId } from '../model/ids.js';
 import { deepEqualJson } from '../model/json.js';
 import { recordKey } from '../model/records.js';
 import type { DocumentRecord, ElementRecord } from '../model/types.js';
-import type { ChangeOperation, ChangeSet } from '../tx/change-set.js';
+import { operationElementId, type ChangeOperation, type ChangeSet } from '../tx/change-set.js';
 import {
   connectorBindingUpdate,
   connectorBindings,
@@ -132,13 +132,6 @@ const NO_BINDINGS: ConnectorBindings = Object.freeze({
   start: null,
   end: null,
 });
-
-function operationElementId(operation: ChangeOperation): ElementId | undefined {
-  const kind = operation.op === 'put' ? operation.record.kind : operation.kind;
-  return kind === 'element'
-    ? asElementId(operation.op === 'put' ? operation.record.id : operation.id)
-    : undefined;
-}
 
 function asElement(record: DocumentRecord | undefined): ElementRecord | undefined {
   return record?.kind === 'element' ? record : undefined;

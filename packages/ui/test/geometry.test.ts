@@ -1,13 +1,15 @@
 import { describe, expect, test } from 'bun:test';
 import { createEditor, type ElementId } from '@drawback/core';
+import { defined } from './defined.js';
 import { applyGeometry, geometryOf } from '../src/features/properties/geometry.js';
 
 function setup() {
   const editor = createEditor();
-  const layerId = editor.layers.list()[0]!.id;
+  const layerId = defined(editor.layers.list()[0], 'base layer').id;
   const rect = (x: number, y: number, w: number, h: number, rotation = 0) =>
     editor.elements.create({ type: 'core.rectangle', x, y, w, h, rotation, layerId });
-  const records = (...ids: ElementId[]) => ids.map((id) => editor.elements.get(id)!);
+  const records = (...ids: ElementId[]) =>
+    ids.map((id) => defined(editor.elements.get(id), 'element'));
   return { editor, rect, records };
 }
 
@@ -15,7 +17,7 @@ describe('geometry fields', () => {
   test('one element shows its own box and angle in degrees', () => {
     const { editor, rect, records } = setup();
     const a = rect(10, 20, 30, 40, -Math.PI / 2);
-    const geometry = geometryOf(editor, records(a))!;
+    const geometry = defined(geometryOf(editor, records(a)), 'geometry');
     expect(geometry).toMatchObject({ x: 10, y: 20, w: 30, h: 40 });
     expect(geometry.angle).toBeCloseTo(270);
     expect([...geometry.editable].sort()).toEqual(['angle', 'h', 'w', 'x', 'y']);
@@ -23,7 +25,10 @@ describe('geometry fields', () => {
 
   test('several elements show their union and no angle', () => {
     const { editor, rect, records } = setup();
-    const geometry = geometryOf(editor, records(rect(0, 0, 10, 10), rect(20, 30, 10, 10)))!;
+    const geometry = defined(
+      geometryOf(editor, records(rect(0, 0, 10, 10), rect(20, 30, 10, 10))),
+      'geometry',
+    );
     expect(geometry).toMatchObject({ x: 0, y: 0, w: 30, h: 40 });
     expect(geometry.angle).toBeUndefined();
   });
@@ -46,7 +51,7 @@ describe('geometry fields', () => {
 
     const b = rect(0, 0, 100, 50, Math.PI / 2);
     applyGeometry(editor, records(b), 'h', 80);
-    const after = editor.elements.get(b)!;
+    const after = defined(editor.elements.get(b), 'element');
     expect(after.w).toBeCloseTo(100);
     expect(after.h).toBeCloseTo(80);
     // The top edge (rotated to the right side) stays where it was.
@@ -71,7 +76,7 @@ describe('geometry fields', () => {
     const { editor, rect, records } = setup();
     const a = rect(0, 0, 10, 10, Math.PI / 4);
     applyGeometry(editor, records(a), 'angle', 90);
-    expect(editor.elements.get(a)!.rotation).toBeCloseTo(Math.PI / 2);
+    expect(defined(editor.elements.get(a), 'element').rotation).toBeCloseTo(Math.PI / 2);
   });
 
   test('ignores invalid sizes and locked elements', () => {
@@ -79,11 +84,11 @@ describe('geometry fields', () => {
     const a = rect(0, 0, 10, 10);
     applyGeometry(editor, records(a), 'w', 0);
     applyGeometry(editor, records(a), 'w', Number.NaN);
-    expect(editor.elements.get(a)!.w).toBe(10);
+    expect(defined(editor.elements.get(a), 'element').w).toBe(10);
 
     editor.elements.update(a, { locked: true });
-    expect(geometryOf(editor, records(a))!.editable.size).toBe(0);
+    expect(defined(geometryOf(editor, records(a)), 'geometry').editable.size).toBe(0);
     applyGeometry(editor, records(a), 'x', 50);
-    expect(editor.elements.get(a)!.x).toBe(0);
+    expect(defined(editor.elements.get(a), 'element').x).toBe(0);
   });
 });

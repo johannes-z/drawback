@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'bun:test';
-import { ValidationError, type LayerActiveEvent, type LayerId } from '../src/index.js';
-import { Pointer, setupEditor } from './helpers.js';
+import { ValidationError, type LayerActiveEvent } from '../src/index.js';
+import { Pointer, baseLayer, setupEditor } from './helpers.js';
 
 describe('layer write API', () => {
   test('creates, renames, reorders, reparents and toggles layers', () => {
     const { editor } = setupEditor();
-    const base = editor.layers.list()[0]?.id as LayerId;
+    const base = baseLayer(editor);
     const top = editor.layers.create({ name: 'Top' });
     const bottom = editor.layers.create({ name: 'Bottom', before: base });
     const child = editor.layers.create({ name: 'Child', parentId: top });
@@ -32,7 +32,7 @@ describe('layer write API', () => {
 
   test('deletes with explicit strategies and protects the last layer', () => {
     const { editor } = setupEditor();
-    const base = editor.layers.list()[0]?.id as LayerId;
+    const base = baseLayer(editor);
     const other = editor.layers.create({ name: 'Other' });
     const sub = editor.layers.create({ name: 'Sub', parentId: other });
     const a = editor.elements.create({
@@ -131,7 +131,7 @@ describe('layer write API', () => {
 
   test('tracks the active layer for new elements and falls back when it becomes ineligible', () => {
     const { editor } = setupEditor();
-    const base = editor.layers.list()[0]?.id as LayerId;
+    const base = baseLayer(editor);
     const target = editor.layers.create({ name: 'Target' });
     const events: LayerActiveEvent[] = [];
     editor.events.on('layer.active', (event) => events.push(event));

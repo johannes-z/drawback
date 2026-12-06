@@ -86,7 +86,7 @@ export interface StylesApi {
   setDefaults(partial: ElementStyleDefaults, scope?: StyleScope): void;
   defaults(scope?: StyleScope): ElementStyle;
   resetDefaults(scope?: StyleScope): void;
-  /** Style keys an element type supports; undeclared custom types use the legacy M2 keys. */
+  /** Style keys an element type supports; undeclared custom types use the legacy style keys. */
   supportedKeys(type: string): readonly StyleKey[];
   get(ids?: readonly ElementId[]): StyleSummary;
   apply(

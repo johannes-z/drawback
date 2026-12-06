@@ -1,7 +1,13 @@
-import { PendingAssetsError, ValidationError } from '../errors.js';
+import { PendingAssetsError, toError, ValidationError } from '../errors.js';
 import type { EditingHost, EditorSlice } from '../editing-host.js';
 import type { ElementDefinition } from '../model/elements.js';
-import { asAssetId, type AssetId, type ElementId, type LayerId } from '../model/ids.js';
+import {
+  asAssetId,
+  asElementId,
+  type AssetId,
+  type ElementId,
+  type LayerId,
+} from '../model/ids.js';
 import type { AssetCreateInput } from '../model/record-inputs.js';
 import type { AssetRecord, DocumentRecord, ElementRecord } from '../model/types.js';
 import type { ChangeSet } from '../tx/change-set.js';
@@ -470,6 +476,8 @@ export class AssetController {
         return;
       }
 
+      const local = entry.file;
+
       return this.#run(
         id,
         entry,
@@ -480,7 +488,7 @@ export class AssetController {
           try {
             await this.#loader?.load({
               assetId: id,
-              source: { kind: 'blob', blob: (entry.file as PreparedFile).file },
+              source: { kind: 'blob', blob: local.file },
               signal,
             });
           } catch (error) {
@@ -521,7 +529,7 @@ export class AssetController {
       entry,
       async (signal) => {
         const loadOnce = async (fresh: boolean): Promise<void> => {
-          const source = await this.#resolve(record, entry, signal, fresh, 'display');
+          const source = await this.#resolve(record, src, entry, signal, fresh, 'display');
           await this.#loader?.load({ assetId: id, source, signal });
         };
 
@@ -545,13 +553,13 @@ export class AssetController {
 
   async #resolve(
     record: AssetRecord,
+    src: string,
     entry: AssetEntry,
     signal: AbortSignalLike,
     fresh: boolean,
     purpose: AssetResolvePurpose,
   ): Promise<AssetLoadSource> {
     const resolver = this.#settingsValue.resolver;
-    const src = record.src as string;
 
     if (resolver === undefined) {
       return { kind: 'url', url: src };
@@ -640,7 +648,7 @@ export class AssetController {
 
         entry.controller = undefined;
         entry.loading = undefined;
-        entry.error = error instanceof Error ? error.message : String(error);
+        entry.error = toError(error).message;
 
         if (tracksState) {
           entry.state = 'error';
@@ -783,7 +791,7 @@ export class AssetController {
           }
 
           entry.upload = undefined;
-          entry.uploadError = error instanceof Error ? error.message : String(error);
+          entry.uploadError = toError(error).message;
           this.#host.emit('asset.upload', {
             id,
             phase: 'error',
@@ -815,7 +823,7 @@ export class AssetController {
     }
 
     try {
-      return [...new Set(hook(element as never))]
+      return [...new Set(hook(element))]
         .filter((id) => typeof id === 'string' && id !== '')
         .map((id) => asAssetId(id));
     } catch (error) {
@@ -851,7 +859,7 @@ export class AssetController {
       if (kind === 'element') {
         const element = this.#host.editor.document.get('element', id);
         this.#setReferences(
-          id as ElementId,
+          asElementId(id),
           element?.kind === 'element' ? this.assetsOf(element) : [],
           true,
         );
@@ -1022,6 +1030,7 @@ export class AssetController {
 
     return this.#resolve(
       record,
+      record.src,
       this.#entry(id),
       signal ?? createAbortController().signal,
       false,

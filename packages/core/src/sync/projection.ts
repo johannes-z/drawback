@@ -8,7 +8,13 @@ import type {
   RecordKind,
 } from '../model/types.js';
 import type { RecordLookup } from '../permissions/permissions.js';
-import type { ChangeOperation, ChangeSet, PatchOperation } from '../tx/change-set.js';
+import {
+  operationId,
+  operationKind,
+  type ChangeOperation,
+  type ChangeSet,
+  type PatchOperation,
+} from '../tx/change-set.js';
 import type { InteractionPreviewEvent } from '../interactions/interactions.js';
 
 /** Rewrites a record for a viewer; `undefined` hides it as if it lacked `core.view`. */
@@ -73,13 +79,7 @@ function revertPatch(record: DocumentRecord, operation: PatchOperation): Documen
 }
 
 function keyOf(operation: ChangeOperation): string {
-  return operation.op === 'put'
-    ? recordKey(operation.record.kind, operation.record.id)
-    : recordKey(operation.kind, operation.id);
-}
-
-function kindOf(operation: ChangeOperation): RecordKind {
-  return operation.op === 'put' ? operation.record.kind : operation.kind;
+  return recordKey(operationKind(operation), operationId(operation));
 }
 
 function diffRecords(
@@ -191,7 +191,7 @@ class Projector {
 
     const candidates = new Set(operations.keys());
     const structural = changeSet.ops.some((operation) => {
-      const kind = kindOf(operation);
+      const kind = operationKind(operation);
       return kind === 'layer' || kind === 'group';
     });
 

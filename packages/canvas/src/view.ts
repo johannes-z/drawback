@@ -191,10 +191,8 @@ export function mountCanvas<Definitions extends readonly ElementDefinition[]>(
     pixelRatio: display.pixelRatio,
   };
 
-  const reportError = (error: unknown, context: string): void => {
-    const normalized = toError(error);
-    editor.events.reportError(normalized, context);
-  };
+  const reportError = (error: unknown, context: string): void =>
+    editor.events.reportError(toError(error), context);
   const paint = createPaintResources(
     options.fillPatterns ?? [],
     options.arrowheads ?? [],

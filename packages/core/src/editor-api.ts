@@ -251,7 +251,7 @@ export interface TransactionApi<Definitions extends readonly ElementDefinition[]
   readonly settings: TransactionSettingsApi;
 }
 
-/** Folds a patch into the history entries that created the records, so undo/redo use it. */
+/** How history records a commit; `amend` folds its patches into the entries that created the records. */
 export type HistoryMode = 'record' | 'skip' | 'merge' | 'amend';
 
 export interface TransactionOptions {

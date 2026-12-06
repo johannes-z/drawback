@@ -53,12 +53,7 @@ export function normalizeAngle(angle: number): number {
   return Math.abs(normalized - full) < 1e-12 ? 0 : normalized;
 }
 
-export function orientedBox(
-  center: Point,
-  width: number,
-  height: number,
-  rotation: number,
-): OrientedBox {
+function orientedBox(center: Point, width: number, height: number, rotation: number): OrientedBox {
   const halfWidth = width / 2;
   const halfHeight = height / 2;
   const corner = (x: number, y: number): Point =>

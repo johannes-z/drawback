@@ -8,13 +8,13 @@ import {
   freezeJson,
   type JsonCloneBudget,
 } from '../model/json.js';
-import { hasControlCharacter } from '../model/ids.js';
+import { asElementId, hasControlCharacter, type ElementId } from '../model/ids.js';
 import type { DocumentRecord, JsonValue, RecordKind } from '../model/types.js';
 
 export const CHANGE_SET_FORMAT = 'drawback/changes';
 export const CHANGE_SET_FORMAT_VERSION = 1;
-export const MAX_CHANGE_SET_OPS = 100_000;
-export const MAX_PATH_DEPTH = 32;
+const MAX_CHANGE_SET_OPS = 100_000;
+const MAX_PATH_DEPTH = 32;
 
 export type ChangeOriginKind =
   'local-user' | 'local-api' | 'plugin' | 'remote' | 'history' | 'load' | 'migration';
@@ -484,42 +484,22 @@ export function normalizeChangeSet(input: unknown): ChangeSet {
   const origin = normalizeOrigin(value.origin, budget);
   const operations = readPlainArray(value.ops, 'changeSet.ops', budget);
   const ops = operations.map((operation, index) => normalizeOperation(operation, index, budget));
-  const changeSet: {
-    format: typeof CHANGE_SET_FORMAT;
-    formatVersion: typeof CHANGE_SET_FORMAT_VERSION;
-    id: string;
-    origin: ChangeOrigin;
-    ops: readonly ChangeOperation[];
-    previewId?: string;
-  } = {
-    format: CHANGE_SET_FORMAT,
-    formatVersion: CHANGE_SET_FORMAT_VERSION,
-    id,
-    origin,
-    ops: freezeJson(ops),
-  };
+  const previewId =
+    value.previewId === undefined
+      ? undefined
+      : requireString({ previewId: value.previewId }, 'previewId', 'changeSet');
 
-  if (value.previewId !== undefined) {
-    changeSet.previewId = requireString({ previewId: value.previewId }, 'previewId', 'changeSet');
-  }
-
-  return freezeJson(changeSet);
+  return createDerivedChangeSet(id, origin, ops, previewId);
 }
 
-export function createChangeSet(
+/** A frozen change set from operations that are already normalized. */
+export function createDerivedChangeSet(
   id: string,
   origin: ChangeOrigin,
   ops: readonly ChangeOperation[],
   previewId?: string,
 ): ChangeSet {
-  const changeSet: {
-    format: typeof CHANGE_SET_FORMAT;
-    formatVersion: typeof CHANGE_SET_FORMAT_VERSION;
-    id: string;
-    origin: ChangeOrigin;
-    ops: readonly ChangeOperation[];
-    previewId?: string;
-  } = {
+  const changeSet: { -readonly [Key in keyof ChangeSet]: ChangeSet[Key] } = {
     format: CHANGE_SET_FORMAT,
     formatVersion: CHANGE_SET_FORMAT_VERSION,
     id,
@@ -531,7 +511,16 @@ export function createChangeSet(
     changeSet.previewId = previewId;
   }
 
-  return normalizeChangeSet(changeSet);
+  return freezeJson(changeSet);
+}
+
+export function createChangeSet(
+  id: string,
+  origin: ChangeOrigin,
+  ops: readonly ChangeOperation[],
+  previewId?: string,
+): ChangeSet {
+  return normalizeChangeSet(createDerivedChangeSet(id, origin, ops, previewId));
 }
 
 export function stripPreviousValues(changeSet: ChangeSet): ChangeSet {
@@ -562,4 +551,8 @@ export function operationKind(operation: ChangeOperation): RecordKind {
 
 export function operationId(operation: ChangeOperation): string {
   return operation.op === 'put' ? operation.record.id : operation.id;
+}
+
+export function operationElementId(operation: ChangeOperation): ElementId | undefined {
+  return operationKind(operation) === 'element' ? asElementId(operationId(operation)) : undefined;
 }

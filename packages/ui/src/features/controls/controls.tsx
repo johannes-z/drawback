@@ -153,7 +153,6 @@ export function ZoomControls({ minimap }: ZoomControlsProps = {}): ReactNode {
   );
 }
 
-/** Shown when content exists but none of it is in view. */
 /** Centers the content at 100% zoom, like returning to the drawing where it was made. */
 export function scrollToContent(editor: AnyEditor): Promise<void> {
   const content = editor.elements.contentBounds();
@@ -176,6 +175,7 @@ export function scrollToContent(editor: AnyEditor): Promise<void> {
   );
 }
 
+/** Shown when content exists but none of it is in view. */
 export function ScrollToContent(): ReactNode {
   const editor = useEditor();
   const { t } = useUi();

@@ -52,7 +52,7 @@ export interface TransformOptions {
   readonly partial?: boolean;
 }
 
-export type TransformCapability = Exclude<keyof ElementCapabilities, 'resize'> | 'resize';
+export type TransformCapability = keyof ElementCapabilities;
 
 export type ResizeTarget =
   { readonly handle: ResizeHandle; readonly to: Point } | { readonly bounds: Box };
@@ -181,18 +181,18 @@ export class TransformController {
       },
       resize: (ids, target, options = {}) => {
         const elements = this.#require(ids, 'resize', options);
+        const bounds = this.#bounds(elements);
+
+        if (bounds === undefined) {
+          return;
+        }
+
         const uniform = elements.some(
           (element) => this.#host.editor.elements.capabilities(element.id).resize === 'uniform',
         );
         const single = elements.length === 1 ? elements[0] : undefined;
 
         if ('bounds' in target) {
-          const bounds = this.#bounds(elements);
-
-          if (bounds === undefined) {
-            return;
-          }
-
           this.#commit(
             this.#fitToBounds(elements, bounds, target.bounds, uniform || elements.length > 1),
             options,
@@ -212,13 +212,7 @@ export class TransformController {
                   }),
                 ],
               ])
-            : scaleElements(
-                elements,
-                this.#bounds(elements) ?? this.#zeroBox(),
-                target.handle,
-                target.to,
-                options,
-              );
+            : scaleElements(elements, bounds, target.handle, target.to, options);
         this.#commit(patches, options, 'Resize');
       },
       rotate: (ids, angle, options = {}) => {
@@ -351,10 +345,6 @@ export class TransformController {
     }
 
     return bounds;
-  }
-
-  #zeroBox(): Box {
-    return { minX: 0, minY: 0, maxX: 0, maxY: 0 };
   }
 
   #withBounds(

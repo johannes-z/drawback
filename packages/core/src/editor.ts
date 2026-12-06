@@ -81,7 +81,7 @@ import { ViewportController, createDefaultFrameScheduler } from './viewport/view
 
 export type * from './editor-api.js';
 
-export class EditorInstance<
+class EditorInstance<
   Definitions extends readonly ElementDefinition[],
 > implements Editor<Definitions> {
   readonly events: EventApi;

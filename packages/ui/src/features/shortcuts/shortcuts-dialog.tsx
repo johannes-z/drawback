@@ -2,6 +2,7 @@ import { useEditor } from '@drawback/react';
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { CANVAS_PROPERTIES_COMMAND } from '../../lib/commands.js';
 import { isShownShortcut } from '../../lib/keyboard-layout.js';
+import { toolLabel } from '../../lib/tool-label.js';
 import { useUi } from '../../stores/ui-context.js';
 
 import { Dialog, shortcutKeys } from '../../components/primitives.js';
@@ -84,9 +85,11 @@ function ShortcutsList(): ReactNode {
 
     for (const tool of editor.tools.list()) {
       if (tool.shortcuts.length > 0) {
-        const translated = t(`tool.${tool.id}`);
-        const label = translated === `tool.${tool.id}` ? (tool.label ?? tool.id) : translated;
-        add(t('shortcuts.tools'), { id: tool.id, label, keys: tool.shortcuts });
+        add(t('shortcuts.tools'), {
+          id: tool.id,
+          label: toolLabel(t, tool.id, undefined, tool.label),
+          keys: tool.shortcuts,
+        });
       }
     }
 

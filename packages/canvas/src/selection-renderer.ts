@@ -139,9 +139,7 @@ export const defaultSelectionRenderer: SelectionRenderer = Object.freeze({
 
         context.beginPath();
 
-        if (handle.kind === 'rotate') {
-          context.arc(handle.position.x, handle.position.y, size / 2, 0, Math.PI * 2);
-        } else if (handle.kind === 'custom') {
+        if (handle.kind === 'rotate' || handle.kind === 'custom') {
           context.arc(handle.position.x, handle.position.y, size / 2, 0, Math.PI * 2);
         } else {
           context.save();

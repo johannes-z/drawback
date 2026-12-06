@@ -110,14 +110,15 @@ export function createElementDrawer(deps: ElementDrawerDependencies): ElementDra
   ): boolean => {
     const bounds = editor.elements.boundsFor(element, 'visual');
     const size = Math.max(bounds.maxX - bounds.minX, bounds.maxY - bounds.minY) * zoom;
+    const layer = editor.layers.effective(element.layerId);
 
-    if (size >= detailThreshold || editor.layers.effective(element.layerId).hidden) {
+    if (size >= detailThreshold || layer.hidden) {
       return false;
     }
 
     const color = element.style?.strokeColor;
     context.save();
-    context.globalAlpha *= editor.layers.effective(element.layerId).opacity * element.opacity;
+    context.globalAlpha *= layer.opacity * element.opacity;
     context.fillStyle = typeof color === 'string' ? color : '#868e96';
     context.fillRect(
       bounds.minX,

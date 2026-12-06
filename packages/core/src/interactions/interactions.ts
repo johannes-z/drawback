@@ -6,6 +6,7 @@ import type { ElementDefinition } from '../model/elements.js';
 import { asElementId, type ElementId } from '../model/ids.js';
 import {
   RemotePreviewStore,
+  type RemotePreview,
   type RemotePreviewEditor,
   type RemotePreviewOptions,
 } from './remote.js';
@@ -13,9 +14,9 @@ import { asOrderKey } from '../model/order.js';
 import type { ChangeSet } from '../tx/change-set.js';
 import type { ProjectionOptions } from '../sync/projection.js';
 import type { ElementRecord, JsonObject, JsonValue } from '../model/types.js';
+import { isJsonObject } from '../model/json.js';
 
-/** The part of the editor this module uses. */
-/** Includes what the remote preview store it owns uses. */
+/** The part of the editor this module and its remote preview store use. */
 type HostEditor = EditorSlice<{
   elements: 'definitionOf' | 'get';
   events: 'on';
@@ -114,12 +115,7 @@ export interface InteractionsApi {
     options?: ProjectionOptions,
   ): InteractionPreviewEvent | undefined;
   clearRemote(peerId?: string): void;
-  remotePreviews(): readonly {
-    readonly peerId: string;
-    readonly previewId: string;
-    readonly kind: string;
-    readonly records: readonly ElementRecord[];
-  }[];
+  remotePreviews(): readonly RemotePreview[];
   configureRemote(options: Partial<RemotePreviewOptions>): RemotePreviewOptions;
 }
 
@@ -140,34 +136,43 @@ interface ActiveGesture {
 }
 
 /** Previews skip schema parsing, so fill omitted top-level props from the definition defaults. */
-function isJsonObject(value: unknown): value is JsonObject {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
 function previewProps(props: unknown, defaults: unknown): JsonValue {
-  const isObject = isJsonObject;
-
   if (props === undefined) {
     return defaults as JsonValue;
   }
 
-  return isObject(props) && isObject(defaults) ? { ...defaults, ...props } : (props as JsonValue);
+  return isJsonObject(props) && isJsonObject(defaults)
+    ? ({ ...defaults, ...props } as JsonObject)
+    : (props as JsonValue);
 }
 
-export type StyleMaterializer = (
-  type: string,
-  style: JsonObject | undefined,
-) => JsonObject | undefined;
+type StyleMaterializer = (type: string, style: JsonObject | undefined) => JsonObject | undefined;
 
 /** Adjusts a previewed record itself (e.g. text box sizing); returns extra fields or undefined. */
-export type PreviewNormalizer = (
+type PreviewNormalizer = (
   base: ElementRecord | undefined,
   record: ElementRecord,
 ) => ElementUpdate | undefined;
 
-export type PreviewDeriver = (
+type PreviewDeriver = (
   previews: ReadonlyMap<ElementId, ElementRecord>,
 ) => ReadonlyMap<ElementId, ElementUpdate>;
+
+/** Order key of previewed creations, which sort above the committed elements until committed. */
+const PREVIEW_ORDER = asOrderKey('zzzzzzzz');
+
+const OPTIONAL_INPUT_FIELDS = [
+  'groupId',
+  'frameId',
+  'aspectLocked',
+  'name',
+  'style',
+  'label',
+  'link',
+  'refs',
+  'permissions',
+  'data',
+] as const;
 
 const PATCHABLE_FIELDS = new Set([
   'x',
@@ -534,11 +539,9 @@ export class InteractionController {
                 ...(rawPatch.x === undefined ? {} : { x: rawPatch.x + offset.x }),
                 ...(rawPatch.y === undefined ? {} : { y: rawPatch.y + offset.y }),
               };
-        const previewed = this.#normalized(committed, applyPatch(committed, patch));
-        const extra =
-          this.#normalizer === undefined
-            ? undefined
-            : diffFields(applyPatch(committed, patch), previewed);
+        const patched = applyPatch(committed, patch);
+        const previewed = this.#normalized(committed, patched);
+        const extra = diffFields(patched, previewed);
         gesture.patches.set(id, extra === undefined ? patch : { ...patch, ...extra });
         gesture.bases.set(id, committed);
         gesture.previews.set(id, previewed);
@@ -731,7 +734,7 @@ export class InteractionController {
       type: input.type,
       typeVersion: definition.version,
       layerId,
-      order: input.order ?? asOrderKey('zzzzzzzz'),
+      order: input.order ?? PREVIEW_ORDER,
       x: input.x,
       y: input.y,
       w: input.w,
@@ -745,18 +748,7 @@ export class InteractionController {
       props: previewProps(input.props, definition.defaults()),
     };
 
-    for (const key of [
-      'groupId',
-      'frameId',
-      'aspectLocked',
-      'name',
-      'style',
-      'label',
-      'link',
-      'refs',
-      'permissions',
-      'data',
-    ] as const) {
+    for (const key of OPTIONAL_INPUT_FIELDS) {
       const value = input[key];
 
       if (value !== undefined) {
@@ -785,22 +777,11 @@ export class InteractionController {
       props: record.props,
     };
 
-    if (record.order !== asOrderKey('zzzzzzzz')) {
+    if (record.order !== PREVIEW_ORDER) {
       input.order = record.order;
     }
 
-    for (const key of [
-      'groupId',
-      'frameId',
-      'aspectLocked',
-      'name',
-      'style',
-      'label',
-      'link',
-      'refs',
-      'permissions',
-      'data',
-    ] as const) {
+    for (const key of OPTIONAL_INPUT_FIELDS) {
       const value = record[key];
 
       if (value !== undefined) {

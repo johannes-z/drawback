@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { InteractionPreviewEvent } from '../src/index.js';
+import { createChangeSet, asElementId, type InteractionPreviewEvent } from '../src/index.js';
 import { Pointer, setupEditor } from './helpers.js';
 
 describe('interactions', () => {
@@ -67,13 +67,9 @@ describe('interactions', () => {
     pointer.down(50, 50);
     pointer.move(80, 50);
     editor.sync.applyChanges(
-      {
-        format: 'drawback/changes',
-        formatVersion: 1,
-        id: 'remote-delete',
-        origin: { kind: 'remote' },
-        ops: [{ op: 'delete', kind: 'element', id: b }],
-      },
+      createChangeSet('remote-delete', { kind: 'remote' }, [
+        { op: 'delete', kind: 'element', id: b },
+      ]),
       { origin: { kind: 'remote' } },
     );
     expect(editor.interactions.preview(b)).toBeUndefined();
@@ -94,7 +90,7 @@ describe('interactions', () => {
 
     const gesture = editor.interactions.begin({ kind: 'custom' });
     const created = gesture.previewCreate({
-      id: 'manual' as Parameters<typeof editor.elements.get>[0],
+      id: asElementId('manual'),
       type: 'core.ellipse',
       x: 0,
       y: 0,

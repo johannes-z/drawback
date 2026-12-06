@@ -43,7 +43,7 @@ const pointsSchema = pipe(
   maxLength(MAX_LINEAR_POINTS),
 );
 
-export const lineSchema = object({
+const lineSchema = object({
   points: pointsSchema,
   curved: optional(boolean(), false),
   closed: optional(boolean(), false),
@@ -54,7 +54,7 @@ const fixedSegmentSchema = object({
   end: tuple([coordinate, coordinate]),
 });
 
-export const arrowSchema = object({
+const arrowSchema = object({
   points: pointsSchema,
   curved: optional(boolean(), false),
   elbowed: optional(boolean(), false),
@@ -247,7 +247,7 @@ export function elbowArrowUpdate(
   };
 }
 
-export function linearShapeFromPoints(points: readonly Point[], curved: boolean, closed: boolean) {
+function linearShapeFromPoints(points: readonly Point[], curved: boolean, closed: boolean) {
   return curved && points.length > 2
     ? ({ kind: 'path', segments: catmullRomSegments(points, closed) } satisfies Shape)
     : ({ kind: 'polyline', points, closed } satisfies Shape);
@@ -343,9 +343,7 @@ function linearHitTest(
 
 function linearPadding(element: ElementRecord): number {
   const style = resolveStyle(element);
-  const hasHead =
-    (element.type === ARROW_TYPE || element.type === LINE_TYPE) &&
-    (style.startArrowhead !== 'none' || style.endArrowhead !== 'none');
+  const hasHead = style.startArrowhead !== 'none' || style.endArrowhead !== 'none';
   return (hasHead ? arrowheadSize(style.strokeWidth) : 0) + style.strokeWidth / 2;
 }
 

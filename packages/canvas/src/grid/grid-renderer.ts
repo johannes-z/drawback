@@ -61,7 +61,7 @@ function drawSquare(
   }
 
   const range = localRange(grid, visible);
-  const step = majorOnly ? grid.size * (major as number) : grid.size;
+  const step = majorOnly && major !== undefined ? grid.size * major : grid.size;
   const q0 = Math.floor(range.minX / step);
   const q1 = Math.ceil(range.maxX / step);
   const r0 = Math.floor(range.minY / step);
@@ -212,10 +212,14 @@ function drawHex(
     const vertices = cellVertices(grid, cell);
     const own = radius === undefined ? '' : superHexKey(cell.q, cell.r, radius);
 
-    for (let index = 0; index < 3; index += 1) {
-      const from = vertices[index] as { x: number; y: number };
-      const to = vertices[index + 1] as { x: number; y: number };
-      const [dq, dr] = HEX_EDGE_NEIGHBORS[index] as readonly [number, number];
+    for (const [index, [dq, dr]] of HEX_EDGE_NEIGHBORS.entries()) {
+      const from = vertices[index];
+      const to = vertices[index + 1];
+
+      if (from === undefined || to === undefined) {
+        continue;
+      }
+
       const path =
         radius !== undefined && superHexKey(cell.q + dq, cell.r + dr, radius) !== own
           ? majors

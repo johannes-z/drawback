@@ -1,6 +1,5 @@
 import type { LayerId } from '../model/ids.js';
-import type { DocumentRecord, LayerRecord } from '../model/types.js';
-import type { OrderKey } from '../model/types.js';
+import type { DocumentRecord, LayerRecord, OrderKey } from '../model/types.js';
 
 export interface EffectiveLayerState {
   readonly hidden: boolean;
@@ -13,22 +12,12 @@ export interface LayerTreeNode {
   readonly children: readonly LayerTreeNode[];
 }
 
-function compareOrder(left: OrderKey, right: OrderKey): number {
-  if (left < right) {
-    return -1;
-  }
-
-  if (left > right) {
-    return 1;
-  }
-
-  return 0;
+function compareStrings(left: string, right: string): number {
+  return left < right ? -1 : left > right ? 1 : 0;
 }
 
 function compareLayer(left: LayerRecord, right: LayerRecord): number {
-  return (
-    compareOrder(left.order, right.order) || (left.id < right.id ? -1 : left.id > right.id ? 1 : 0)
-  );
+  return compareStrings(left.order, right.order) || compareStrings(left.id, right.id);
 }
 
 export class LayerOrder {
@@ -91,18 +80,16 @@ export class LayerOrder {
   }
 
   list(): readonly LayerRecord[] {
-    return [...this.#layers.values()].sort((left, right) => {
-      const leftRank = this.rank(left.id);
-      const rightRank = this.rank(right.id);
-      return leftRank - rightRank;
-    });
+    return [...this.#layers.values()].sort(
+      (left, right) => this.#rank(left.id) - this.#rank(right.id),
+    );
   }
 
   tree(): readonly LayerTreeNode[] {
     return this.#roots;
   }
 
-  rank(id: LayerId): number {
+  #rank(id: LayerId): number {
     return this.#ranks.get(id) ?? Number.MAX_SAFE_INTEGER;
   }
 
@@ -144,15 +131,12 @@ export class LayerOrder {
       readonly id: string;
     },
   ): number {
-    const layer = this.rank(left.layerId) - this.rank(right.layerId);
+    const layer = this.#rank(left.layerId) - this.#rank(right.layerId);
 
     if (layer !== 0) {
       return layer;
     }
 
-    return (
-      compareOrder(left.order, right.order) ||
-      (left.id < right.id ? -1 : left.id > right.id ? 1 : 0)
-    );
+    return compareStrings(left.order, right.order) || compareStrings(left.id, right.id);
   }
 }

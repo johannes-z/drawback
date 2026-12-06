@@ -48,7 +48,7 @@ const scenarios: readonly Scenario[] = [
 
 /** Runs in the page: builds the scene, performs the gesture and returns the time per frame. */
 async function runScenario(scenario: Scenario): Promise<{ frames: number[]; end: number }> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // shortcut: the page-side editor is untyped (the scenarios pass plain strings and loose inputs), type it once they use branded ids
   const editor = (window as any).__defaultEditor.editor;
   const frame = () => new Promise<void>((done) => requestAnimationFrame(() => done()));
   const root = document.querySelector('[data-testid="canvas-root"]') as HTMLElement;

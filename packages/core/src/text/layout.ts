@@ -76,7 +76,8 @@ export function breakUnits(paragraph: string): string[] {
       if (
         previous !== undefined &&
         !SPACE_RUN.test(previous) &&
-        (isSpace ? false : NO_BREAK_BEFORE.test(piece))
+        !isSpace &&
+        NO_BREAK_BEFORE.test(piece)
       ) {
         units[units.length - 1] = previous + piece;
       } else if (previous !== undefined && isSpace && SPACE_RUN.test(previous)) {

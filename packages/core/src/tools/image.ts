@@ -1,5 +1,6 @@
 import { toError } from '../errors.js';
 import type { AnyEditor } from '../editor.js';
+import type { ElementId } from '../model/ids.js';
 import { defineTool, type ToolDefinition } from './tools.js';
 
 export const IMAGE_TOOL_ID = 'core.image';
@@ -16,7 +17,7 @@ async function placeFiles(
   }
 
   const files = await pick({ multiple: true });
-  const created: string[] = [];
+  const created: ElementId[] = [];
 
   for (const [index, file] of files.entries()) {
     try {
@@ -35,7 +36,7 @@ async function placeFiles(
   }
 
   if (created.length > 0) {
-    editor.selection.set(created as never);
+    editor.selection.set(created);
   }
 }
 

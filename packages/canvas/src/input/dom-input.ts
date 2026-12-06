@@ -96,7 +96,6 @@ export function attachInput(
 
     root.focus({ preventScroll: true });
     activePointers.add(event.pointerId);
-
     root.setPointerCapture(event.pointerId);
 
     if (dispatchPointer(event, 'pointerdown')) {

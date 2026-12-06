@@ -108,7 +108,12 @@ export function createScenePainter(deps: ScenePainterDependencies): ScenePainter
   const { editor, display, reportError } = deps;
   const { canvas: sceneCanvas, context: sceneContext, maximumBands } = deps;
   const document = sceneCanvas.ownerDocument;
-  const window = document.defaultView as Window;
+  const window = document.defaultView;
+
+  if (window === null) {
+    throw new ValidationError('The canvas must belong to a live document.');
+  }
+
   const bands: SceneBand[] = [{ canvas: sceneCanvas, context: sceneContext }];
   let plan: BandPlan = SINGLE_BAND;
   /** `undefined` when the whole scene must be painted. */
@@ -337,8 +342,11 @@ export function createScenePainter(deps: ScenePainterDependencies): ScenePainter
       const end = window.performance.now() + SLICE_MS;
 
       while (next < elements.length && window.performance.now() < end) {
-        drawn += draw(context, elements[next] as ElementRecord) ? 1 : 0;
-        next += 1;
+        const element = elements[next++];
+
+        if (element !== undefined && draw(context, element)) {
+          drawn += 1;
+        }
       }
 
       if (next < elements.length) {
@@ -439,14 +447,15 @@ export function createScenePainter(deps: ScenePainterDependencies): ScenePainter
     }
 
     if (scaling) {
+      zoomSource ??= document.createElement('canvas');
+
       if (frame.scaledFrom === undefined) {
-        zoomSource ??= document.createElement('canvas');
         zoomSource.width = size.width;
         zoomSource.height = size.height;
         zoomSource.getContext('2d')?.drawImage(sceneCanvas, 0, 0);
       }
 
-      copyFrame(sceneContext, zoomSource as HTMLCanvasElement, shift);
+      copyFrame(sceneContext, zoomSource, shift);
     } else if (shift.x !== 0 || shift.y !== 0) {
       copyFrame(sceneContext, sceneCanvas, shift);
     }

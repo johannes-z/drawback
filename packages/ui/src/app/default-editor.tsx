@@ -9,14 +9,7 @@ import {
   usePresentation,
   useSelection,
 } from '@drawback/react';
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-  type ComponentType,
-  type ReactNode,
-} from 'react';
+import { useCallback, useMemo, useState, type ComponentType, type ReactNode } from 'react';
 import { UiProvider, useUi, type PanelId, type ThemeSetting } from '../stores/ui-context.js';
 import { LinkEditor } from '../features/links/links.js';
 import {
@@ -353,41 +346,27 @@ export function EditorRoot({
   readonly children?: ReactNode;
 }): ReactNode {
   const { theme, setOpen, compact } = useUi();
-  const [element, setElement] = useState<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (element === null) {
-      return undefined;
-    }
-
-    const onKey = (event: KeyboardEvent): void => {
-      const target = event.target as HTMLElement | null;
-
-      if (
-        event.key === '?' &&
-        target !== null &&
-        !target.isContentEditable &&
-        !['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
-      ) {
-        event.preventDefault();
-        setOpen('shortcuts', true);
-      }
-    };
-    element.addEventListener('keydown', onKey);
-    return () => element.removeEventListener('keydown', onKey);
-  }, [element, setOpen]);
-
   return (
     <div
-      ref={(node) => {
-        setElement(node);
-        ref?.(node);
-      }}
+      ref={ref}
       className={cx('db-editor', className)}
       data-theme={theme}
       data-layout={compact ? 'compact' : 'regular'}
       dir={dir}
       data-testid="db-editor"
+      onKeyDown={(event) => {
+        const target = event.target;
+
+        if (
+          event.key === '?' &&
+          target instanceof HTMLElement &&
+          !target.isContentEditable &&
+          !['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
+        ) {
+          event.preventDefault();
+          setOpen('shortcuts', true);
+        }
+      }}
       onClick={(event) => {
         const focused = document.activeElement;
 
@@ -399,7 +378,9 @@ export function EditorRoot({
             (focused instanceof HTMLButtonElement &&
               focused.closest('.db-popover, .db-dialog, [role="tree"]') === null))
         ) {
-          element?.querySelector<HTMLElement>('.drawback-canvas')?.focus({ preventScroll: true });
+          event.currentTarget
+            .querySelector<HTMLElement>('.drawback-canvas')
+            ?.focus({ preventScroll: true });
         }
       }}
     >

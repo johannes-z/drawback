@@ -7,7 +7,7 @@ import {
   type Point,
   type Shape,
 } from '@drawback/core';
-import { paintShape, type PaintContext } from '../style/paint.js';
+import { paintShape, type ArrowheadRenderer, type PaintContext } from '../style/paint.js';
 
 interface EndTangent {
   readonly tip: Point;
@@ -210,10 +210,7 @@ export function drawLinear(
         [false, style.endArrowhead],
       ] as const);
   const size = Math.min(arrowheadSize(style.strokeWidth), shapeLength(shape) * 0.45);
-  const drawn: {
-    tangent: EndTangent;
-    head: NonNullable<ReturnType<PaintContext['paint']['arrowhead']>>;
-  }[] = [];
+  const drawn: { tangent: EndTangent; head: ArrowheadRenderer }[] = [];
   const insets: Partial<Record<'start' | 'end', { direction: Point; inset: number }>> = {};
 
   for (const [atStart, id] of heads) {

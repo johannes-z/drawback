@@ -1,3 +1,5 @@
+import { toError } from '@drawback/core';
+import { useEditor } from '@drawback/react';
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
 import {
   COLOR_GRID,
@@ -54,6 +56,7 @@ export interface ColorPickerProps {
 
 /** Excalidraw-style picker: grid (q–t/a–g/z–b), shades (Shift+1–5), hex input, pipette. */
 export function ColorPicker({ label, value, kind, onChange }: ColorPickerProps): ReactNode {
+  const editor = useEditor();
   const { t } = useUi();
   const active = familyOf(value);
   const shades =
@@ -79,15 +82,14 @@ export function ColorPicker({ label, value, kind, onChange }: ColorPickerProps):
 
     // Shift+1–5 pick a shade; `code` because Shift turns `key` into "!" etc. on most layouts.
     const digit = /^(?:Digit|Numpad)([1-5])$/.exec(event.code)?.[1];
-    const color =
-      event.shiftKey && digit !== undefined
-        ? shades[Number(digit) - 1]
-        : event.shiftKey
-          ? undefined
-          : (() => {
-              const cell = COLOR_GRID.find((entry) => entry.key === event.key.toLowerCase());
-              return cell === undefined ? undefined : familyColor(cell.family, shade);
-            })();
+    let color: string | undefined;
+
+    if (event.shiftKey) {
+      color = digit === undefined ? undefined : shades[Number(digit) - 1];
+    } else {
+      const cell = COLOR_GRID.find((entry) => entry.key === event.key.toLowerCase());
+      color = cell === undefined ? undefined : familyColor(cell.family, shade);
+    }
 
     if (color !== undefined) {
       event.preventDefault();
@@ -197,10 +199,11 @@ export function ColorPicker({ label, value, kind, onChange }: ColorPickerProps):
           data-testid="color-hex"
           placeholder={value === undefined ? t('properties.mixed') : ''}
           onChange={(event) => {
-            setDraft(event.target.value.replace(/^#/, ''));
-            const next = normalizeHex(event.target.value);
+            const typed = event.target.value.replace(/^#/, '');
+            setDraft(typed);
+            const next = normalizeHex(typed);
 
-            if (next !== undefined && event.target.value.replace(/^#/, '').length === 6) {
+            if (next !== undefined && typed.length === 6) {
               onChange(next);
             }
           }}
@@ -241,7 +244,11 @@ export function ColorPicker({ label, value, kind, onChange }: ColorPickerProps):
                     onChange(next);
                   }
                 })
-                .catch(() => undefined);
+                .catch((error: unknown) => {
+                  if (!(error instanceof DOMException && error.name === 'AbortError')) {
+                    editor.events.reportError(toError(error), 'eyedropper');
+                  }
+                });
             }}
           />
         )}

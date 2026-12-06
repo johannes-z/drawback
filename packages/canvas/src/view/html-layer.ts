@@ -2,16 +2,17 @@ import {
   applyMatrix,
   invertMatrix,
   multiplyMatrix,
+  viewportMatrix,
   type AnyEditor,
   type ElementId,
   type ElementRecord,
-  type Matrix2D,
 } from '@drawback/core';
 import { frameOfElement } from '../export/render-scene.js';
 import type { CanvasRenderer, HtmlRenderer, HtmlViewHandle, RenderContext } from '../renderer.js';
 import type { BandPlan } from './bands.js';
+import { matrixCss } from './display.js';
 
-export interface MountedView {
+interface MountedView {
   readonly wrapper: HTMLElement;
   readonly renderer: HtmlRenderer;
   handle: HtmlViewHandle;
@@ -20,7 +21,6 @@ export interface MountedView {
 
 export interface HtmlLayerDependencies {
   readonly editor: AnyEditor;
-  /** The container HTML views mount into. */
   readonly layer: HTMLElement;
   readonly renderers: ReadonlyMap<string, CanvasRenderer>;
   htmlRendererFor(element: ElementRecord, zoom: number): HtmlRenderer | undefined;
@@ -31,13 +31,8 @@ export interface HtmlLayerDependencies {
 export interface HtmlLayer {
   /** Mounts, updates, positions and stacks the HTML views of `elements` per `plan`. */
   render(elements: readonly ElementRecord[], plan: BandPlan): void;
-  /** Mounted views. */
   size(): number;
   dispose(): void;
-}
-
-function matrixCss(matrix: Matrix2D): string {
-  return `matrix(${matrix.a},${matrix.b},${matrix.c},${matrix.d},${matrix.e},${matrix.f})`;
 }
 
 /** The HTML views of custom elements, positioned over the canvas and stacked between bands. */
@@ -51,16 +46,7 @@ export function createHtmlLayer(deps: HtmlLayerDependencies): HtmlLayer {
     zIndex: number,
   ): void => {
     const geometry = editor.elements.geometryFor(element);
-    const camera = editor.viewport.get();
-    const viewportTransform: Matrix2D = {
-      a: camera.zoom,
-      b: 0,
-      c: 0,
-      d: camera.zoom,
-      e: -camera.x * camera.zoom,
-      f: -camera.y * camera.zoom,
-    };
-    const transform = multiplyMatrix(viewportTransform, geometry.matrix);
+    const transform = multiplyMatrix(viewportMatrix(editor.viewport.get()), geometry.matrix);
     mounted.wrapper.style.position = 'absolute';
     mounted.wrapper.style.left = '0';
     mounted.wrapper.style.top = '0';
@@ -89,8 +75,9 @@ export function createHtmlLayer(deps: HtmlLayerDependencies): HtmlLayer {
       mounted.renderer.interactive === 'always' ||
       (mounted.renderer.interactive === 'when-selected' && editor.selection.has(element.id));
     mounted.wrapper.style.pointerEvents = interactive ? 'auto' : 'none';
-    const layerState = editor.layers.effective(element.layerId);
-    mounted.wrapper.style.opacity = String(layerState.opacity * element.opacity);
+    mounted.wrapper.style.opacity = String(
+      editor.layers.effective(element.layerId).opacity * element.opacity,
+    );
     mounted.wrapper.dataset.canvasInteractive = interactive ? 'true' : 'false';
   };
 

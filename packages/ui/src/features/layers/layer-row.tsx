@@ -1,11 +1,11 @@
-import type { ElementId, LayerId } from '@drawback/core';
+import { toError, type ElementId, type LayerId } from '@drawback/core';
 import { useCanvasView, useEditor, useEditorValue } from '@drawback/react';
 import { useEffect, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { Icon } from '../../components/icons.js';
 import { IconButton, cx } from '../../components/primitives.js';
 import { canDeleteLayer, deleteLayer } from '../../lib/layers.js';
 import { useUi } from '../../stores/ui-context.js';
-import { ROW_HEIGHT, type activeGuide, type TreeRow } from './layers-tree.js';
+import { ROW_HEIGHT, type ActiveGuide, type TreeRow } from './layers-tree.js';
 import {
   canLock,
   canRename,
@@ -24,8 +24,9 @@ const INDENT = 14;
 const TOGGLE_SIZE = 16;
 
 function Thumbnail({ id }: { readonly id: ElementId }): ReactNode {
+  const editor = useEditor();
   const view = useCanvasView();
-  const revision = useEditorValue((editor) => editor.elements.get(id), {
+  const element = useEditorValue((editor) => editor.elements.get(id), {
     events: ['document.change'],
     equals: Object.is,
   });
@@ -44,11 +45,15 @@ function Thumbnail({ id }: { readonly id: ElementId }): ReactNode {
           setUrl(URL.createObjectURL(result.blob));
         }
       })
-      .catch(() => undefined);
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          editor.events.reportError(toError(error), 'layers thumbnail');
+        }
+      });
     return () => {
       cancelled = true;
     };
-  }, [view, id, revision]);
+  }, [editor, view, id, element]);
 
   // Revoke a URL only once its replacement shows (or on unmount), so the image never breaks.
   useEffect(() => (url === undefined ? undefined : () => URL.revokeObjectURL(url)), [url]);
@@ -74,7 +79,7 @@ export interface LayerTreeRowProps {
   readonly editing: boolean;
   readonly thumbnails: boolean;
   /** The highlighted indentation guide. */
-  readonly guide: ReturnType<typeof activeGuide>;
+  readonly guide: ActiveGuide | undefined;
   readonly dropZone: DropZone | undefined;
   readonly drag: RowDrag;
   readonly onSelect: (event: MouseEvent) => void;

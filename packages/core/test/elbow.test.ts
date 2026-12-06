@@ -7,10 +7,9 @@ import {
   type AnyEditor,
   type Box,
   type ElementId,
-  type ElementRecord,
   type Point,
 } from '../src/index.js';
-import { Pointer, key, setupEditor } from './helpers.js';
+import { Pointer, defined, elementOf, key, setupEditor } from './helpers.js';
 
 function orthogonal(points: readonly Point[]): boolean {
   return points.every((point, index) => {
@@ -89,8 +88,8 @@ describe('routeElbow', () => {
     expect(orthogonal(route)).toBe(true);
     expect(route[0]).toEqual(start.point);
     expect(route.at(-1)).toEqual(end.point);
-    expect((route[1] as Point).y).toBeLessThan(0);
-    expect((route.at(-2) as Point).x).toBeGreaterThan(400);
+    expect(defined(route[1]).y).toBeLessThan(0);
+    expect(defined(route.at(-2)).x).toBeGreaterThan(400);
     expect(crossesInterior(route, a)).toBe(false);
     expect(crossesInterior(route, b)).toBe(false);
   });
@@ -104,8 +103,8 @@ describe('routeElbow', () => {
     );
     expect(orthogonal(route)).toBe(true);
     expect(route).toHaveLength(4);
-    expect((route[1] as Point).y).toBeLessThan(0);
-    expect((route[1] as Point).y).toBe((route[2] as Point).y);
+    expect(defined(route[1]).y).toBeLessThan(0);
+    expect(defined(route[1]).y).toBe(defined(route[2]).y);
   });
 
   test('passes through pinned segments', () => {
@@ -180,7 +179,7 @@ describe('elbow arrows', () => {
   }
 
   const points = (editor: AnyEditor, id: ElementId) =>
-    linearWorldPoints(editor.elements.get(id) as ElementRecord).map((point) => ({
+    linearWorldPoints(elementOf(editor, id)).map((point) => ({
       x: Math.round(point.x),
       y: Math.round(point.y),
     }));
@@ -206,7 +205,7 @@ describe('elbow arrows', () => {
 
   test('pinned segments survive target moves', () => {
     const { editor, b, arrow } = setup();
-    const element = editor.elements.get(arrow) as ElementRecord;
+    const element = elementOf(editor, arrow);
     const update = elbowArrowUpdate(
       element,
       { start: { x: 100, y: 40 }, end: { x: 300, y: 240 } },
@@ -239,13 +238,13 @@ describe('linear api', () => {
       },
     });
     editor.linear.setArrowType(arrow, 'elbow');
-    const elbowed = editor.elements.get(arrow) as ElementRecord;
+    const elbowed = elementOf(editor, arrow);
     expect(elbowed.props).toMatchObject({ elbowed: true, curved: false });
     expect(linearWorldPoints(elbowed).length).toBeGreaterThan(2);
     expect(orthogonal(linearWorldPoints(elbowed))).toBe(true);
 
     editor.linear.setArrowType(arrow, 'curved');
-    const curved = editor.elements.get(arrow) as ElementRecord;
+    const curved = elementOf(editor, arrow);
     expect(curved.props).toMatchObject({ elbowed: false, curved: true });
     expect(linearWorldPoints(curved)).toHaveLength(2);
 
@@ -253,7 +252,7 @@ describe('linear api', () => {
     editor.selection.set([arrow]);
     editor.linear.setArrowType(arrow, 'elbow');
     editor.commands.execute('core.linear.toggleCurved');
-    expect((editor.elements.get(arrow) as ElementRecord).props).toMatchObject({ elbowed: true });
+    expect(elementOf(editor, arrow).props).toMatchObject({ elbowed: true });
   });
 
   test('setClosed closes lines with three or more points only', () => {

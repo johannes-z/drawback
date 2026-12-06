@@ -154,7 +154,7 @@ function createPeerPanel(
       async upload(file, context) {
         const response = await fetch('/uploads', {
           method: 'POST',
-          body: file as unknown as Blob,
+          body: await file.arrayBuffer(),
           headers: { 'Content-Type': context.mime },
           signal: context.signal as AbortSignal,
         });

@@ -1,7 +1,13 @@
 import { toError } from '@drawback/core';
 import type { AnyEditor, ElementId, LayerId } from '@drawback/core';
 import { useRef, useState, type DragEvent, type RefObject } from 'react';
-import { ROW_HEIGHT, ROW_STRIDE, TREE_PADDING, type TreeRow } from './layers-tree.js';
+import {
+  ROW_HEIGHT,
+  ROW_STRIDE,
+  TREE_PADDING,
+  type StickyRow,
+  type TreeRow,
+} from './layers-tree.js';
 import { dropElements, dropLayer, type DropZone } from './row-actions.js';
 
 /** Drop key for the space below the last row. */
@@ -32,7 +38,7 @@ export interface RowDragOptions {
   readonly editor: AnyEditor;
   readonly rows: readonly TreeRow[];
   /** Rows pinned to the top of the scrolled list. */
-  readonly sticky: readonly { readonly index: number; readonly top: number }[];
+  readonly sticky: readonly StickyRow[];
   readonly listRef: RefObject<HTMLDivElement | null>;
   readonly contentRef: RefObject<HTMLDivElement | null>;
 }

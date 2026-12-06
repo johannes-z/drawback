@@ -1,3 +1,4 @@
+import { isNamespacedId } from '../model/ids.js';
 import { ValidationError } from '../errors.js';
 import { roundedPolygonSegments } from '../geometry/curves.js';
 import type { Shape } from '../geometry/types.js';
@@ -14,24 +15,17 @@ export interface MaskDefinition {
   shape(width: number, height: number, element: ElementRecord): Shape;
 }
 
-const NAMESPACED_ID = /^[a-z][a-z0-9-]*(?:\.[a-z0-9-]+)+$/;
-
 export function isMaskId(value: unknown): value is MaskId {
   return (
     value === 'rect' ||
     value === 'ellipse' ||
     value === 'diamond' ||
-    (typeof value === 'string' && value.length <= 128 && NAMESPACED_ID.test(value))
+    (typeof value === 'string' && value.length <= 128 && isNamespacedId(value))
   );
 }
 
-export function defineMask(
-  id: string,
-  definition: {
-    shape(width: number, height: number, element: ElementRecord): Shape;
-  },
-): MaskDefinition {
-  if (!NAMESPACED_ID.test(id)) {
+export function defineMask(id: string, definition: Pick<MaskDefinition, 'shape'>): MaskDefinition {
+  if (!isNamespacedId(id)) {
     throw new ValidationError(`Mask id "${id}" must be namespaced, e.g. "app.hexagon".`);
   }
 
@@ -85,13 +79,14 @@ export class MaskRegistry {
   readonly #masks = new Map<string, MaskDefinition>();
   readonly #reported = new Set<string>();
 
-  readonly #report: (error: unknown, context: string) => void = () => undefined;
+  readonly #report: (error: unknown, context: string) => void;
 
   constructor(
     masks: readonly MaskDefinition[] = [],
     report: (error: unknown, context: string) => void = () => undefined,
   ) {
     this.#report = report;
+
     for (const mask of builtinMasks) {
       this.#masks.set(mask.id, mask);
     }

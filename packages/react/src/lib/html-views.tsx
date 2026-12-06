@@ -105,14 +105,10 @@ export function defineReactRenderer<Record extends ElementRecord = ElementRecord
   type: string,
   definition: ReactRendererDefinition<Record>,
 ): CanvasRenderer {
-  const { view, interactive, minZoom, keepMounted, draw, exportSvg, minimap } = definition;
+  const { view, draw, exportSvg, minimap } = definition;
   return defineRenderer<Record>(type, {
     draw,
-    html: reactHtmlView(view, {
-      ...(interactive === undefined ? {} : { interactive }),
-      ...(minZoom === undefined ? {} : { minZoom }),
-      ...(keepMounted === undefined ? {} : { keepMounted }),
-    }),
+    html: reactHtmlView(view, definition),
     ...(exportSvg === undefined ? {} : { exportSvg }),
     ...(minimap === undefined ? {} : { minimap }),
   });
