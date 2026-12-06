@@ -66,6 +66,7 @@ export interface TextEditingCreateOptions {
   readonly width?: number;
   readonly layerId?: LayerId;
   readonly style?: JsonObject;
+  readonly opacity?: number;
   readonly toolId?: string;
 }
 

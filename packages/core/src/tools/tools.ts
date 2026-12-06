@@ -10,7 +10,7 @@ import type { CanvasKeyEvent, KeymapApi, ToolPointerEvent } from '../input/types
 import type { JsonObject, JsonValue } from '../model/types.js';
 
 /** The part of the editor this module calls itself. */
-type HostEditor = EditorSlice<{}>;
+type HostEditor = EditorSlice<{ selection: 'clear' }>;
 /** Handed to extensions: tool contexts receive the full editor. */
 type ExtensionEditor = AnyEditor;
 
@@ -29,6 +29,7 @@ export interface ToolDefinition {
   readonly label?: string;
   readonly shortcuts?: readonly string[];
   readonly cursor?: string;
+  /** Works on the selection; activating any other tool clears it, as in Excalidraw. */
   readonly selection?: boolean;
   onActivate?(context: ToolContext): void;
   onDeactivate?(context: ToolContext): void;
@@ -44,6 +45,8 @@ export interface ToolDefinition {
 export interface ToolDefaults {
   readonly style?: JsonObject;
   readonly props?: JsonValue;
+  /** Opacity (0–1) of the elements the tool creates. */
+  readonly opacity?: number;
 }
 
 export interface ToolInfo {
@@ -57,6 +60,11 @@ export interface ToolChangeEvent {
   readonly tool: string;
   readonly previous: string | undefined;
   readonly locked: boolean;
+}
+
+export interface ToolDefaultsChangeEvent {
+  readonly tool: string;
+  readonly defaults: ToolDefaults;
 }
 
 export interface ToolsApi {
@@ -147,7 +155,9 @@ export class ToolController {
         ),
       setDefaults: (id, defaults) => {
         this.#require(id);
-        this.#defaults.set(id, Object.freeze({ ...defaults }));
+        const frozen = Object.freeze({ ...defaults });
+        this.#defaults.set(id, frozen);
+        this.#host.emit('tool.defaults.change', { tool: id, defaults: frozen });
       },
       getDefaults: (id) => this.#defaults.get(id) ?? {},
     };
@@ -239,6 +249,11 @@ export class ToolController {
     const previous = this.#activeId;
     this.#cancelInteraction();
     this.#callActive('onDeactivate');
+
+    if (tool.selection !== true) {
+      this.#host.editor.selection.clear();
+    }
+
     this.#activeId = tool.id;
     this.#cursorOverride = undefined;
     this.#callActive('onActivate');

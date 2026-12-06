@@ -39,6 +39,7 @@ export const en = {
   'properties.strokeWidth': 'Stroke width',
   'properties.strokeStyle': 'Stroke style',
   'properties.sloppiness': 'Sloppiness',
+  'properties.pressure': 'Pressure',
   'properties.arrowType': 'Arrow type',
   'properties.polygon': 'Polygon',
   'properties.cornerRadius': 'Edges',
@@ -74,6 +75,8 @@ export const en = {
   'value.architect': 'Architect',
   'value.artist': 'Artist',
   'value.cartoonist': 'Cartoonist',
+  'value.constant': 'Constant width',
+  'value.variable': 'Pressure-sensitive',
   'value.sharp': 'Sharp',
   'value.curved': 'Curved',
   'value.elbow': 'Elbow',
@@ -226,13 +229,14 @@ export const en = {
   'link.invalid': 'This link cannot be used here.',
   'contextMenu.label': 'Context menu',
   'export.title': 'Export image',
-  'export.format': 'Format',
+  'export.fileName': 'File name',
+  'export.copy': 'Copy to clipboard',
   'export.selectionOnly': 'Only selected',
   'export.background': 'Background',
+  'export.darkMode': 'Dark mode',
   'export.grid': 'Include grid',
   'export.scale': 'Scale',
   'export.padding': 'Padding',
-  'export.download': 'Download',
   'export.warnings': '{count, plural, one {# warning} other {# warnings}}',
   'command.core.cancel': 'Cancel',
   'command.core.delete': 'Delete',
@@ -282,6 +286,8 @@ export const en = {
 } as const;
 
 export type MessageKey = keyof typeof en;
+
+const english: Readonly<Record<string, string>> = en;
 
 export interface LanguageInfo {
   readonly locale: string;
@@ -368,13 +374,13 @@ export function createTranslator(messages: Messages = {}, locale = 'en'): Transl
   const rules = new Intl.PluralRules(locale);
   const numbers = new Intl.NumberFormat(locale);
   return (key, values = {}) => {
-    const template = messages[key] ?? (en as Record<string, string>)[key] ?? key;
+    const template = messages[key] ?? english[key] ?? key;
     const pluralized = template.replace(PLURAL, (_match, name: string, body: string) => {
       const count = Number(values[name] ?? 0);
       const branches = new Map<string, string>();
 
-      for (const branch of body.matchAll(BRANCH)) {
-        branches.set(branch[1] as string, branch[2] as string);
+      for (const [, selector = '', text = ''] of body.matchAll(BRANCH)) {
+        branches.set(selector, text);
       }
 
       const chosen =

@@ -1,5 +1,6 @@
 import { expect, test } from './fixtures.js';
 import {
+  boxOf,
   canvasOrigin,
   createElement,
   editorA,
@@ -39,7 +40,7 @@ test.describe('toolbar', () => {
     await page.mouse.move(origin.x + 520, origin.y + 380, { steps: 4 });
     await page.mouse.up();
     const rectangles = await page.evaluate(
-      () => window.__defaultEditor!.editor.elements.query({ type: 'core.rectangle' }).length,
+      () => window.__defaultEditor.editor.elements.query({ type: 'core.rectangle' }).length,
     );
     expect(rectangles).toBe(1);
     await expect(toolbar.getByTestId('tool-core.select')).toHaveAttribute('aria-pressed', 'true');
@@ -53,7 +54,7 @@ test.describe('toolbar', () => {
   test('view mode pans without a toolbar and brings back the tool used before', async ({
     page,
   }) => {
-    const tool = () => page.evaluate(() => window.__defaultEditor!.editor.tools.active());
+    const tool = () => page.evaluate(() => window.__defaultEditor.editor.tools.active());
     const id = await createElement(page, { type: 'core.rectangle', x: 300, y: 200, w: 100, h: 80 });
     await select(page, [id]);
     await expect(editorA(page).getByTestId('properties-panel')).toBeVisible();
@@ -87,7 +88,7 @@ test.describe('toolbar', () => {
   test('registered toolbar items render among the tools', async ({ page }) => {
     await editorA(page).getByTestId('tool-example-pin').click();
     const pins = await page.evaluate(
-      () => window.__defaultEditor!.editor.elements.query({ type: 'example.pin' }).length,
+      () => window.__defaultEditor.editor.elements.query({ type: 'example.pin' }).length,
     );
     expect(pins).toBe(1);
   });
@@ -157,27 +158,27 @@ test.describe('properties panel', () => {
     // The wheel changes a focused field by 1 per notch and leaves unfocused ones alone.
     const y = panel.getByTestId('geometry-y');
     await y.scrollIntoViewIfNeeded();
-    const yBox = (await y.boundingBox())!;
+    const yBox = await boxOf(y);
     await page.mouse.move(yBox.x + yBox.width / 2, yBox.y + yBox.height / 2);
     await page.mouse.wheel(0, 100);
     await expect(y).toHaveValue('200');
     await y.focus();
     // The unfocused wheel may have scrolled the panel: point at the field again.
     await y.scrollIntoViewIfNeeded();
-    const focusedBox = (await y.boundingBox())!;
+    const focusedBox = await boxOf(y);
     await page.mouse.move(
       focusedBox.x + focusedBox.width / 2,
       focusedBox.y + focusedBox.height / 2,
     );
     // Slow runs must not split the wheel steps into several undo steps.
-    await page.evaluate(() => window.__defaultEditor!.editor.history.setMergeWindow(60_000));
+    await page.evaluate(() => window.__defaultEditor.editor.history.setMergeWindow(60_000));
     await page.mouse.wheel(0, -100);
     await page.mouse.wheel(0, -100);
     await expect(y).toHaveValue('202');
     await page.mouse.wheel(0, 100);
     await expect(y).toHaveValue('201');
     expect(await elementOf(page, id)).toMatchObject({ y: 201 });
-    await page.evaluate(() => window.__defaultEditor!.editor.history.undo());
+    await page.evaluate(() => window.__defaultEditor.editor.history.undo());
     await expect(y).toHaveValue('200');
 
     // Dragging a label changes the value as one undo step.
@@ -186,13 +187,13 @@ test.describe('properties panel', () => {
       .filter({ has: page.getByTestId('geometry-x') })
       .locator('.db-geometry-glyph');
     await glyph.scrollIntoViewIfNeeded();
-    const box = (await glyph.boundingBox())!;
+    const box = await boxOf(glyph);
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
     await page.mouse.move(box.x + box.width / 2 + 20, box.y + box.height / 2, { steps: 5 });
     await page.mouse.up();
     await expect(x).toHaveValue('360');
-    await page.evaluate(() => window.__defaultEditor!.editor.history.undo());
+    await page.evaluate(() => window.__defaultEditor.editor.history.undo());
     await expect(x).toHaveValue('340');
 
     // Shift+drag snaps the angle to 15° steps.
@@ -201,7 +202,7 @@ test.describe('properties panel', () => {
       .filter({ has: page.getByTestId('geometry-angle') })
       .locator('.db-geometry-glyph');
     await angle.scrollIntoViewIfNeeded();
-    const angleBox = (await angle.boundingBox())!;
+    const angleBox = await boxOf(angle);
     await page.mouse.move(angleBox.x + angleBox.width / 2, angleBox.y + angleBox.height / 2);
     await page.mouse.down();
     await page.keyboard.down('Shift');
@@ -211,7 +212,7 @@ test.describe('properties panel', () => {
     await page.mouse.up();
     await page.keyboard.up('Shift');
     await expect(panel.getByTestId('geometry-angle')).toHaveValue('30');
-    await page.evaluate(() => window.__defaultEditor!.editor.history.undo());
+    await page.evaluate(() => window.__defaultEditor.editor.history.undo());
     await expect(panel.getByTestId('geometry-angle')).toHaveValue('0');
 
     // Two elements show their bounds and no angle.
@@ -299,7 +300,7 @@ test.describe('properties panel', () => {
     await select(page, [a]);
     await panel.getByTestId('action-core.bringToFront').click();
     const order = await page.evaluate(() =>
-      window.__defaultEditor!.editor.elements.inRenderOrder().map((element) => element.id),
+      window.__defaultEditor.editor.elements.inRenderOrder().map((element) => element.id),
     );
     expect(order.at(-1)).toBe(a);
     await panel.getByTestId('action-core.delete').click();
@@ -327,7 +328,7 @@ test.describe('properties panel', () => {
     const panel = editorA(page).getByTestId('properties-panel');
     await panel.getByTestId('stroke-style').locator('[data-value="dashed"]').click();
     const defaults = await page.evaluate(
-      () => window.__defaultEditor!.editor.styles.defaults({ tool: 'core.rectangle' }).strokeStyle,
+      () => window.__defaultEditor.editor.styles.defaults({ tool: 'core.rectangle' }).strokeStyle,
     );
     expect(defaults).toBe('dashed');
   });
@@ -336,7 +337,7 @@ test.describe('properties panel', () => {
 test.describe('navigation', () => {
   test('zoom controls, minimap and scroll back to content', async ({ page }) => {
     await createElement(page, { type: 'core.rectangle', x: 300, y: 200, w: 100, h: 80 });
-    const zoom = () => page.evaluate(() => window.__defaultEditor!.editor.viewport.get().zoom);
+    const zoom = () => page.evaluate(() => window.__defaultEditor.editor.viewport.get().zoom);
     await editorA(page).getByTestId('zoom-menu').click();
     await page.getByTestId('menu-item-zoom-in').click();
     await expect.poll(zoom).toBeGreaterThan(1);
@@ -353,28 +354,28 @@ test.describe('navigation', () => {
     await expect.poll(zoom).toBe(1);
 
     await page.evaluate(() =>
-      window.__defaultEditor!.editor.viewport.set({ x: 50_000, y: 50_000, zoom: 0.5 }),
+      window.__defaultEditor.editor.viewport.set({ x: 50_000, y: 50_000, zoom: 0.5 }),
     );
     await expect(editorA(page).getByTestId('scroll-to-content')).toBeVisible();
     await editorA(page).getByTestId('scroll-to-content').click();
     await expect
-      .poll(() => page.evaluate(() => window.__defaultEditor!.editor.viewport.isContentVisible()))
+      .poll(() => page.evaluate(() => window.__defaultEditor.editor.viewport.isContentVisible()))
       .toBe(true);
     await expect(editorA(page).getByTestId('scroll-to-content')).toHaveCount(0);
     await expect.poll(zoom).toBe(1);
     const centered = await page.evaluate(() => {
-      const bounds = window.__defaultEditor!.editor.viewport.visibleBounds();
+      const bounds = window.__defaultEditor.editor.viewport.visibleBounds();
       return { x: (bounds.minX + bounds.maxX) / 2, y: (bounds.minY + bounds.maxY) / 2 };
     });
     expect(centered.x).toBeCloseTo(350, 0);
     expect(centered.y).toBeCloseTo(240, 0);
 
-    const before = await page.evaluate(() => window.__defaultEditor!.editor.viewport.get());
+    const before = await page.evaluate(() => window.__defaultEditor.editor.viewport.get());
     await editorA(page).getByTestId('minimap-toggle').click();
     const minimap = editorA(page).getByTestId('minimap');
-    const box = await minimap.boundingBox();
-    await page.mouse.click((box?.x ?? 0) + 4, (box?.y ?? 0) + 4);
-    const after = await page.evaluate(() => window.__defaultEditor!.editor.viewport.get());
+    const box = await boxOf(minimap);
+    await page.mouse.click(box.x + 4, box.y + 4);
+    const after = await page.evaluate(() => window.__defaultEditor.editor.viewport.get());
     expect(after.x).not.toBeCloseTo(before.x, 0);
   });
 
@@ -430,7 +431,7 @@ test.describe('themes and instances', () => {
       return result;
     });
     expect(leak.radius).not.toBe('6px');
-    await page.evaluate(() => window.__defaultEditor!.editor.document.setBackground('#ffec99'));
+    await page.evaluate(() => window.__defaultEditor.editor.document.setBackground('#ffec99'));
     expect(await scenePixel(page, 600, 500)).toEqual([255, 236, 153]);
   });
 
@@ -482,37 +483,39 @@ test.describe('accessibility and layout', () => {
     // The layout switches once the editor's resize observer reports the new size.
     await expect(editorA(page).getByTestId('db-editor')).toHaveAttribute('data-layout', 'compact');
     const toolbar = editorA(page).getByTestId('toolbar');
-    const box = await toolbar.boundingBox();
-    expect(box?.y ?? 0).toBeGreaterThan(600);
-    const button = await editorA(page).getByTestId('undo').boundingBox();
-    expect(button?.height ?? 0).toBeGreaterThanOrEqual(36);
+    expect((await boxOf(toolbar)).y).toBeGreaterThan(600);
+    expect((await boxOf(editorA(page).getByTestId('undo'))).height).toBeGreaterThanOrEqual(36);
   });
 });
 
-test('matches the default editor visual baselines', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'chromium', 'Baselines are recorded in Chromium.');
-  await page.evaluate(() => {
-    const editor = window.__defaultEditor!.editor;
-    const a = editor.elements.create({
-      type: 'core.rectangle',
-      x: 320,
-      y: 200,
-      w: 160,
-      h: 100,
-      style: { fillStyle: 'hachure', fillColor: '#a5d8ff', strokeColor: '#1971c2' },
+test(
+  'matches the default editor visual baselines',
+  { tag: '@visual' },
+  async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chromium', 'Baselines are recorded in Chromium.');
+    await page.evaluate(() => {
+      const editor = window.__defaultEditor.editor;
+      const a = editor.elements.create({
+        type: 'core.rectangle',
+        x: 320,
+        y: 200,
+        w: 160,
+        h: 100,
+        style: { fillStyle: 'hachure', fillColor: '#a5d8ff', strokeColor: '#1971c2' },
+      });
+      editor.elements.create({ type: 'core.ellipse', x: 540, y: 220, w: 140, h: 90 });
+      editor.selection.set([a]);
     });
-    editor.elements.create({ type: 'core.ellipse', x: 540, y: 220, w: 140, h: 90 });
-    editor.selection.set([a]);
-  });
-  await page.mouse.move(0, 0);
-  await expect(editorA(page)).toHaveScreenshot('default-editor-light.png', {
-    maxDiffPixelRatio: 0.01,
-  });
-  await editorA(page).getByTestId('main-menu').click();
-  await page.getByTestId('theme').locator('[data-value="dark"]').click();
-  await page.keyboard.press('Escape');
-  await page.mouse.move(0, 0);
-  await expect(editorA(page)).toHaveScreenshot('default-editor-dark.png', {
-    maxDiffPixelRatio: 0.01,
-  });
-});
+    await page.mouse.move(0, 0);
+    await expect(editorA(page)).toHaveScreenshot('default-editor-light.png', {
+      maxDiffPixelRatio: 0.01,
+    });
+    await editorA(page).getByTestId('main-menu').click();
+    await page.getByTestId('theme').locator('[data-value="dark"]').click();
+    await page.keyboard.press('Escape');
+    await page.mouse.move(0, 0);
+    await expect(editorA(page)).toHaveScreenshot('default-editor-dark.png', {
+      maxDiffPixelRatio: 0.01,
+    });
+  },
+);

@@ -5,9 +5,7 @@ import { editor } from '../lib/editor.js';
 
 /** The whole app: the default editor UI with the theme and viewport kept between visits. */
 export function App(): ReactNode {
-  const [theme, setTheme] = useState<ThemeSetting>(
-    (storage.loadTheme() as ThemeSetting | undefined) ?? 'light',
-  );
+  const [theme, setTheme] = useState<ThemeSetting>(storage.loadTheme() ?? 'light');
   return (
     <DefaultEditor
       editor={editor}

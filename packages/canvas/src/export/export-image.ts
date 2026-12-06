@@ -13,11 +13,13 @@ import {
   type LayerId,
   toError,
 } from '@drawback/core';
-import { createImageCache, type ImageCache } from '../assets/image-cache.js';
+import { createImageCache } from '../assets/image-cache.js';
 import { drawGrid } from '../grid/grid-renderer.js';
 import {
   builtinRenderers,
   createPath2D,
+  DARK_MODE_FILTER,
+  DARK_MODE_IMAGE_FILTER,
   makeRenderContext,
   type CanvasRenderer,
   type FallbackRenderer,
@@ -68,6 +70,11 @@ export interface ExportImageOptions {
   /** CSS color or `'transparent'` (default white). */
   readonly background?: string;
   readonly grid?: boolean;
+  /**
+   * `'dark'` renders like a dark view: everything inverted through the dark-mode filter, background
+   * included, while images keep their colors. Default `'light'`.
+   */
+  readonly theme?: 'light' | 'dark';
   /** SVG: embed images as data URLs instead of referencing their URLs. */
   readonly embedAssets?: boolean;
   readonly signal?: AbortSignalLike;
@@ -227,7 +234,7 @@ async function loadFonts(editor: AnyEditor, elements: readonly ElementRecord[]):
   }
 
   if (families.size > 0) {
-    await editor.fonts.load([...families]).catch(() => undefined);
+    await editor.fonts.load([...families]);
   }
 }
 
@@ -249,6 +256,28 @@ function createCanvas(
   }
 
   return { canvas, context };
+}
+
+/**
+ * Applies `DARK_MODE_FILTER` (invert(93%), then hue-rotate(180deg) as the Filter Effects color
+ * matrix) to the pixels: canvas `filter` is missing in WebKit. Images were drawn counter-filtered
+ * where the canvas supports it.
+ */
+function darken(context: CanvasRenderingContext2D, width: number, height: number): void {
+  const image = context.getImageData(0, 0, width, height);
+  const data = image.data;
+  const channel = (value: number): number => Math.round(Math.min(1, Math.max(0, value)) * 255);
+
+  for (let index = 0; index < data.length; index += 4) {
+    const r = 0.93 - (0.86 * (data[index] ?? 0)) / 255;
+    const g = 0.93 - (0.86 * (data[index + 1] ?? 0)) / 255;
+    const b = 0.93 - (0.86 * (data[index + 2] ?? 0)) / 255;
+    data[index] = channel(-0.574 * r + 1.43 * g + 0.144 * b);
+    data[index + 1] = channel(0.426 * r + 0.43 * g + 0.144 * b);
+    data[index + 2] = channel(0.426 * r + 1.43 * g - 0.856 * b);
+  }
+
+  context.putImageData(image, 0, 0);
 }
 
 /** `toBlob` encodes in the background; `OffscreenCanvas.convertToBlob` blocks the page. */
@@ -295,8 +324,10 @@ function renderContextFor(
   prepared: Prepared,
   assets: RenderAssets,
   cloneShapes: boolean,
+  theme: ExportImageOptions['theme'],
 ): (element: ElementRecord, geometry: ElementGeometryResult) => RenderContext {
   const renderEditor = createRenderEditor(editor, true);
+  const imageFilter = theme === 'dark' ? DARK_MODE_IMAGE_FILTER : 'none';
   return (element, geometry) => {
     const shape = cloneShapes
       ? structuredClone(geometry.shape)
@@ -311,6 +342,7 @@ function renderContextFor(
         1,
         prepared.paint,
         assets,
+        imageFilter,
       ),
       editingText: false,
     };
@@ -324,7 +356,7 @@ async function exportPng(
   warnings: ExportWarning[],
 ): Promise<ExportImageResult> {
   const reportError = reporter(editor);
-  const cache: ImageCache = createImageCache(document, { immediate: true });
+  const cache = createImageCache(document, { immediate: true });
   const unavailable = new Set<AssetId>();
 
   try {
@@ -410,7 +442,7 @@ async function exportPng(
       drawGrid(context, editor.grid.get(), prepared.bounds, prepared.scale);
     }
 
-    const renderContext = renderContextFor(editor, prepared, assets, false);
+    const renderContext = renderContextFor(editor, prepared, assets, false, options.theme);
     let resumed = performance.now();
 
     for (const element of prepared.elements) {
@@ -443,6 +475,10 @@ async function exportPng(
         fallbackRenderer: options.fallbackRenderer,
         reportError,
       });
+    }
+
+    if (options.theme === 'dark') {
+      darken(context, prepared.width, prepared.height);
     }
 
     const blob = await canvasBlob(canvas);
@@ -541,7 +577,7 @@ function rasterize(
   drawElement(context, element, {
     editor,
     renderers: prepared.renderers,
-    renderContext: renderContextFor(editor, prepared, NO_IMAGES, false),
+    renderContext: renderContextFor(editor, prepared, NO_IMAGES, false, options.theme),
     fallbackRenderer: options.fallbackRenderer,
     reportError: reporter(editor),
   });
@@ -622,7 +658,7 @@ async function exportSvgImage(
       context.raw('</g>');
     }
 
-    const renderContext = renderContextFor(editor, prepared, assets, true);
+    const renderContext = renderContextFor(editor, prepared, assets, true, options.theme);
     let layerId: string | undefined;
 
     for (const original of prepared.elements) {
@@ -737,7 +773,7 @@ async function exportSvgImage(
       ? ''
       : `<rect x="${bounds.minX}" y="${bounds.minY}" width="${worldWidth}" height="${worldHeight}" fill="${escapeXml(options.background ?? '#ffffff')}"/>`;
   const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${prepared.width}" height="${prepared.height}" viewBox="${bounds.minX} ${bounds.minY} ${worldWidth} ${worldHeight}">` +
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${prepared.width}" height="${prepared.height}" viewBox="${bounds.minX} ${bounds.minY} ${worldWidth} ${worldHeight}"${options.theme === 'dark' ? ` style="filter: ${DARK_MODE_FILTER}"` : ''}>` +
     (definitions === '' ? '' : `<defs>${definitions}</defs>`) +
     background +
     body +

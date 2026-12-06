@@ -64,6 +64,7 @@ export function CanvasPropertiesPanel(): ReactNode {
             value === 'none' ? editor.grid.clear() : editor.grid.set({ type: value })
           }
           testId="grid-type"
+          segmented
         />
       </div>
       {type !== 'none' && (

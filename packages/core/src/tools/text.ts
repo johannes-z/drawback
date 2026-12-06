@@ -46,7 +46,6 @@ export function createTextTool(): ToolDefinition {
 
       if (context.editor.text.editing() !== undefined) {
         context.editor.text.stopEditing({ commit: true });
-        return 'consume';
       }
 
       return 'consume';
@@ -89,6 +88,7 @@ export function createTextTool(): ToolDefinition {
         toolId: context.toolId,
         ...(fixed ? { sizing: 'fixed', width } : { sizing: 'auto' }),
         ...(defaults.style === undefined ? {} : { style: defaults.style }),
+        ...(defaults.opacity === undefined ? {} : { opacity: defaults.opacity }),
       });
     },
     onCancel(context) {

@@ -780,6 +780,7 @@ readonly binding: null;
 }, undefined>>, ElementDefinition<string, ObjectSchema<    {
 readonly points: SchemaWithPipe<readonly [ArraySchema<SchemaWithPipe<readonly [NumberSchema<undefined>, FiniteAction<number, undefined>, MinValueAction<number, -10000000, undefined>, MaxValueAction<number, 10000000, undefined>]>, undefined>, MinLengthAction<number[], 3, undefined>, MaxLengthAction<number[], number, undefined>, CheckAction<number[], "Freedraw points must be [x, y, pressure] triples.">, CheckAction<number[], "Freedraw pressure must be between 0 and 1.">]>;
 readonly simulatePressure: OptionalSchema<BooleanSchema<undefined>, true>;
+readonly variability: OptionalSchema<PicklistSchema<["constant", "variable"], undefined>, undefined>;
 readonly options: OptionalSchema<ObjectSchema<    {
 readonly thinning: OptionalSchema<SchemaWithPipe<readonly [NumberSchema<undefined>, FiniteAction<number, undefined>, MinValueAction<number, -1, undefined>, MaxValueAction<number, 1, undefined>]>, undefined>;
 readonly smoothing: OptionalSchema<SchemaWithPipe<readonly [NumberSchema<undefined>, FiniteAction<number, undefined>, MinValueAction<number, 0, undefined>, MaxValueAction<number, 1, undefined>]>, undefined>;
@@ -1231,8 +1232,7 @@ export interface CommandInfo {
 export interface CommandsApi {
     // (undocumented)
     canExecute(id: string, args?: unknown): boolean;
-    // (undocumented)
-    execute(id: string, args?: unknown): boolean;
+    execute(id: string, args?: unknown): boolean | Promise<boolean>;
     // (undocumented)
     has(id: string): boolean;
     label(id: string): string | undefined;
@@ -1494,9 +1494,7 @@ export function defineCommand<Args = unknown>(command: CommandDefinition<Args>):
 export function defineElement<const Type extends string, Schema extends AnyStandardSchema>(definition: ElementDefinition<Type, Schema>): ElementDefinition<Type, Schema>;
 
 // @public (undocumented)
-export function defineMask(id: string, definition: {
-    shape(width: number, height: number, element: ElementRecord): Shape;
-}): MaskDefinition;
+export function defineMask(id: string, definition: Pick<MaskDefinition, 'shape'>): MaskDefinition;
 
 // @public
 export function definePlugin<const Plugin extends EditorPlugin>(plugin: Plugin): Plugin;
@@ -1522,7 +1520,7 @@ export interface DeleteOperation {
 }
 
 // @public
-export function describeElement(element: ElementRecord, definition: ElementDefinition | undefined): ElementDescription;
+export function describeElement(element: ElementRecord, definition: ElementDefinition | undefined, report?: (error: unknown) => void): ElementDescription;
 
 // @public
 export function detectPlatform(): Platform;
@@ -1858,6 +1856,8 @@ export interface EditorEventMap {
     'text.editing': TextEditingEvent;
     // (undocumented)
     'tool.change': ToolChangeEvent;
+    // (undocumented)
+    'tool.defaults.change': ToolDefaultsChangeEvent;
     // (undocumented)
     'transaction.commit': TransactionCommitEvent;
     // (undocumented)
@@ -2208,7 +2208,7 @@ export interface ElementGeometry<Record extends ElementRecord = ElementRecord> {
 // @public (undocumented)
 export interface ElementGeometryResult {
     // (undocumented)
-    readonly matrix: ReturnType<typeof elementMatrix>;
+    readonly matrix: Matrix2D;
     // (undocumented)
     readonly shape: Shape;
 }
@@ -2780,6 +2780,7 @@ export const FREEDRAW_TYPE = "core.freedraw";
 export const freedrawElement: ElementDefinition<string, ObjectSchema<    {
 readonly points: SchemaWithPipe<readonly [ArraySchema<SchemaWithPipe<readonly [NumberSchema<undefined>, FiniteAction<number, undefined>, MinValueAction<number, -10000000, undefined>, MaxValueAction<number, 10000000, undefined>]>, undefined>, MinLengthAction<number[], 3, undefined>, MaxLengthAction<number[], number, undefined>, CheckAction<number[], "Freedraw points must be [x, y, pressure] triples.">, CheckAction<number[], "Freedraw pressure must be between 0 and 1.">]>;
 readonly simulatePressure: OptionalSchema<BooleanSchema<undefined>, true>;
+readonly variability: OptionalSchema<PicklistSchema<["constant", "variable"], undefined>, undefined>;
 readonly options: OptionalSchema<ObjectSchema<    {
 readonly thinning: OptionalSchema<SchemaWithPipe<readonly [NumberSchema<undefined>, FiniteAction<number, undefined>, MinValueAction<number, -1, undefined>, MaxValueAction<number, 1, undefined>]>, undefined>;
 readonly smoothing: OptionalSchema<SchemaWithPipe<readonly [NumberSchema<undefined>, FiniteAction<number, undefined>, MinValueAction<number, 0, undefined>, MaxValueAction<number, 1, undefined>]>, undefined>;
@@ -2788,6 +2789,9 @@ readonly taperStart: OptionalSchema<SchemaWithPipe<readonly [NumberSchema<undefi
 readonly taperEnd: OptionalSchema<SchemaWithPipe<readonly [NumberSchema<undefined>, FiniteAction<number, undefined>, MinValueAction<number, 0, undefined>, MaxValueAction<number, 10000, undefined>]>, undefined>;
 }, undefined>, undefined>;
 }, undefined>>;
+
+// @public
+export function freedrawFillShape(element: ElementRecord): Shape | undefined;
 
 // @public (undocumented)
 export function freedrawLocalPoints(element: ElementRecord): FreedrawPoint[];
@@ -2819,13 +2823,20 @@ export interface FreedrawProps {
     readonly points: readonly number[];
     // (undocumented)
     readonly simulatePressure: boolean;
+    readonly variability?: FreedrawVariability;
 }
 
 // @public (undocumented)
 export function freedrawShape(element: ElementRecord): Shape;
 
 // @public
-export function freedrawSize(strokeWidth: number): number;
+export function freedrawSize(strokeWidth: number, variability?: FreedrawVariability): number;
+
+// @public
+export type FreedrawVariability = 'constant' | 'variable';
+
+// @public (undocumented)
+export function freedrawVariability(element: ElementRecord): FreedrawVariability;
 
 // @public (undocumented)
 export interface Gesture {
@@ -3152,7 +3163,7 @@ export interface HistoryPolicy {
         readonly skipped: readonly string[];
     } | undefined;
     // (undocumented)
-    record?(event: TransactionCommitEvent): 'record' | 'skip' | 'merge' | 'amend' | undefined;
+    record?(event: TransactionCommitEvent): HistoryMode | undefined;
 }
 
 // @public (undocumented)
@@ -3501,12 +3512,7 @@ export interface InteractionsApi {
     previewed(): readonly ElementRecord[];
     project(preview: InteractionPreviewEvent, actor: JsonValue | undefined, options?: ProjectionOptions): InteractionPreviewEvent | undefined;
     // (undocumented)
-    remotePreviews(): readonly {
-        readonly peerId: string;
-        readonly previewId: string;
-        readonly kind: string;
-        readonly records: readonly ElementRecord[];
-    }[];
+    remotePreviews(): readonly RemotePreview[];
     // (undocumented)
     rendered(): readonly ElementRecord[];
 }
@@ -5533,7 +5539,7 @@ export interface SystemClipboardBridge {
     } | {
         readonly text: string;
     } | {
-        readonly files: readonly unknown[];
+        readonly files: readonly AssetBlob[];
     } | undefined>;
     // (undocumented)
     write(payload: ClipboardPayload): Promise<void>;
@@ -5613,6 +5619,8 @@ export function textDirection(text: string): 'ltr' | 'rtl';
 export interface TextEditingCreateOptions {
     // (undocumented)
     readonly layerId?: LayerId;
+    // (undocumented)
+    readonly opacity?: number;
     // (undocumented)
     readonly sizing?: TextSizing;
     // (undocumented)
@@ -5793,10 +5801,19 @@ export interface ToolContext {
 
 // @public (undocumented)
 export interface ToolDefaults {
+    readonly opacity?: number;
     // (undocumented)
     readonly props?: JsonValue;
     // (undocumented)
     readonly style?: JsonObject;
+}
+
+// @public (undocumented)
+export interface ToolDefaultsChangeEvent {
+    // (undocumented)
+    readonly defaults: ToolDefaults;
+    // (undocumented)
+    readonly tool: string;
 }
 
 // @public (undocumented)
@@ -5825,7 +5842,6 @@ export interface ToolDefinition {
     onPointerMove?(event: ToolPointerEvent, context: ToolContext): void;
     // (undocumented)
     onPointerUp?(event: ToolPointerEvent, context: ToolContext): void;
-    // (undocumented)
     readonly selection?: boolean;
     // (undocumented)
     readonly shortcuts?: readonly string[];
@@ -5917,7 +5933,7 @@ export interface TransactionAssetsApi {
 // @public (undocumented)
 export interface TransactionCommitEvent extends DocumentChangeEvent {
     // (undocumented)
-    readonly history?: 'record' | 'skip' | 'merge' | 'amend';
+    readonly history?: HistoryMode;
     // (undocumented)
     readonly label?: string;
     // (undocumented)
@@ -6031,7 +6047,7 @@ export interface TransformApi {
 export function transformBox(box: Box, matrix: Matrix2D): Box;
 
 // @public (undocumented)
-export type TransformCapability = Exclude<keyof ElementCapabilities, 'resize'> | 'resize';
+export type TransformCapability = keyof ElementCapabilities;
 
 // @public (undocumented)
 export interface TransformOptions {

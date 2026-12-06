@@ -1,10 +1,7 @@
+import { clamp } from '../geometry/shapes.js';
 import type { Point } from '../geometry/types.js';
 import { TEXT_STYLE_KEYS } from '../model/style.js';
 import type { ElementRecord, JsonObject } from '../model/types.js';
-
-export function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
-}
 
 export function readLabel(element: ElementRecord): JsonObject | undefined {
   const label = element.label;

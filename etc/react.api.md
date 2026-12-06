@@ -38,7 +38,7 @@ export interface CommandState {
     readonly enabled: boolean;
     // (undocumented)
     readonly label: string | undefined;
-    readonly run: (args?: unknown) => boolean;
+    readonly run: (args?: unknown) => boolean | Promise<boolean>;
     // (undocumented)
     readonly shortcuts: readonly string[];
 }

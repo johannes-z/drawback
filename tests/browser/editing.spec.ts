@@ -1,9 +1,5 @@
 import { expect, test, type Page } from './fixtures.js';
-
-interface Box {
-  readonly x: number;
-  readonly y: number;
-}
+import { origin, pixel } from './playground-helpers.js';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
@@ -34,16 +30,6 @@ test.beforeEach(async ({ page }) => {
     void hooks.editorA.viewport.set({ x: 0, y: 0, zoom: 1 });
   });
 });
-
-async function origin(page: Page): Promise<Box> {
-  const bounds = await page.locator('#canvas-a').boundingBox();
-
-  if (bounds === null) {
-    throw new Error('Canvas host has no layout box.');
-  }
-
-  return { x: bounds.x, y: bounds.y };
-}
 
 async function drag(
   page: Page,
@@ -208,18 +194,7 @@ test('duplicates with Alt-drag and restores pixels when Escape cancels a drag', 
   await page.mouse.up();
 
   expect((await elements(page))[0]).toMatchObject({ x: 100, y: 100 });
-  const pixel = await page.evaluate(async () => {
-    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    const canvas = document.querySelector('#canvas-a canvas[data-testid="canvas-scene"]');
-
-    if (!(canvas instanceof HTMLCanvasElement)) {
-      return [];
-    }
-
-    const ratio = canvas.width / canvas.clientWidth;
-    return [...(canvas.getContext('2d')?.getImageData(150 * ratio, 140 * ratio, 1, 1).data ?? [])];
-  });
-  expect(pixel.slice(0, 3)).toEqual([255, 0, 0]);
+  expect(await pixel(page, 150, 140)).toEqual([255, 0, 0]);
 });
 
 test('runs keyboard shortcuts only for the focused editor and never from text inputs', async ({
@@ -349,21 +324,25 @@ test('selects and moves with touch while two-finger pinch still zooms', async ({
   ).toBeGreaterThan(zoom * 1.5);
 });
 
-test('matches selection chrome visual baselines', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'chromium', 'Visual baselines use Chromium at DPR 1.');
-  await createFilled(page, 100, 100);
-  await createFilled(page, 300, 180, 80, 80);
-  const root = page.locator('#canvas-a [data-testid="canvas-root"]');
+test(
+  'matches selection chrome visual baselines',
+  { tag: '@visual' },
+  async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chromium', 'Visual baselines use Chromium at DPR 1.');
+    await createFilled(page, 100, 100);
+    await createFilled(page, 300, 180, 80, 80);
+    const root = page.locator('#canvas-a [data-testid="canvas-root"]');
 
-  await click(page, 150, 140);
-  await expect(root).toHaveScreenshot('m3-selection-single.png');
-  await page.keyboard.press('ControlOrMeta+a');
-  await expect(root).toHaveScreenshot('m3-selection-multi.png');
+    await click(page, 150, 140);
+    await expect(root).toHaveScreenshot('selection-single.png');
+    await page.keyboard.press('ControlOrMeta+a');
+    await expect(root).toHaveScreenshot('selection-multi.png');
 
-  const base = await origin(page);
-  await page.mouse.move(base.x + 500, base.y + 400);
-  await page.mouse.down();
-  await page.mouse.move(base.x + 50, base.y + 60, { steps: 4 });
-  await expect(root).toHaveScreenshot('m3-marquee.png');
-  await page.mouse.up();
-});
+    const base = await origin(page);
+    await page.mouse.move(base.x + 500, base.y + 400);
+    await page.mouse.down();
+    await page.mouse.move(base.x + 50, base.y + 60, { steps: 4 });
+    await expect(root).toHaveScreenshot('marquee.png');
+    await page.mouse.up();
+  },
+);

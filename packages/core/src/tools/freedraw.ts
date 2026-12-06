@@ -4,6 +4,7 @@ import type { ToolPointerEvent } from '../input/types.js';
 import type { Gesture } from '../interactions/interactions.js';
 import { FREEDRAW_TYPE, MAX_FREEDRAW_POINTS } from '../model/freedraw.js';
 import { asElementId, type ElementId } from '../model/ids.js';
+import { isJsonObject } from '../model/json.js';
 import type { JsonObject } from '../model/types.js';
 import { defineTool, type ToolContext, type ToolDefinition } from './tools.js';
 
@@ -20,10 +21,6 @@ interface Stroke {
   readonly id: ElementId;
   readonly samples: Sample[];
   readonly simulatePressure: boolean;
-}
-
-function isObject(value: unknown): value is JsonObject {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 function round(value: number): number {
@@ -72,11 +69,13 @@ function strokeInput(
     w: maxX - minX,
     h: maxY - minY,
     props: {
-      ...(isObject(defaults.props) ? defaults.props : {}),
+      variability: 'constant',
+      ...(isJsonObject(defaults.props) ? defaults.props : {}),
       points,
       simulatePressure: stroke.simulatePressure,
     } as JsonObject,
     ...(defaults.style === undefined ? {} : { style: defaults.style }),
+    ...(defaults.opacity === undefined ? {} : { opacity: defaults.opacity }),
   };
 }
 
@@ -110,6 +109,17 @@ export function createFreedrawTool(): ToolDefinition {
 
       const editor = context.editor;
       const simulatePressure = event.pointerType !== 'pen';
+      const defaults = editor.tools.getDefaults(context.toolId);
+      const props = isJsonObject(defaults.props) ? defaults.props : {};
+
+      // Like Excalidraw: strokes keep one width until a pen is first used, which turns pressure on.
+      if (!simulatePressure && props.variability === undefined) {
+        editor.tools.setDefaults(context.toolId, {
+          ...defaults,
+          props: { ...props, variability: 'variable' },
+        });
+      }
+
       stroke = {
         gesture: editor.interactions.begin({
           kind: 'draw',

@@ -1,7 +1,9 @@
 import { expect, test, type Page } from './fixtures.js';
 import {
+  boxOf,
   canvasOrigin,
   createElement,
+  drag,
   editorA,
   elementOf,
   openEditor,
@@ -12,35 +14,46 @@ test.beforeEach(async ({ page }) => {
   await openEditor(page);
 });
 
-async function drag(
-  page: Page,
-  from: readonly [number, number],
-  to: readonly [number, number],
-): Promise<void> {
-  const origin = await canvasOrigin(page);
-  await page.mouse.move(origin.x + from[0], origin.y + from[1]);
-  await page.mouse.down();
-
-  for (let step = 1; step <= 10; step += 1) {
-    await page.mouse.move(
-      origin.x + from[0] + ((to[0] - from[0]) * step) / 10,
-      origin.y + from[1] + ((to[1] - from[1]) * step) / 10,
-    );
-  }
-
-  await page.mouse.up();
-}
-
 async function lastElement(page: Page, type: string) {
-  return page.evaluate(
+  const element = await page.evaluate(
     (kind) =>
-      window
-        .__defaultEditor!.editor.elements.inRenderOrder()
-        .filter((element) => element.type === kind)
+      window.__defaultEditor.editor.elements
+        .inRenderOrder()
+        .filter((entry) => entry.type === kind)
         .at(-1),
     type,
   );
+
+  if (element === undefined) {
+    throw new Error(`No ${type} element exists.`);
+  }
+
+  return element;
 }
+
+test('the freedraw tool offers pressure and opacity, not sloppiness, in a panel that fits its content', async ({
+  page,
+}) => {
+  await editorA(page).getByTestId('tool-core.freedraw').click();
+  const panel = editorA(page).getByTestId('properties-panel');
+  await expect(panel.getByTestId('freedraw-pressure')).toBeVisible();
+  await expect(panel.getByTestId('opacity')).toBeVisible();
+  await expect(panel.getByTestId('sloppiness')).toHaveCount(0);
+  expect((await boxOf(panel)).height).toBeLessThan((await boxOf(editorA(page))).height / 2);
+
+  await panel.getByTestId('freedraw-pressure').locator('[data-value="variable"]').click();
+  await panel.getByTestId('opacity').fill('50');
+  await drag(page, [400, 300], [520, 360]);
+  const stroke = await lastElement(page, 'core.freedraw');
+  expect(stroke.props).toMatchObject({ variability: 'variable' });
+  expect(stroke.opacity).toBe(0.5);
+
+  await select(page, [stroke.id]);
+  await panel.getByTestId('freedraw-pressure').locator('[data-value="constant"]').click();
+  expect((await lastElement(page, 'core.freedraw')).props).toMatchObject({
+    variability: 'constant',
+  });
+});
 
 test('sloppiness, stroke width and stroke style apply to the selection and stick for new shapes', async ({
   page,
@@ -63,7 +76,7 @@ test('sloppiness, stroke width and stroke style apply to the selection and stick
 
   await editorA(page).getByTestId('tool-core.ellipse').click();
   await drag(page, [500, 300], [620, 380]);
-  expect((await lastElement(page, 'core.ellipse'))?.style).toMatchObject({
+  expect((await lastElement(page, 'core.ellipse')).style).toMatchObject({
     roughness: 2,
     strokeWidth: 4,
     strokeStyle: 'dotted',
@@ -86,8 +99,8 @@ test('a line closed on its first point becomes a fillable polygon', async ({ pag
   }
 
   const line = await lastElement(page, 'core.line');
-  expect(line?.props).toMatchObject({ closed: true, curved: true });
-  await select(page, [line!.id]);
+  expect(line.props).toMatchObject({ closed: true, curved: true });
+  await select(page, [line.id]);
   const panel = editorA(page).getByTestId('properties-panel');
   await expect(panel.getByTestId('line-polygon').locator('[data-value="closed"]')).toHaveAttribute(
     'aria-checked',
@@ -96,7 +109,7 @@ test('a line closed on its first point becomes a fillable polygon', async ({ pag
   await expect(panel.getByTestId('fill-color')).toBeVisible();
   await panel.getByTestId('line-edges').locator('[data-value="sharp"]').click();
   await panel.getByTestId('line-polygon').locator('[data-value="open"]').click();
-  expect((await elementOf(page, line!.id))?.props).toMatchObject({ closed: false, curved: false });
+  expect((await elementOf(page, line.id))?.props).toMatchObject({ closed: false, curved: false });
 });
 
 test('elbow arrows route around targets, follow moves and keep dragged segments', async ({
@@ -118,18 +131,23 @@ test('elbow arrows route around targets, follow moves and keep dragged segments'
     .click();
   await drag(page, [440, 145], [620, 365]);
   const arrow = await lastElement(page, 'core.arrow');
-  expect(arrow?.props).toMatchObject({ elbowed: true });
+  expect(arrow.props).toMatchObject({ elbowed: true });
 
   const route = () =>
     page.evaluate((id) => {
-      const editor = window.__defaultEditor!.editor;
-      const element = editor.elements.get(id as never)!;
+      const editor = window.__defaultEditor.editor;
+      const element = editor.elements.get(id as never);
+
+      if (element === undefined) {
+        throw new Error('Arrow is gone.');
+      }
+
       const points = (element.props as { points: [number, number][] }).points;
       return points.map(([x, y]) => ({
         x: Math.round(element.x + x),
         y: Math.round(element.y + y),
       }));
-    }, arrow!.id);
+    }, arrow.id);
   const orthogonal = (points: readonly { x: number; y: number }[]) =>
     points.every((point, index) => {
       const next = points[index + 1];
@@ -138,26 +156,29 @@ test('elbow arrows route around targets, follow moves and keep dragged segments'
 
   expect(orthogonal(await route())).toBe(true);
   await page.evaluate(
-    (id) => window.__defaultEditor!.editor.transform.move([id as never], { x: -60, y: 120 }),
+    (id) => window.__defaultEditor.editor.transform.move([id as never], { x: -60, y: 120 }),
     target,
   );
   const moved = await route();
   expect(orthogonal(moved)).toBe(true);
   expect(moved.at(-1)?.y).toBe(485);
 
-  await select(page, [arrow!.id]);
-  const segment = moved[1]!;
-  const next = moved[2]!;
+  await select(page, [arrow.id]);
+  const [, segment, next] = moved;
+
+  if (segment === undefined || next === undefined) {
+    throw new Error('The route has fewer than three points.');
+  }
+
   const middle = { x: (segment.x + next.x) / 2, y: (segment.y + next.y) / 2 };
   await drag(page, [middle.x, middle.y], [middle.x + 80, middle.y]);
   const pinned = await route();
   expect(orthogonal(pinned)).toBe(true);
   expect(pinned.some((point) => point.x === middle.x + 80)).toBe(true);
-  const pinnedArrow = await elementOf(page, arrow!.id);
-  expect((pinnedArrow!.props as { fixedSegments: unknown[] }).fixedSegments).toHaveLength(1);
+  expect((await elementOf(page, arrow.id))?.props).toHaveProperty('fixedSegments.length', 1);
 
   await page.evaluate(
-    (id) => window.__defaultEditor!.editor.transform.move([id as never], { x: 0, y: 30 }),
+    (id) => window.__defaultEditor.editor.transform.move([id as never], { x: 0, y: 30 }),
     target,
   );
   const after = await route();
@@ -169,7 +190,7 @@ test('text controls: color first, font family quick picks and picker, font size 
   page,
 }) => {
   const id = await page.evaluate(() =>
-    window.__defaultEditor!.editor.text.create({ x: 400, y: 200, text: 'Hello' }),
+    window.__defaultEditor.editor.text.create({ x: 400, y: 200, text: 'Hello' }),
   );
   await select(page, [id]);
   const panel = editorA(page).getByTestId('properties-panel');
@@ -202,7 +223,7 @@ test('text controls: color first, font family quick picks and picker, font size 
 
 test('the default fonts have about the same width', async ({ page }) => {
   const widths = await page.evaluate(async () => {
-    const editor = window.__defaultEditor!.editor;
+    const editor = window.__defaultEditor.editor;
     await editor.fonts.load(['core.sans', 'core.hand', 'core.mono']);
     return ['core.sans', 'core.hand', 'core.mono'].map((family) => {
       const id = editor.text.create({
@@ -211,7 +232,13 @@ test('the default fonts have about the same width', async ({ page }) => {
         text: 'The quick brown fox jumps over the lazy dog',
         style: { fontFamily: family, fontSize: 20 },
       });
-      return editor.elements.get(id)!.w;
+      const element = editor.elements.get(id);
+
+      if (element === undefined) {
+        throw new Error('Text was not created.');
+      }
+
+      return element.w;
     });
   });
   const [sans = 0, hand = 0, mono = 0] = widths;

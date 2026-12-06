@@ -89,7 +89,7 @@ describe('useEditorValue', () => {
   test('useCommand follows canRun and runs the command', () => {
     const editor = createEditor();
     const states: boolean[] = [];
-    let run: (() => boolean) | undefined;
+    let run: Library.CommandState['run'] | undefined;
 
     function Probe(): ReactNode {
       const undo = library.useCommand('core.undo');

@@ -1,8 +1,70 @@
 import { describe, expect, test } from 'bun:test';
-import { UnavailableToolError, defineTool, type ToolChangeEvent } from '../src/index.js';
+import {
+  UnavailableToolError,
+  defineTool,
+  type ToolChangeEvent,
+  type ToolDefaultsChangeEvent,
+} from '../src/index.js';
 import { Pointer, key, setupEditor } from './helpers.js';
 
 describe('tools', () => {
+  test('setDefaults emits tool.defaults.change with the stored defaults', () => {
+    const { editor } = setupEditor();
+    const events: ToolDefaultsChangeEvent[] = [];
+    editor.events.on('tool.defaults.change', (event) => events.push(event));
+    editor.tools.setDefaults('core.line', { props: { curved: false } });
+    expect(events).toEqual([{ tool: 'core.line', defaults: { props: { curved: false } } }]);
+    expect(events[0]?.defaults).toBe(editor.tools.getDefaults('core.line'));
+  });
+
+  test('tool default opacity applies to shapes, lines, strokes and text', () => {
+    const { editor } = setupEditor();
+    const pointer = new Pointer(editor);
+    const draw = (tool: string, from: [number, number], to: [number, number]) => {
+      editor.tools.setDefaults(tool, { opacity: 0.4 });
+      editor.tools.activate(tool);
+      pointer.drag(from, to);
+      editor.tools.activate('core.select');
+    };
+    draw('core.rectangle', [0, 0], [40, 40]);
+    draw('core.line', [100, 0], [160, 40]);
+    draw('core.freedraw', [200, 0], [260, 40]);
+    editor.tools.setDefaults('core.text', { opacity: 0.4 });
+    editor.tools.activate('core.text');
+    pointer.click(300, 0);
+    editor.text.update('Hi');
+    editor.text.stopEditing();
+    expect(editor.elements.query().map((element) => [element.type, element.opacity])).toEqual([
+      ['core.rectangle', 0.4],
+      ['core.line', 0.4],
+      ['core.freedraw', 0.4],
+      ['core.text', 0.4],
+    ]);
+  });
+
+  test('switching away from a selection tool clears the selection', () => {
+    const { editor } = setupEditor();
+    const id = editor.elements.create({ type: 'core.rectangle', x: 0, y: 0, w: 10, h: 10 });
+    editor.selection.set([id]);
+    editor.tools.activate('core.select');
+    expect(editor.selection.get()).toEqual([id]);
+    editor.tools.activate('core.freedraw');
+    expect(editor.selection.get()).toEqual([]);
+    editor.tools.activate('core.select');
+    editor.selection.set([id]);
+    editor.tools.activate('core.hand');
+    expect(editor.selection.get()).toEqual([]);
+  });
+
+  test('freedraw strokes take a background and fill but no sloppiness', () => {
+    const { editor } = setupEditor();
+    const keys = editor.styles.supportedKeys('core.freedraw');
+    expect(keys).toEqual(
+      expect.arrayContaining(['strokeColor', 'strokeWidth', 'fillColor', 'fillStyle']),
+    );
+    expect(keys).not.toContain('roughness');
+  });
+
   test('creates shapes, returns to selection and honours tool lock', () => {
     const { editor } = setupEditor();
     const pointer = new Pointer(editor);

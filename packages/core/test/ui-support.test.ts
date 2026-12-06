@@ -1,6 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 import { object } from 'valibot';
-import { PermissionDeniedError, ValidationError, defineElement } from '../src/index.js';
+import {
+  PermissionDeniedError,
+  ValidationError,
+  asElementId,
+  defineElement,
+} from '../src/index.js';
 import { idGenerator, setupEditor } from './helpers.js';
 
 describe('events.onAny', () => {
@@ -71,11 +76,57 @@ describe('elements.describe', () => {
     expect(editor.elements.describe(text)).toEqual({ label: 'Hello', icon: 'text' });
     expect(editor.elements.describe(custom)).toEqual({ label: 'Token', icon: 'token' });
     expect(editor.elements.describe(derived)).toEqual({ label: 'Counter card', icon: 'element' });
-    expect(editor.elements.describe('missing' as never)).toBeUndefined();
+    expect(editor.elements.describe(asElementId('missing'))).toBeUndefined();
+  });
+
+  test('a throwing describe hook is reported and falls back to the type label', () => {
+    const broken = defineElement({
+      type: 'example.broken-card',
+      version: 1,
+      schema: object({}),
+      defaults: () => ({}),
+      describe: () => {
+        throw new Error('boom');
+      },
+    });
+    const { editor } = setupEditor({ elements: [broken] });
+    const errors: string[] = [];
+    editor.events.onError((event) => errors.push(event.context));
+    const id = editor.elements.create({ type: 'example.broken-card', x: 0, y: 0, w: 1, h: 1 });
+    expect(editor.elements.describe(id)).toEqual({ label: 'Broken card', icon: 'element' });
+    expect(errors).toEqual(['describe:example.broken-card']);
   });
 });
 
 describe('UI commands', () => {
+  test('execute returns a promise that settles when an async command finishes', async () => {
+    const { editor } = setupEditor();
+    const order: string[] = [];
+    editor.commands.register({
+      id: 'example.slow',
+      run: async () => {
+        await Promise.resolve();
+        order.push('done');
+      },
+    });
+    editor.commands.register({ id: 'example.sync', run: () => order.push('sync') });
+    expect(editor.commands.execute('example.sync')).toBe(true);
+    const pending = editor.commands.execute('example.slow');
+    expect(order).toEqual(['sync']);
+    expect(await pending).toBe(true);
+    expect(order).toEqual(['sync', 'done']);
+  });
+
+  test('core.paste resolves after the paste is applied', async () => {
+    const { editor } = setupEditor();
+    editor.selection.set([
+      editor.elements.create({ type: 'core.rectangle', x: 0, y: 0, w: 10, h: 10 }),
+    ]);
+    editor.clipboard.copy();
+    await editor.commands.execute('core.paste');
+    expect(editor.elements.query()).toHaveLength(2);
+  });
+
   test('lock toggle locks and unlocks the selection in one undo step each', () => {
     const { editor } = setupEditor();
     const a = editor.elements.create({ type: 'core.rectangle', x: 0, y: 0, w: 10, h: 10 });

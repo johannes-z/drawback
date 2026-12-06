@@ -13,7 +13,6 @@ import { distance } from '../geometry/shapes.js';
 import type { Keymap } from './keymap.js';
 import { startHandleSession } from './handle-sessions.js';
 import type {
-  CanvasBlurEvent,
   CanvasInputEvent,
   CanvasKeyEvent,
   CanvasPinchEvent,
@@ -158,15 +157,10 @@ export class InputController {
   handleInteractionCancel(): void {
     for (const track of this.#tracks.values()) {
       if (track.owner.kind === 'tool') {
-        this.#callTool('onCancel');
+        this.#cancelTool();
         track.owner = { kind: 'ignored' };
       } else if (track.owner.kind === 'session') {
-        try {
-          track.owner.session.onCancel?.();
-        } catch (error) {
-          this.#host.report(error, 'pointer session cancel');
-        }
-
+        this.#callSession(track.owner.session, 'onCancel');
         track.owner = { kind: 'ignored' };
       }
     }
@@ -219,7 +213,7 @@ export class InputController {
       case 'pinchend':
         return this.#handlePinch(this.#normalizePinch(input));
       case 'blur':
-        return this.#handleBlur(input);
+        return this.#handleBlur();
     }
   }
 
@@ -564,7 +558,7 @@ export class InputController {
         if (owner.kind === 'session') {
           this.#callSession(owner.session, 'onCancel');
         } else {
-          this.#callTool('onCancel');
+          this.#cancelTool();
         }
       }
     }
@@ -860,10 +854,16 @@ export class InputController {
         continue;
       }
 
+      const report = (error: unknown) => this.#host.report(error, `command ${binding.commandId}`);
+
       try {
-        this.#commands.execute(binding.commandId, binding.args);
+        const result = this.#commands.execute(binding.commandId, binding.args);
+
+        if (result instanceof Promise) {
+          result.catch(report);
+        }
       } catch (error) {
-        this.#host.report(error, `command ${binding.commandId}`);
+        report(error);
       }
 
       return HANDLED;
@@ -939,7 +939,7 @@ export class InputController {
     return HANDLED;
   }
 
-  #handleBlur(_event: CanvasBlurEvent): InputDispatchResult {
+  #handleBlur(): InputDispatchResult {
     this.#spaceDown = false;
 
     if (this.#tracks.size > 0) {
@@ -981,13 +981,13 @@ export class InputController {
     }
   }
 
-  #callTool(hook: 'onCancel'): void {
+  #cancelTool(): void {
     const tool = this.#tools.activeDefinition();
 
     try {
-      tool[hook]?.(this.#tools.context());
+      tool.onCancel?.(this.#tools.context());
     } catch (error) {
-      this.#host.report(error, `tool ${hook}:${tool.id}`);
+      this.#host.report(error, `tool onCancel:${tool.id}`);
     }
   }
 }

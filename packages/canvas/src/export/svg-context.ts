@@ -117,7 +117,7 @@ function arcCommands(
 /** Path recorder used in place of `Path2D` during SVG export. */
 export class RecordingPath {
   commands: Command[] = [];
-  private current: [number, number] | undefined;
+  #current: [number, number] | undefined;
 
   constructor(path?: RecordingPath | string) {
     if (path instanceof RecordingPath) {
@@ -129,24 +129,24 @@ export class RecordingPath {
 
   moveTo(x: number, y: number): void {
     this.commands.push({ op: 'M', x, y });
-    this.current = [x, y];
+    this.#current = [x, y];
   }
 
   lineTo(x: number, y: number): void {
-    this.commands.push({ op: this.current === undefined ? 'M' : 'L', x, y });
-    this.current = [x, y];
+    this.commands.push({ op: this.#current === undefined ? 'M' : 'L', x, y });
+    this.#current = [x, y];
   }
 
   bezierCurveTo(x1: number, y1: number, x2: number, y2: number, x: number, y: number): void {
-    this.ensure(x1, y1);
+    this.#ensure(x1, y1);
     this.commands.push({ op: 'C', x1, y1, x2, y2, x, y });
-    this.current = [x, y];
+    this.#current = [x, y];
   }
 
   quadraticCurveTo(x1: number, y1: number, x: number, y: number): void {
-    this.ensure(x1, y1);
+    this.#ensure(x1, y1);
     this.commands.push({ op: 'Q', x1, y1, x, y });
-    this.current = [x, y];
+    this.#current = [x, y];
   }
 
   arc(
@@ -179,13 +179,13 @@ export class RecordingPath {
       start,
       end,
       counterclockwise,
-      this.current !== undefined,
+      this.#current !== undefined,
     );
     this.commands.push(...commands);
     const last = commands.at(-1);
 
     if (last !== undefined && last.op !== 'Z') {
-      this.current = [last.x, last.y];
+      this.#current = [last.x, last.y];
     }
   }
 
@@ -256,8 +256,8 @@ export class RecordingPath {
     this.commands.push(...transformCommands(path.commands, matrix));
   }
 
-  private ensure(x: number, y: number): void {
-    if (this.current === undefined) {
+  #ensure(x: number, y: number): void {
+    if (this.#current === undefined) {
       this.moveTo(x, y);
     }
   }
@@ -323,6 +323,7 @@ export function escapeXml(text: string): string {
 interface State {
   matrix: Matrix;
   alpha: number;
+  filter: string;
   fillStyle: unknown;
   strokeStyle: unknown;
   lineWidth: number;
@@ -353,21 +354,24 @@ function isSvgImageSource(value: unknown): value is SvgImageSource {
 
 /** Subset of `CanvasRenderingContext2D` that records drawing as SVG markup. */
 export class SvgRecordingContext {
-  private readonly parts: string[] = [];
-  private readonly definitions: string[] = [];
-  private state: State;
-  private readonly stack: State[] = [];
-  private path = new RecordingPath();
-  private clipCounter = 0;
-  private measureContext: CanvasRenderingContext2D | null | undefined;
+  readonly #parts: string[] = [];
+  readonly #definitions: string[] = [];
+  #state: State;
+  readonly #stack: State[] = [];
+  #path = new RecordingPath();
+  #clipCounter = 0;
+  #measureContext: CanvasRenderingContext2D | null | undefined;
 
-  constructor(
-    private readonly idPrefix: string,
-    private readonly imageHref: (source: unknown) => string | undefined,
-  ) {
-    this.state = {
+  readonly #idPrefix: string;
+  readonly #imageHref: (source: unknown) => string | undefined;
+
+  constructor(idPrefix: string, imageHref: (source: unknown) => string | undefined) {
+    this.#idPrefix = idPrefix;
+    this.#imageHref = imageHref;
+    this.#state = {
       matrix: IDENTITY,
       alpha: 1,
+      filter: 'none',
       fillStyle: '#000000',
       strokeStyle: '#000000',
       lineWidth: 1,
@@ -385,96 +389,103 @@ export class SvgRecordingContext {
 
   /** Appends trusted markup at the current position. */
   raw(markup: string): void {
-    this.parts.push(markup);
+    this.#parts.push(markup);
   }
 
   mark(): { readonly parts: number; readonly definitions: number } {
-    return { parts: this.parts.length, definitions: this.definitions.length };
+    return { parts: this.#parts.length, definitions: this.#definitions.length };
   }
 
   rollback(mark: { readonly parts: number; readonly definitions: number }): void {
-    this.parts.length = mark.parts;
-    this.definitions.length = mark.definitions;
+    this.#parts.length = mark.parts;
+    this.#definitions.length = mark.definitions;
   }
 
   markup(): { readonly body: string; readonly definitions: string } {
-    while (this.stack.length > 0) {
+    while (this.#stack.length > 0) {
       this.restore();
     }
 
-    for (let index = 0; index < this.state.openGroups; index += 1) {
-      this.parts.push('</g>');
+    for (let index = 0; index < this.#state.openGroups; index += 1) {
+      this.#parts.push('</g>');
     }
 
-    this.state.openGroups = 0;
-    return { body: this.parts.join(''), definitions: this.definitions.join('') };
+    this.#state.openGroups = 0;
+    return { body: this.#parts.join(''), definitions: this.#definitions.join('') };
   }
 
+  /** Recorded for images only, like the dark-mode counter-filter. */
+  get filter(): string {
+    return this.#state.filter;
+  }
+  set filter(value: string) {
+    this.#state.filter = value;
+  }
   get globalAlpha(): number {
-    return this.state.alpha;
+    return this.#state.alpha;
   }
   set globalAlpha(value: number) {
-    this.state.alpha = value;
+    this.#state.alpha = value;
   }
   get fillStyle(): unknown {
-    return this.state.fillStyle;
+    return this.#state.fillStyle;
   }
   set fillStyle(value: unknown) {
-    this.state.fillStyle = value;
+    this.#state.fillStyle = value;
   }
   get strokeStyle(): unknown {
-    return this.state.strokeStyle;
+    return this.#state.strokeStyle;
   }
   set strokeStyle(value: unknown) {
-    this.state.strokeStyle = value;
+    this.#state.strokeStyle = value;
   }
   get lineWidth(): number {
-    return this.state.lineWidth;
+    return this.#state.lineWidth;
   }
   set lineWidth(value: number) {
-    this.state.lineWidth = value;
+    this.#state.lineWidth = value;
   }
   get lineCap(): CanvasLineCap {
-    return this.state.lineCap;
+    return this.#state.lineCap;
   }
   set lineCap(value: CanvasLineCap) {
-    this.state.lineCap = value;
+    this.#state.lineCap = value;
   }
   get lineJoin(): CanvasLineJoin {
-    return this.state.lineJoin;
+    return this.#state.lineJoin;
   }
   set lineJoin(value: CanvasLineJoin) {
-    this.state.lineJoin = value;
+    this.#state.lineJoin = value;
   }
   get lineDashOffset(): number {
-    return this.state.dashOffset;
+    return this.#state.dashOffset;
   }
   set lineDashOffset(value: number) {
-    this.state.dashOffset = value;
+    this.#state.dashOffset = value;
   }
   get font(): string {
-    return this.state.font;
+    return this.#state.font;
   }
   set font(value: string) {
-    this.state.font = value;
+    this.#state.font = value;
   }
   get textAlign(): CanvasTextAlign {
-    return this.state.textAlign;
+    return this.#state.textAlign;
   }
   set textAlign(value: CanvasTextAlign) {
-    this.state.textAlign = value;
+    this.#state.textAlign = value;
   }
   get textBaseline(): CanvasTextBaseline {
-    return this.state.textBaseline;
+    return this.#state.textBaseline;
   }
   set textBaseline(value: CanvasTextBaseline) {
-    this.state.textBaseline = value;
+    this.#state.textBaseline = value;
   }
   get direction(): CanvasDirection {
-    return this.state.direction;
+    return this.#state.direction;
   }
   set direction(value: CanvasDirection) {
-    this.state.direction = value;
+    this.#state.direction = value;
   }
 
   imageSmoothingEnabled = true;
@@ -485,31 +496,30 @@ export class SvgRecordingContext {
   shadowOffsetX = 0;
   shadowOffsetY = 0;
   globalCompositeOperation: GlobalCompositeOperation = 'source-over';
-  filter = 'none';
   fontKerning: CanvasFontKerning = 'auto';
   letterSpacing = '0px';
 
   save(): void {
-    this.stack.push({ ...this.state, dash: [...this.state.dash] });
-    this.state.openGroups = 0;
+    this.#stack.push({ ...this.#state, dash: [...this.#state.dash] });
+    this.#state.openGroups = 0;
   }
 
   restore(): void {
-    for (let index = 0; index < this.state.openGroups; index += 1) {
-      this.parts.push('</g>');
+    for (let index = 0; index < this.#state.openGroups; index += 1) {
+      this.#parts.push('</g>');
     }
 
-    const previous = this.stack.pop();
+    const previous = this.#stack.pop();
 
     if (previous !== undefined) {
-      this.state = previous;
+      this.#state = previous;
     } else {
-      this.state.openGroups = 0;
+      this.#state.openGroups = 0;
     }
   }
 
   transform(a: number, b: number, c: number, d: number, e: number, f: number): void {
-    this.state.matrix = multiply(this.state.matrix, [a, b, c, d, e, f]);
+    this.#state.matrix = multiply(this.#state.matrix, [a, b, c, d, e, f]);
   }
 
   setTransform(
@@ -522,7 +532,7 @@ export class SvgRecordingContext {
   ): void {
     if (typeof a === 'object' || a === undefined) {
       const matrix = a ?? {};
-      this.state.matrix = [
+      this.#state.matrix = [
         matrix.a ?? 1,
         matrix.b ?? 0,
         matrix.c ?? 0,
@@ -533,15 +543,15 @@ export class SvgRecordingContext {
       return;
     }
 
-    this.state.matrix = [a, b ?? 0, c ?? 0, d ?? 1, e ?? 0, f ?? 0];
+    this.#state.matrix = [a, b ?? 0, c ?? 0, d ?? 1, e ?? 0, f ?? 0];
   }
 
   resetTransform(): void {
-    this.state.matrix = IDENTITY;
+    this.#state.matrix = IDENTITY;
   }
 
   getTransform(): { a: number; b: number; c: number; d: number; e: number; f: number } {
-    const [a, b, c, d, e, f] = this.state.matrix;
+    const [a, b, c, d, e, f] = this.#state.matrix;
     return { a, b, c, d, e, f };
   }
 
@@ -560,43 +570,43 @@ export class SvgRecordingContext {
   }
 
   setLineDash(segments: readonly number[]): void {
-    this.state.dash = [...segments];
+    this.#state.dash = [...segments];
   }
 
   getLineDash(): number[] {
-    return [...this.state.dash];
+    return [...this.#state.dash];
   }
 
   beginPath(): void {
-    this.path = new RecordingPath();
+    this.#path = new RecordingPath();
   }
 
-  private pushTransformed(record: (path: RecordingPath) => void): void {
+  #pushTransformed(record: (path: RecordingPath) => void): void {
     const local = new RecordingPath();
     record(local);
-    this.path.commands.push(...transformCommands(local.commands, this.state.matrix));
+    this.#path.commands.push(...transformCommands(local.commands, this.#state.matrix));
   }
 
   moveTo(x: number, y: number): void {
-    this.pushTransformed((path) => path.moveTo(x, y));
+    this.#pushTransformed((path) => path.moveTo(x, y));
   }
 
   lineTo(x: number, y: number): void {
-    const [tx, ty] = apply(this.state.matrix, x, y);
-    this.path.commands.push({ op: this.path.commands.length === 0 ? 'M' : 'L', x: tx, y: ty });
+    const [tx, ty] = apply(this.#state.matrix, x, y);
+    this.#path.commands.push({ op: this.#path.commands.length === 0 ? 'M' : 'L', x: tx, y: ty });
   }
 
   bezierCurveTo(x1: number, y1: number, x2: number, y2: number, x: number, y: number): void {
-    const [ax, ay] = apply(this.state.matrix, x1, y1);
-    const [bx, by] = apply(this.state.matrix, x2, y2);
-    const [cx, cy] = apply(this.state.matrix, x, y);
-    this.path.commands.push({ op: 'C', x1: ax, y1: ay, x2: bx, y2: by, x: cx, y: cy });
+    const [ax, ay] = apply(this.#state.matrix, x1, y1);
+    const [bx, by] = apply(this.#state.matrix, x2, y2);
+    const [cx, cy] = apply(this.#state.matrix, x, y);
+    this.#path.commands.push({ op: 'C', x1: ax, y1: ay, x2: bx, y2: by, x: cx, y: cy });
   }
 
   quadraticCurveTo(x1: number, y1: number, x: number, y: number): void {
-    const [ax, ay] = apply(this.state.matrix, x1, y1);
-    const [cx, cy] = apply(this.state.matrix, x, y);
-    this.path.commands.push({ op: 'Q', x1: ax, y1: ay, x: cx, y: cy });
+    const [ax, ay] = apply(this.#state.matrix, x1, y1);
+    const [cx, cy] = apply(this.#state.matrix, x, y);
+    this.#path.commands.push({ op: 'Q', x1: ax, y1: ay, x: cx, y: cy });
   }
 
   arc(
@@ -607,9 +617,9 @@ export class SvgRecordingContext {
     end: number,
     counterclockwise = false,
   ): void {
-    const connect = this.path.commands.length > 0;
+    const connect = this.#path.commands.length > 0;
     const commands = arcCommands(x, y, radius, radius, 0, start, end, counterclockwise, connect);
-    this.path.commands.push(...transformCommands(commands, this.state.matrix));
+    this.#path.commands.push(...transformCommands(commands, this.#state.matrix));
   }
 
   ellipse(
@@ -622,13 +632,13 @@ export class SvgRecordingContext {
     end: number,
     counterclockwise = false,
   ): void {
-    const connect = this.path.commands.length > 0;
+    const connect = this.#path.commands.length > 0;
     const commands = arcCommands(x, y, rx, ry, rotation, start, end, counterclockwise, connect);
-    this.path.commands.push(...transformCommands(commands, this.state.matrix));
+    this.#path.commands.push(...transformCommands(commands, this.#state.matrix));
   }
 
   rect(x: number, y: number, width: number, height: number): void {
-    this.pushTransformed((path) => path.rect(x, y, width, height));
+    this.#pushTransformed((path) => path.rect(x, y, width, height));
   }
 
   roundRect(
@@ -638,14 +648,14 @@ export class SvgRecordingContext {
     height: number,
     radii?: number | readonly number[],
   ): void {
-    this.pushTransformed((path) => path.roundRect(x, y, width, height, radii));
+    this.#pushTransformed((path) => path.roundRect(x, y, width, height, radii));
   }
 
   closePath(): void {
-    this.path.closePath();
+    this.#path.closePath();
   }
 
-  private color(value: unknown, what: string): string {
+  #color(value: unknown, what: string): string {
     if (typeof value !== 'string') {
       throw new UnsupportedSvgOperation(`${what} gradients and patterns`);
     }
@@ -653,65 +663,65 @@ export class SvgRecordingContext {
     return value;
   }
 
-  private resolve(path: unknown): Command[] {
+  #resolve(path: unknown): Command[] {
     if (path === undefined || typeof path === 'string') {
-      return this.path.commands;
+      return this.#path.commands;
     }
 
     if (!(path instanceof RecordingPath)) {
       throw new UnsupportedSvgOperation('native Path2D');
     }
 
-    return transformCommands(path.commands, this.state.matrix);
+    return transformCommands(path.commands, this.#state.matrix);
   }
 
-  private opacity(): string {
-    return this.state.alpha < 1 ? ` opacity="${number(this.state.alpha)}"` : '';
+  #opacity(): string {
+    return this.#state.alpha < 1 ? ` opacity="${number(this.#state.alpha)}"` : '';
   }
 
   fill(pathOrRule?: unknown, rule?: CanvasFillRule): void {
-    const commands = this.resolve(pathOrRule);
+    const commands = this.#resolve(pathOrRule);
     const fillRule = typeof pathOrRule === 'string' ? pathOrRule : rule;
 
     if (commands.length === 0) {
       return;
     }
 
-    const color = this.color(this.state.fillStyle, 'fill');
-    this.parts.push(
-      `<path d="${pathData(commands)}" fill="${escapeXml(color)}"${fillRule === 'evenodd' ? ' fill-rule="evenodd"' : ''}${this.opacity()}/>`,
+    const color = this.#color(this.#state.fillStyle, 'fill');
+    this.#parts.push(
+      `<path d="${pathData(commands)}" fill="${escapeXml(color)}"${fillRule === 'evenodd' ? ' fill-rule="evenodd"' : ''}${this.#opacity()}/>`,
     );
   }
 
   stroke(path?: unknown): void {
-    const commands = this.resolve(path);
+    const commands = this.#resolve(path);
 
-    if (commands.length === 0 || this.state.lineWidth <= 0) {
+    if (commands.length === 0 || this.#state.lineWidth <= 0) {
       return;
     }
 
-    const color = this.color(this.state.strokeStyle, 'stroke');
-    const [a, b, c, d] = this.state.matrix;
+    const color = this.#color(this.#state.strokeStyle, 'stroke');
+    const [a, b, c, d] = this.#state.matrix;
     const factor = Math.sqrt(Math.abs(a * d - b * c)) || 1;
     const dash =
-      this.state.dash.length > 0
-        ? ` stroke-dasharray="${this.state.dash.map((value) => number(value * factor)).join(' ')}"`
+      this.#state.dash.length > 0
+        ? ` stroke-dasharray="${this.#state.dash.map((value) => number(value * factor)).join(' ')}"`
         : '';
-    this.parts.push(
-      `<path d="${pathData(commands)}" fill="none" stroke="${escapeXml(color)}" stroke-width="${number(this.state.lineWidth * factor)}" stroke-linecap="${this.state.lineCap}" stroke-linejoin="${this.state.lineJoin}"${dash}${this.opacity()}/>`,
+    this.#parts.push(
+      `<path d="${pathData(commands)}" fill="none" stroke="${escapeXml(color)}" stroke-width="${number(this.#state.lineWidth * factor)}" stroke-linecap="${this.#state.lineCap}" stroke-linejoin="${this.#state.lineJoin}"${dash}${this.#opacity()}/>`,
     );
   }
 
   clip(pathOrRule?: unknown, rule?: CanvasFillRule): void {
-    const commands = this.resolve(pathOrRule);
+    const commands = this.#resolve(pathOrRule);
     const fillRule = typeof pathOrRule === 'string' ? pathOrRule : rule;
-    this.clipCounter += 1;
-    const id = `${this.idPrefix}c${this.clipCounter}`;
-    this.definitions.push(
+    this.#clipCounter += 1;
+    const id = `${this.#idPrefix}c${this.#clipCounter}`;
+    this.#definitions.push(
       `<clipPath id="${id}" clipPathUnits="userSpaceOnUse"><path d="${pathData(commands)}"${fillRule === 'evenodd' ? ' clip-rule="evenodd"' : ''}/></clipPath>`,
     );
-    this.parts.push(`<g clip-path="url(#${id})">`);
-    this.state.openGroups += 1;
+    this.#parts.push(`<g clip-path="url(#${id})">`);
+    this.#state.openGroups += 1;
   }
 
   fillRect(x: number, y: number, width: number, height: number): void {
@@ -729,24 +739,24 @@ export class SvgRecordingContext {
   clearRect(): void {}
 
   fillText(text: string, x: number, y: number): void {
-    const [a, b, c, d, e, f] = this.state.matrix;
+    const [a, b, c, d, e, f] = this.#state.matrix;
     const anchor =
-      this.state.textAlign === 'center'
+      this.#state.textAlign === 'center'
         ? 'middle'
-        : this.state.textAlign === 'right' || this.state.textAlign === 'end'
+        : this.#state.textAlign === 'right' || this.#state.textAlign === 'end'
           ? 'end'
           : 'start';
     const baseline =
-      this.state.textBaseline === 'middle'
+      this.#state.textBaseline === 'middle'
         ? 'middle'
-        : this.state.textBaseline === 'top' || this.state.textBaseline === 'hanging'
+        : this.#state.textBaseline === 'top' || this.#state.textBaseline === 'hanging'
           ? 'hanging'
-          : this.state.textBaseline === 'bottom' || this.state.textBaseline === 'ideographic'
+          : this.#state.textBaseline === 'bottom' || this.#state.textBaseline === 'ideographic'
             ? 'text-after-edge'
             : 'alphabetic';
-    const color = this.color(this.state.fillStyle, 'text');
-    this.parts.push(
-      `<text transform="matrix(${[a, b, c, d, e, f].map(number).join(' ')})" x="${number(x)}" y="${number(y)}" style="font: ${escapeXml(this.state.font)}; white-space: pre" fill="${escapeXml(color)}" text-anchor="${anchor}" dominant-baseline="${baseline}"${this.state.direction === 'rtl' ? ' direction="rtl"' : ''}${this.opacity()}>${escapeXml(text)}</text>`,
+    const color = this.#color(this.#state.fillStyle, 'text');
+    this.#parts.push(
+      `<text transform="matrix(${[a, b, c, d, e, f].map(number).join(' ')})" x="${number(x)}" y="${number(y)}" style="font: ${escapeXml(this.#state.font)}; white-space: pre" fill="${escapeXml(color)}" text-anchor="${anchor}" dominant-baseline="${baseline}"${this.#state.direction === 'rtl' ? ' direction="rtl"' : ''}${this.#opacity()}>${escapeXml(text)}</text>`,
     );
   }
 
@@ -755,20 +765,20 @@ export class SvgRecordingContext {
   }
 
   measureText(text: string): TextMetrics {
-    if (this.measureContext === undefined) {
-      this.measureContext = document.createElement('canvas').getContext('2d');
+    if (this.#measureContext === undefined) {
+      this.#measureContext = document.createElement('canvas').getContext('2d');
     }
 
-    if (this.measureContext === null) {
+    if (this.#measureContext === null) {
       return { width: text.length * 6 } as TextMetrics;
     }
 
-    this.measureContext.font = this.state.font;
-    return this.measureContext.measureText(text);
+    this.#measureContext.font = this.#state.font;
+    return this.#measureContext.measureText(text);
   }
 
   drawImage(source: unknown, ...args: number[]): void {
-    const href = isSvgImageSource(source) ? source.svgHref : this.imageHref(source);
+    const href = isSvgImageSource(source) ? source.svgHref : this.#imageHref(source);
 
     if (href === undefined) {
       throw new UnsupportedSvgOperation('drawImage(unexported source)');
@@ -808,9 +818,9 @@ export class SvgRecordingContext {
       [dx, dy] = args as [number, number];
     }
 
-    const [a, b, c, d, e, f] = this.state.matrix;
-    this.parts.push(
-      `<g transform="matrix(${[a, b, c, d, e, f].map(number).join(' ')})"${this.opacity()}><svg x="${number(dx)}" y="${number(dy)}" width="${number(dw)}" height="${number(dh)}" viewBox="${number(sx)} ${number(sy)} ${number(sw)} ${number(sh)}" preserveAspectRatio="none" overflow="hidden"><image href="${escapeXml(href)}" width="${number(width)}" height="${number(height)}"/></svg></g>`,
+    const [a, b, c, d, e, f] = this.#state.matrix;
+    this.#parts.push(
+      `<g transform="matrix(${[a, b, c, d, e, f].map(number).join(' ')})"${this.#opacity()}><svg x="${number(dx)}" y="${number(dy)}" width="${number(dw)}" height="${number(dh)}" viewBox="${number(sx)} ${number(sy)} ${number(sw)} ${number(sh)}" preserveAspectRatio="none" overflow="hidden"><image href="${escapeXml(href)}" width="${number(width)}" height="${number(height)}"${this.filter === 'none' ? '' : ` style="filter: ${escapeXml(this.filter)}"`}/></svg></g>`,
     );
   }
 

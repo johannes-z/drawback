@@ -1,4 +1,5 @@
 import { rotatePoint } from '../transform/math.js';
+import { clamp } from '../geometry/shapes.js';
 import type { Point } from '../geometry/types.js';
 import { MAX_FREEDRAW_POINTS } from '../model/freedraw.js';
 import { MAX_LINEAR_POINTS, linearFromWorldPoints } from '../model/linear.js';
@@ -45,8 +46,6 @@ const text = (value: unknown): string | undefined =>
   typeof value === 'string' && value !== '' ? value : undefined;
 const number = (value: unknown, fallback = 0): number =>
   typeof value === 'number' && Number.isFinite(value) ? value : fallback;
-const clamp = (value: number, min: number, max: number): number =>
-  Math.min(max, Math.max(min, value));
 const color = (value: unknown): string | undefined => (isColor(value) ? value : undefined);
 const arrowhead = (value: unknown): string =>
   typeof value === 'string' ? (ARROWHEADS[value] ?? 'arrow') : 'none';
@@ -201,7 +200,7 @@ function shapeOf(source: Source, files: Source, bindable: ReadonlySet<string>) {
           ]),
           simulatePressure: source.simulatePressure !== false,
           ...(isSource(source.strokeOptions) && source.strokeOptions.variability === 'constant'
-            ? { options: { thinning: 0 } }
+            ? { variability: 'constant' }
             : {}),
         },
       };
@@ -301,7 +300,7 @@ export function convertExcalidraw(value: unknown): unknown {
       ['line', 'arrow', 'freedraw'].includes(source.type as string) ? [] : [source.id as string],
     ),
   );
-  /** Text inside a shape or on an arrow is a label of that element. */
+  // Text inside a shape or on an arrow is a label of that element.
   const labels = new Map(
     sources.flatMap((source) =>
       source.type === 'text' && byId.has(source.containerId) ? [[source.containerId, source]] : [],

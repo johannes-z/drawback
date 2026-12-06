@@ -1,14 +1,17 @@
-import type { AssetBlob, AssetResolver, AssetUploader } from '@drawback/core';
+import type { AssetResolver, AssetUploader, ToolDefaults } from '@drawback/core';
+import type { ThemeSetting } from '@drawback/ui';
 
 const DOCUMENT_KEY = 'drawback.document';
 const VIEWPORT_KEY = 'drawback.viewport';
 const THEME_KEY = 'drawback.theme';
+const TOOL_DEFAULTS_KEY = 'drawback.toolDefaults';
 
 function read<Value>(key: string): Value | undefined {
   try {
     const raw = localStorage.getItem(key);
     return raw === null ? undefined : (JSON.parse(raw) as Value);
-  } catch {
+  } catch (error) {
+    console.error(`Reading "${key}" from localStorage failed`, error);
     return undefined;
   }
 }
@@ -26,8 +29,14 @@ export const storage = {
   saveDocument: (snapshot: unknown) => write(DOCUMENT_KEY, snapshot),
   loadViewport: () => read<{ x: number; y: number; zoom: number }>(VIEWPORT_KEY),
   saveViewport: (viewport: { x: number; y: number; zoom: number }) => write(VIEWPORT_KEY, viewport),
-  loadTheme: () => read<string>(THEME_KEY),
-  saveTheme: (theme: string) => write(THEME_KEY, theme),
+  loadTheme: (): ThemeSetting | undefined => {
+    const theme = read<unknown>(THEME_KEY);
+    return theme === 'light' || theme === 'dark' || theme === 'system' ? theme : undefined;
+  },
+  saveTheme: (theme: ThemeSetting) => write(THEME_KEY, theme),
+  loadToolDefaults: () => read<unknown>(TOOL_DEFAULTS_KEY),
+  saveToolDefaults: (defaults: Readonly<Record<string, ToolDefaults>>) =>
+    write(TOOL_DEFAULTS_KEY, defaults),
 };
 
 // Images are too large for localStorage: IndexedDB under `local:<assetId>`.
@@ -81,6 +90,6 @@ export const localResolver: AssetResolver = {
       throw new Error(`Image ${src} is missing from local storage.`);
     }
 
-    return blob as unknown as AssetBlob;
+    return blob;
   },
 };

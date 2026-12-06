@@ -55,7 +55,7 @@ Locally, `bun run release:dry` builds, packs, runs `npm publish --dry-run` and p
 
 - [CI](../.github/workflows/ci.yml) runs on pull requests and pushes to `main`: `bun run check` and the Chromium browser tests, in parallel (a few minutes). Its `ci` job is the check the `main` ruleset requires.
 - [Nightly](../.github/workflows/nightly.yml) runs the other browser projects (Chromium at 2× pixel density, Firefox, WebKit), the Windows check and the benchmarks every night and on demand. It does not block merges or releases.
-- Screenshot baselines come from the CI runner image, since font rendering differs between systems. Local runs skip the pixel comparisons (`PW_SNAPSHOTS=1` compares anyway). After an intended visual change, run the [Update screenshots](../.github/workflows/update-snapshots.yml) workflow on that branch: it commits the regenerated images to it.
+- Screenshot baselines come from the CI runner image, since font rendering differs between systems. Local runs skip the pixel comparisons (`PW_SNAPSHOTS=1` compares anyway). After an intended visual change, run the [Update screenshots](../.github/workflows/update-snapshots.yml) workflow on that branch: it regenerates the baselines of the tests tagged `@visual` (tag new screenshot tests too) and commits them to the branch only if every one of those tests passes.
 
 ## Why changesets, not bumpp and git-cliff
 

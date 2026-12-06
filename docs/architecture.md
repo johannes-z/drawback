@@ -388,7 +388,7 @@ The editor's lifetime is independent of the DOM, so hosts can keep many editors 
 
 ### 7.4 Events and subscription semantics
 
-Event families: `document.change`, `element.create|update|delete` (filterable by id/type/prop), `selection.change`, `viewport.change`, `tool.change`, `layer.change`, `group.change`, `permissions.change`, `interaction.start|update|commit|cancel`, `transaction.commit`, `history.change|conflict`, `pointer.move`, `asset.load|error|state`, `mode.change`, `config.change`, `presence.change`, `error`.
+Event families: `document.change`, `element.create|update|delete` (filterable by id/type/prop), `selection.change`, `viewport.change`, `tool.change|defaults.change`, `layer.change`, `group.change`, `permissions.change`, `interaction.start|update|commit|cancel`, `transaction.commit`, `history.change|conflict`, `pointer.move`, `asset.load|error|state`, `mode.change`, `config.change`, `presence.change`, `error`.
 
 Rules:
 
