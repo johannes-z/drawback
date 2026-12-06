@@ -43,7 +43,7 @@ describe('selection', () => {
     editor.elements.update(b, { hidden: true });
     editor.sync.applyChanges(
       {
-        format: 'interactive-canvas-changes',
+        format: 'drawback/changes',
         formatVersion: 1,
         id: 'remote-delete',
         origin: { kind: 'remote' },

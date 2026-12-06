@@ -3,7 +3,7 @@ import { asLayerId, createChangeSet, createEditor } from '../src/index.js';
 
 function layersSnapshot(): unknown {
   return {
-    format: 'interactive-canvas-document',
+    format: 'drawback/document',
     formatVersion: 1,
     id: 'layer-tests',
     records: [

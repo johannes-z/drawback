@@ -2,11 +2,11 @@
 
 ## Document file
 
-`interactive-canvas-file`, version 1. Produced by `editor.io.exportDocument()`.
+`drawback/file`, version 1. Produced by `editor.io.exportDocument()`.
 
 ```ts
 interface DocumentFile {
-  format: 'interactive-canvas-file';
+  format: 'drawback/file';
   formatVersion: 1;
   document: DocumentSnapshot; // see document-format.md
   preferences?: { styleDefaults?: Partial<ElementStyle>; snapping?: JsonObject };
@@ -40,11 +40,11 @@ Never written: selection, interactions, previews, presence, overlays, runtime st
 
 ## Bundle
 
-`interactive-canvas-bundle`, version 1. Produced by `editor.io.exportBundle()`.
+`drawback/bundle`, version 1. Produced by `editor.io.exportBundle()`.
 
 ```ts
 interface DocumentBundle {
-  format: 'interactive-canvas-bundle';
+  format: 'drawback/bundle';
   formatVersion: 1;
   file: DocumentFile;
   assets: Record<string, { mime: string; bytes: number; data: string /* base64 */; hash?: string }>;

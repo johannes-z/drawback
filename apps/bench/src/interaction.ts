@@ -54,7 +54,7 @@ async function runScenario(scenario: Scenario): Promise<{ frames: number[]; end:
   editor.selection.clear();
   editor.tools.activate('core.select');
   editor.document.load({
-    format: 'interactive-canvas-document',
+    format: 'drawback/document',
     formatVersion: 1,
     id: 'bench',
     records: [

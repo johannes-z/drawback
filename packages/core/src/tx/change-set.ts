@@ -11,7 +11,7 @@ import {
 import { hasControlCharacter } from '../model/ids.js';
 import type { DocumentRecord, JsonValue, RecordKind } from '../model/types.js';
 
-export const CHANGE_SET_FORMAT = 'interactive-canvas-changes';
+export const CHANGE_SET_FORMAT = 'drawback/changes';
 export const CHANGE_SET_FORMAT_VERSION = 1;
 export const MAX_CHANGE_SET_OPS = 100_000;
 export const MAX_PATH_DEPTH = 32;

@@ -9,7 +9,7 @@ describe('history', () => {
     editor.elements.update(id, { x: 5 });
     editor.sync.applyChanges(
       {
-        format: 'interactive-canvas-changes',
+        format: 'drawback/changes',
         formatVersion: 1,
         id: 'remote-1',
         origin: { kind: 'remote' },
@@ -34,7 +34,7 @@ describe('history', () => {
     editor.elements.update(id, { x: 5, w: 20 });
     editor.sync.applyChanges(
       {
-        format: 'interactive-canvas-changes',
+        format: 'drawback/changes',
         formatVersion: 1,
         id: 'remote-x',
         origin: { kind: 'remote' },

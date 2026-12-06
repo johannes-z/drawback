@@ -117,7 +117,7 @@ describe('asset validation', () => {
     const id = editor.assets.register({ src: 'fumble-asset:1' });
     expect(editor.assets.get(id)).toMatchObject({ status: 'ready', src: 'fumble-asset:1' });
     const blob = editor.sync.applyChanges({
-      format: 'interactive-canvas-changes',
+      format: 'drawback/changes',
       formatVersion: 1,
       id: 'blob',
       origin: { kind: 'remote' },
@@ -167,7 +167,7 @@ describe('asset validation', () => {
     expect(() => editor.assets.register({ src: '/a.png' })).toThrow(PermissionDeniedError);
     const checked = editor.sync.applyChanges(
       {
-        format: 'interactive-canvas-changes',
+        format: 'drawback/changes',
         formatVersion: 1,
         id: 'remote-asset',
         origin: { kind: 'remote' },

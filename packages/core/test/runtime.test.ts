@@ -44,7 +44,7 @@ describe('element runtime state', () => {
     editor.elements.runtime.set(id, { transient: true });
 
     editor.document.load({
-      format: 'interactive-canvas-document',
+      format: 'drawback/document',
       formatVersion: 1,
       id: 'replacement',
       records: [

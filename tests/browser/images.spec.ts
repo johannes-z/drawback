@@ -1,7 +1,7 @@
 import { expect, test, type Page } from './fixtures.js';
 
 const EMPTY = {
-  format: 'interactive-canvas-document',
+  format: 'drawback/document',
   formatVersion: 1,
   id: 'images',
   records: [

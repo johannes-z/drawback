@@ -1,6 +1,6 @@
 # Change-set format v1
 
-Change sets use format `interactive-canvas-changes`, `formatVersion: 1`, a transaction `id`, an `origin`, and an ordered array of operations.
+Change sets use format `drawback/changes`, `formatVersion: 1`, a transaction `id`, an `origin`, and an ordered array of operations.
 
 ```ts
 type Operation =

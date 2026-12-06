@@ -3,7 +3,7 @@ import { expect, type Page } from '@playwright/test';
 export const EDITOR_URL = process.env.NX_EDITOR_URL ?? 'http://localhost:3002/';
 
 export const EMPTY_DOCUMENT = {
-  format: 'interactive-canvas-document',
+  format: 'drawback/document',
   formatVersion: 1,
   id: 'ui',
   records: [

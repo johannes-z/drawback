@@ -202,7 +202,7 @@ describe('change-set precision', () => {
         applied = true;
         editor.sync.applyChanges(
           {
-            format: 'interactive-canvas-changes',
+            format: 'drawback/changes',
             formatVersion: 1,
             id: 'checked-during-dispatch',
             origin: { kind: 'remote' },
@@ -231,7 +231,7 @@ describe('change-set precision', () => {
 
       applied = true;
       const change = {
-        format: 'interactive-canvas-changes',
+        format: 'drawback/changes',
         formatVersion: 1,
         id: 'during-dispatch',
         origin: { kind: 'remote' },
@@ -275,7 +275,7 @@ describe('change-set precision', () => {
       }));
     const layerRecord = editor.document.get('layer', layer);
     const snapshot = (prefix: string) => ({
-      format: 'interactive-canvas-document',
+      format: 'drawback/document',
       formatVersion: 1,
       id: prefix,
       records: [layerRecord, ...records(prefix)],

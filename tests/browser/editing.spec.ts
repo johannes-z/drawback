@@ -16,7 +16,7 @@ test.beforeEach(async ({ page }) => {
     }
 
     hooks.editorA.document.load({
-      format: 'interactive-canvas-document',
+      format: 'drawback/document',
       formatVersion: 1,
       id: 'editing',
       records: [

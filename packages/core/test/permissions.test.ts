@@ -188,7 +188,7 @@ describe('permission enforcement', () => {
     editor.events.on('history.conflict', (event) => conflicts.push(event));
     editor.sync.applyChanges(
       {
-        format: 'interactive-canvas-changes',
+        format: 'drawback/changes',
         formatVersion: 1,
         id: 'deny-move',
         origin: { kind: 'remote' },
@@ -207,7 +207,7 @@ describe('permission enforcement', () => {
     const { editor, tokens, element } = scene();
     const id = element(tokens, 100, { permissions: { deny: ['core.move'] } });
     const change = (changeId: string) => ({
-      format: 'interactive-canvas-changes',
+      format: 'drawback/changes',
       formatVersion: 1,
       id: changeId,
       origin: { kind: 'remote' },

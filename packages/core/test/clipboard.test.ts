@@ -38,7 +38,7 @@ describe('clipboard', () => {
     editor.selection.set([a]);
     const payload = editor.clipboard.copy();
     expect(payload.elements).toHaveLength(1);
-    expect(payload.format).toBe('interactive-canvas-clipboard');
+    expect(payload.format).toBe('drawback/clipboard');
 
     const first = editor.clipboard.paste();
     const second = editor.clipboard.paste();
@@ -277,11 +277,11 @@ describe('clipboard', () => {
     expect(viaText.kind).toBe('elements');
 
     expect(() =>
-      editor.clipboard.deserialize('{"format":"interactive-canvas-clipboard","formatVersion":2}'),
+      editor.clipboard.deserialize('{"format":"drawback/clipboard","formatVersion":2}'),
     ).toThrow(ValidationError);
     expect(() =>
       editor.clipboard.deserialize({
-        format: 'interactive-canvas-clipboard',
+        format: 'drawback/clipboard',
         formatVersion: 1,
         elements: [{ kind: 'element', id: 'x', type: 'core.rectangle' }],
       }),

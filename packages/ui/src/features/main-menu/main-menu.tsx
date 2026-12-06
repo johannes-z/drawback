@@ -23,7 +23,7 @@ export async function openFile(editor: AnyEditor, file: Blob): Promise<void> {
   const bundle =
     parsed !== null &&
     typeof parsed === 'object' &&
-    Reflect.get(parsed, 'format') === 'interactive-canvas-bundle';
+    Reflect.get(parsed, 'format') === 'drawback/bundle';
 
   if (bundle) {
     await editor.io.importBundle(parsed);

@@ -188,7 +188,7 @@ async function loadProbeScene(page: Page, scene: ProbeScene): Promise<void> {
     }
 
     hooks.editorA.document.load({
-      format: 'interactive-canvas-document',
+      format: 'drawback/document',
       formatVersion: 1,
       id: 'probe',
       records: [

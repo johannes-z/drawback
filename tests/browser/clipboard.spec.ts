@@ -1,7 +1,7 @@
 import { expect, test, type Page } from './fixtures.js';
 
 const EMPTY = {
-  format: 'interactive-canvas-document',
+  format: 'drawback/document',
   formatVersion: 1,
   id: 'clipboard',
   records: [
@@ -90,8 +90,8 @@ test('copy and paste through native clipboard events duplicate the selection', a
 }) => {
   test.skip(browserName === 'firefox', SYNTHETIC_DATA);
   const written = await clipboardEvent(page, '#canvas-a', 'copy');
-  expect(JSON.parse(written['text/plain'] ?? '{}').format).toBe('interactive-canvas-clipboard');
-  expect(written['text/html']).toContain('data-interactive-canvas-clipboard');
+  expect(JSON.parse(written['text/plain'] ?? '{}').format).toBe('drawback/clipboard');
+  expect(written['text/html']).toContain('data-drawback-clipboard');
 
   await clipboardEvent(page, '#canvas-a', 'paste', written);
   expect(await count(page, 'editorA')).toBe(2);

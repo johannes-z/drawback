@@ -25,7 +25,7 @@ describe('modes', () => {
 
     expect(
       editor.sync.applyChanges({
-        format: 'interactive-canvas-changes',
+        format: 'drawback/changes',
         formatVersion: 1,
         id: 'gm',
         origin: { kind: 'remote' },

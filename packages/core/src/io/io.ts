@@ -30,9 +30,9 @@ type HostEditor = EditorSlice<{
 /** Handed to extensions: imports run element paste hooks, which receive the full editor. */
 type ExtensionEditor = AnyEditor;
 
-export const FILE_FORMAT = 'interactive-canvas-file';
+export const FILE_FORMAT = 'drawback/file';
 export const FILE_FORMAT_VERSION = 1;
-export const BUNDLE_FORMAT = 'interactive-canvas-bundle';
+export const BUNDLE_FORMAT = 'drawback/bundle';
 export const BUNDLE_FORMAT_VERSION = 1;
 const MAX_FILE_CHARACTERS = 200 * 1024 * 1024;
 const MAX_EXTRA_BYTES = 1024 * 1024;

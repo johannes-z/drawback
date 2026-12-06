@@ -7,7 +7,7 @@ import {
 } from '@drawback/core';
 import { attachImageTransfer } from '../input/transfer.js';
 
-const HTML_ATTRIBUTE = 'data-interactive-canvas-clipboard';
+const HTML_ATTRIBUTE = 'data-drawback-clipboard';
 let sharedPayload: ClipboardPayload | undefined;
 
 function isEditable(target: EventTarget | null): boolean {

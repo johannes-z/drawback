@@ -300,7 +300,7 @@ function createScene(name: string, options: SceneOptions): DocumentSnapshot {
   }
 
   return {
-    format: 'interactive-canvas-document',
+    format: 'drawback/document',
     formatVersion: 1,
     id: asDocumentId(`playground-${name}`),
     records,
@@ -1437,7 +1437,7 @@ async function importText(text: string, mode: 'replace' | 'merge'): Promise<stri
   const isBundle =
     parsed !== null &&
     typeof parsed === 'object' &&
-    Reflect.get(parsed, 'format') === 'interactive-canvas-bundle';
+    Reflect.get(parsed, 'format') === 'drawback/bundle';
   const report = isBundle
     ? await editorA.io.importBundle(parsed, { mode })
     : editorA.io.importDocument(parsed, { mode });

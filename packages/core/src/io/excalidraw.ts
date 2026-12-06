@@ -343,13 +343,13 @@ export function convertExcalidraw(value: unknown): unknown {
   const used = new Set(elements.map((element) => (element.props as Source).assetId));
   const assets = Object.entries(files).filter(([id]) => used.has(id));
   return {
-    format: 'interactive-canvas-bundle',
+    format: 'drawback/bundle',
     formatVersion: 1,
     file: {
-      format: 'interactive-canvas-file',
+      format: 'drawback/file',
       formatVersion: 1,
       document: {
-        format: 'interactive-canvas-document',
+        format: 'drawback/document',
         formatVersion: 1,
         id: 'excalidraw',
         records: [

@@ -802,7 +802,7 @@ export type BuiltinMask = 'rect' | 'ellipse' | 'diamond';
 export const builtinMasks: readonly MaskDefinition[];
 
 // @public (undocumented)
-export const BUNDLE_FORMAT = "interactive-canvas-bundle";
+export const BUNDLE_FORMAT = "drawback/bundle";
 
 // @public (undocumented)
 export const BUNDLE_FORMAT_VERSION = 1;
@@ -1037,7 +1037,7 @@ export function cellSpacing(grid: GridGeometry): number;
 export function cellVertices(grid: GridGeometry, cell: Cell): Point[];
 
 // @public (undocumented)
-export const CHANGE_SET_FORMAT = "interactive-canvas-changes";
+export const CHANGE_SET_FORMAT = "drawback/changes";
 
 // @public (undocumented)
 export const CHANGE_SET_FORMAT_VERSION = 1;
@@ -1090,7 +1090,7 @@ export type ChangeSetValidationResult = {
 export function clampCrop(crop: ImageCrop | undefined, naturalWidth: number, naturalHeight: number): ImageCrop | undefined;
 
 // @public (undocumented)
-export const CLIPBOARD_FORMAT = "interactive-canvas-clipboard";
+export const CLIPBOARD_FORMAT = "drawback/clipboard";
 
 // @public (undocumented)
 export const CLIPBOARD_FORMAT_VERSION = 1;
@@ -1542,7 +1542,7 @@ export function distanceToPolyline(points: readonly Point[], point: Point, close
 export type DistributeAxis = 'horizontal' | 'vertical';
 
 // @public (undocumented)
-export const DOCUMENT_FORMAT = "interactive-canvas-document";
+export const DOCUMENT_FORMAT = "drawback/document";
 
 // @public (undocumented)
 export const DOCUMENT_FORMAT_VERSION = 1;
@@ -1638,7 +1638,7 @@ export type DocumentRecord = ElementRecord<string, JsonValue> | LayerRecord | Gr
 // @public (undocumented)
 export interface DocumentSnapshot {
     // (undocumented)
-    readonly format: 'interactive-canvas-document';
+    readonly format: 'drawback/document';
     // (undocumented)
     readonly formatVersion: 1;
     // (undocumented)
@@ -2545,7 +2545,7 @@ export interface ExportDocumentOptions {
 }
 
 // @public (undocumented)
-export const FILE_FORMAT = "interactive-canvas-file";
+export const FILE_FORMAT = "drawback/file";
 
 // @public (undocumented)
 export const FILE_FORMAT_VERSION = 1;

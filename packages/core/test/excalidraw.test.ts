@@ -35,7 +35,7 @@ async function open(elements: object[], extra: object = {}) {
 
 describe('Excalidraw files', () => {
   test('leaves other files alone', () => {
-    const file = { format: 'interactive-canvas-file' };
+    const file = { format: 'drawback/file' };
     expect(convertExcalidraw(file)).toBe(file);
     expect(convertExcalidraw(null)).toBeNull();
   });

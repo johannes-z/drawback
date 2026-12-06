@@ -123,7 +123,7 @@ function installHelpers(): void {
     empty: () => {
       bench.editor.selection.clear();
       bench.editor.document.load({
-        format: 'interactive-canvas-document',
+        format: 'drawback/document',
         formatVersion: 1,
         id: 'bench',
         records: [
@@ -350,7 +350,7 @@ const scenarios: readonly Scenario[] = [
         await page.evaluate(async (field) => {
           const ids = await __bench.scene(50_000, 1);
           const json = JSON.stringify({
-            format: 'interactive-canvas-changes',
+            format: 'drawback/changes',
             formatVersion: 1,
             id: 'bench-remote',
             origin: { kind: 'remote' },
@@ -460,7 +460,7 @@ const scenarios: readonly Scenario[] = [
           return __bench.frames(120, (index: number) => {
             for (let peer = 0; peer < 10; peer += 1) {
               __bench.editor.sync.applyChanges({
-                format: 'interactive-canvas-changes',
+                format: 'drawback/changes',
                 formatVersion: 1,
                 id: `bench-${index}-${peer}`,
                 origin: { kind: 'remote', peerId: `peer-${peer}` },

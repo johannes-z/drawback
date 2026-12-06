@@ -301,7 +301,7 @@ export function projectRecords(
   options: ProjectionOptions = {},
 ): DocumentRecord[] {
   const projector = new Projector(host, actor, options, {
-    format: 'interactive-canvas-changes',
+    format: 'drawback/changes',
     formatVersion: 1,
     id: 'snapshot',
     origin: { kind: 'load' },

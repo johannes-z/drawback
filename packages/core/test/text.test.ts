@@ -112,7 +112,7 @@ describe('text element', () => {
     const id = editor.text.create({ text: 'short', x: 0, y: 0 });
     editor.sync.applyChanges(
       {
-        format: 'interactive-canvas-changes',
+        format: 'drawback/changes',
         formatVersion: 1,
         id: 'remote-1',
         origin: { kind: 'remote' },
@@ -146,7 +146,7 @@ describe('text element', () => {
 
     const resize = receiver.sync.applyChanges(
       {
-        format: 'interactive-canvas-changes',
+        format: 'drawback/changes',
         formatVersion: 1,
         id: 'resize-only',
         origin: { kind: 'remote' },
@@ -288,7 +288,7 @@ describe('labels', () => {
   test('records without text style keys lay out with the defaults chain', () => {
     const { editor } = setupEditor();
     editor.document.load({
-      format: 'interactive-canvas-document',
+      format: 'drawback/document',
       formatVersion: 1,
       id: 'old',
       records: [
@@ -458,7 +458,7 @@ describe('editing sessions', () => {
     editor.text.update('xy');
     editor.sync.applyChanges(
       {
-        format: 'interactive-canvas-changes',
+        format: 'drawback/changes',
         formatVersion: 1,
         id: 'remote-delete',
         origin: { kind: 'remote' },
