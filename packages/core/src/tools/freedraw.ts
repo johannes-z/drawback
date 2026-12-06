@@ -1,5 +1,4 @@
 import type { AnyEditor } from '../editor.js';
-import { simplifyIndices } from '../geometry/simplify.js';
 import type { Point } from '../geometry/types.js';
 import type { ToolPointerEvent } from '../input/types.js';
 import type { Gesture } from '../interactions/interactions.js';
@@ -10,8 +9,6 @@ import { defineTool, type ToolContext, type ToolDefinition } from './tools.js';
 
 export const FREEDRAW_TOOL_ID = 'core.freedraw';
 
-/** Commit-time simplification tolerance in screen pixels. */
-const SIMPLIFY_TOLERANCE = 0.5;
 const DEFAULT_PRESSURE = 0.5;
 
 interface Sample extends Point {
@@ -86,7 +83,9 @@ function strokeInput(
 function eventSamples(editor: AnyEditor, event: ToolPointerEvent, simulate: boolean): Sample[] {
   const pressure = (value: number) => (simulate ? DEFAULT_PRESSURE : clampPressure(value));
 
-  if (event.samples !== undefined && event.samples.length > 0) {
+  // Like Excalidraw, simulated strokes take one sample per event: dense whole-pixel coalesced
+  // samples read as slow movement to perfect-freehand and trace input staircases.
+  if (!simulate && event.samples !== undefined && event.samples.length > 0) {
     return event.samples.map((sample) => ({
       ...editor.viewport.screenToWorld(sample.screen),
       pressure: pressure(sample.pressure),
@@ -160,23 +159,27 @@ export function createFreedrawTool(): ToolDefinition {
       const editor = context.editor;
 
       if (event.dragging) {
-        current.samples.push(...eventSamples(editor, event, current.simulatePressure));
+        const last = current.samples.at(-1);
+        current.samples.push(
+          ...eventSamples(editor, event, current.simulatePressure).filter(
+            (sample) => last === undefined || sample.x !== last.x || sample.y !== last.y,
+          ),
+        );
       }
 
-      const tolerance = SIMPLIFY_TOLERANCE / editor.viewport.get().zoom;
-      const kept = simplifyIndices(current.samples, tolerance).map(
-        (index) => current.samples[index] as Sample,
-      );
+      // Commit every sample: perfect-freehand derives simulated pressure and streamline from
+      // sample spacing, so thinning the points would change the stroke from its preview.
+      const { samples } = current;
       current.gesture.clearPreviews();
 
-      for (let start = 0, part = 0; start < kept.length; part += 1) {
+      for (let start = 0, part = 0; start < samples.length; part += 1) {
         // Consecutive chunks share their boundary sample so split strokes stay continuous.
-        const end = Math.min(kept.length, start + MAX_FREEDRAW_POINTS);
+        const end = Math.min(samples.length, start + MAX_FREEDRAW_POINTS);
         const id = part === 0 ? current.id : asElementId(context.createId());
         current.gesture.previewCreate(
-          strokeInput(editor, context, current, id, kept.slice(start, end), true),
+          strokeInput(editor, context, current, id, samples.slice(start, end), true),
         );
-        start = end >= kept.length ? end : end - 1;
+        start = end >= samples.length ? end : end - 1;
       }
 
       current.gesture.commit({ label: 'Draw' });

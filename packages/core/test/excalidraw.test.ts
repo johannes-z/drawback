@@ -201,6 +201,23 @@ describe('Excalidraw files', () => {
     });
   });
 
+  test('doubles freedraw widths, which Excalidraw stores at half the preset width', async () => {
+    const editor = await open([
+      rect('stroke', {
+        type: 'freedraw',
+        strokeWidth: 1,
+        points: [
+          [0, 0],
+          [10, 5],
+        ],
+        pressures: [],
+        simulatePressure: true,
+      }),
+    ]);
+    const [stroke] = editor.elements.query({ type: 'core.freedraw' });
+    expect(stroke?.style).toMatchObject({ strokeWidth: 2 });
+  });
+
   test('imports images and skips missing and SVG ones', async () => {
     const image = (id: string, fileId: string) => rect(id, { type: 'image', fileId });
     const editor = await open([image('ok', 'png'), image('svg', 'svg'), image('lost', 'lost')], {

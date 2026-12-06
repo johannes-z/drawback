@@ -191,7 +191,8 @@ function shapeOf(source: Source, files: Source, bindable: ReadonlySet<string>) {
         ...bounds,
         rotation,
         type: 'core.freedraw',
-        style,
+        // Excalidraw stores freedraw widths at half the preset widths.
+        style: { ...style, strokeWidth: style.strokeWidth * 2 },
         props: {
           points: points.flatMap((point, index) => [
             point.x - bounds.x,
