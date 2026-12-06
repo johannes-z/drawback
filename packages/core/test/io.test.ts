@@ -208,10 +208,10 @@ describe('document files', () => {
     expect(report.unknownTypes).toEqual(['example.mystery']);
     expect(editor.document.get('element', 'mystery')).toBeDefined();
 
-    const legacy = { format: 'interactive-canvas-file', formatVersion: 0, doc: file.document };
+    const legacy = { format: 'drawback/file', formatVersion: 0, doc: file.document };
     expect(() => editor.io.parse(legacy)).toThrow(ValidationError);
     const stop = editor.io.registerDocumentMigration(0, (old) => ({
-      format: 'interactive-canvas-file',
+      format: 'drawback/file',
       formatVersion: 0,
       document: old.doc ?? null,
     }));

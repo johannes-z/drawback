@@ -94,7 +94,7 @@ export type DocumentRecord =
 export type RecordKind = DocumentRecord['kind'];
 
 export interface DocumentSnapshot {
-  readonly format: 'interactive-canvas-document';
+  readonly format: 'drawback/document';
   readonly formatVersion: 1;
   readonly id: DocumentId;
   readonly meta?: JsonObject;

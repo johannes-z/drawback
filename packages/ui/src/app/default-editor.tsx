@@ -185,22 +185,26 @@ function Layout({
           <div className="db-top-right">
             {slots.topRight}
             {compact && propertiesAvailable && (
-              <IconButton
-                icon="style"
-                label={t('properties.toggle')}
-                pressed={propertiesOpen}
-                onClick={() => setOpen('properties', !propertiesOpen)}
-                testId="properties-toggle"
-              />
+              <Island className="db-bar">
+                <IconButton
+                  icon="style"
+                  label={t('properties.toggle')}
+                  pressed={propertiesOpen}
+                  onClick={() => setOpen('properties', !propertiesOpen)}
+                  testId="properties-toggle"
+                />
+              </Island>
             )}
             {show('layers') && !zen && (
-              <IconButton
-                icon="layers"
-                label={t('layers.toggle')}
-                pressed={layersOpen}
-                onClick={() => setOpen('layers', !layersOpen)}
-                testId="layers-toggle"
-              />
+              <Island className="db-bar">
+                <IconButton
+                  icon="layers"
+                  label={t('layers.toggle')}
+                  pressed={layersOpen}
+                  onClick={() => setOpen('layers', !layersOpen)}
+                  testId="layers-toggle"
+                />
+              </Island>
             )}
           </div>
         </div>
@@ -233,7 +237,7 @@ function Layout({
             )}
             {!compact && history}
             {!zen && !compact && show('grid') && (
-              <Island className="db-row">
+              <Island className="db-bar">
                 <GridControls />
               </Island>
             )}
@@ -246,8 +250,7 @@ function Layout({
             {/* Phones: undo/redo line up with the toolbar's right edge. */}
             {compact && history}
             {!zen && !compact && show('help') && (
-              // A bar like zoom and history, so the bottom row reads as one.
-              <Island className="db-row db-help">
+              <Island className="db-bar">
                 <IconButton
                   icon="help"
                   label={t('menu.shortcuts')}

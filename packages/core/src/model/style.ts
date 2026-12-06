@@ -158,6 +158,21 @@ export const DEFAULT_ELEMENT_STYLE: ElementStyle = Object.freeze({
   lineHeight: 1.25,
 });
 
+/** `cornerRadius` of "round" edges: Excalidraw's adaptive radius stops growing at 32. */
+export const ROUND_CORNER_RADIUS = 32;
+/** Share of the shorter side a rounded corner may take, as in Excalidraw. */
+const CORNER_RADIUS_SHARE = 0.25;
+
+/**
+ * The corner radius drawn for an element whose shorter side is `side`. `cornerRadius` is the
+ * largest radius: smaller shapes get a quarter of `side`, like Excalidraw's rounded corners.
+ */
+export function cornerRadiusFor(element: Pick<ElementRecord, 'style'>, side: number): number {
+  const value: unknown = element.style?.cornerRadius;
+  const radius = typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0;
+  return Math.min(radius, Math.max(0, side) * CORNER_RADIUS_SHARE);
+}
+
 export const MAX_STYLE_BYTES = 4096;
 const MAX_COLOR_LENGTH = 64;
 const NAMESPACED_ID = /^[a-z][a-z0-9-]*(?:\.[a-z0-9-]+)+$/;

@@ -5,7 +5,9 @@
  *   bun run bench:workload                      # this checkout
  *   bun run bench:workload -- ../old .          # compares checkouts, runs interleaved
  *
- * Options: `--runs=3`, `--only=memory`, `--browser=firefox` or `--browser=webkit` (both without memory
+ * Comparing checkouts exits with 1 when the last is slower than the first (see `compare.ts`).
+ *
+ * Options: `--runs=5`, `--threshold=10` (percent), `--only=memory`, `--browser=firefox` or `--browser=webkit` (both without memory
  * and slow devices) and `--profile` (writes a CPU profile per scenario, Chromium only).
  *
  * "total" is the time until the result is on screen, "block" the longest time the page could not
@@ -32,9 +34,7 @@ import {
   workspaceRoot,
   type Checkout,
 } from './checkouts.js';
-
-/** Measurement name (with unit) to value; lower is better. */
-type Metrics = Record<string, number>;
+import { compareScenario, reportRegressions, type Comparison, type Metrics } from './compare.js';
 
 interface Context {
   readonly page: Page;
@@ -123,7 +123,7 @@ function installHelpers(): void {
     empty: () => {
       bench.editor.selection.clear();
       bench.editor.document.load({
-        format: 'interactive-canvas-document',
+        format: 'drawback/document',
         formatVersion: 1,
         id: 'bench',
         records: [
@@ -350,7 +350,7 @@ const scenarios: readonly Scenario[] = [
         await page.evaluate(async (field) => {
           const ids = await __bench.scene(50_000, 1);
           const json = JSON.stringify({
-            format: 'interactive-canvas-changes',
+            format: 'drawback/changes',
             formatVersion: 1,
             id: 'bench-remote',
             origin: { kind: 'remote' },
@@ -460,7 +460,7 @@ const scenarios: readonly Scenario[] = [
           return __bench.frames(120, (index: number) => {
             for (let peer = 0; peer < 10; peer += 1) {
               __bench.editor.sync.applyChanges({
-                format: 'interactive-canvas-changes',
+                format: 'drawback/changes',
                 formatVersion: 1,
                 id: `bench-${index}-${peer}`,
                 origin: { kind: 'remote', peerId: `peer-${peer}` },
@@ -616,7 +616,8 @@ async function measure(
   }
 }
 
-const runs = Number(option('runs') ?? 3);
+// Fewer than 4 runs per checkout can never pass the significance test.
+const runs = Number(option('runs') ?? 5);
 const only = option('only');
 const engines = { chromium, firefox, webkit };
 const engineName = option('browser') ?? 'chromium';
@@ -640,7 +641,8 @@ const launchOptions = {
 };
 const browser = await engine.launch(launchOptions[engineName as keyof typeof engines]);
 const outputDirectory = join(workspaceRoot, 'bench-results');
-const results: Record<string, Metrics[]> = {};
+const results: Record<string, Metrics[][]> = {};
+const comparisons: Comparison[] = [];
 
 try {
   await mkdir(outputDirectory, { recursive: true });
@@ -660,34 +662,15 @@ try {
       }
     }
 
-    // The lowest run is the least disturbed by other processes.
-    const best = samples.map((list) =>
-      Object.fromEntries(
-        Object.keys(list[0] ?? {}).map((key) => [
-          key,
-          Math.min(...list.map((sample) => sample[key] ?? Infinity)),
-        ]),
-      ),
-    );
-    results[scenario.name] = best;
-
-    for (const key of Object.keys(best[0] ?? {})) {
-      const values = best.map((metrics) => metrics[key] ?? 0);
-      const first = values[0] ?? 0;
-      const last = values.at(-1) ?? 0;
-      console.log(
-        scenario.name.padEnd(38),
-        key.padEnd(17),
-        values.map((value) => value.toFixed(1).padStart(9)).join(' '),
-        values.length > 1 && first > 0 && last > 0 ? `${(first / last).toFixed(1)}x` : '',
-      );
-    }
+    results[scenario.name] = samples;
+    comparisons.push(...compareScenario(scenario.name, samples));
   }
 
   await writeFile(
     join(outputDirectory, `workload-${new Date().toISOString().replaceAll(':', '-')}.json`),
-    JSON.stringify({ checkouts, browser: engine.name(), results }, null, 2),
+    JSON.stringify({ checkouts, browser: engine.name(), results, comparisons }, null, 2),
   );
+  reportRegressions(comparisons);
 } finally {
   await browser.close();
   served.forEach((checkout) => checkout.stop());

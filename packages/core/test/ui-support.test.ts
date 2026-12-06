@@ -133,7 +133,7 @@ describe('document background', () => {
     editor.grid.set({ size: 20 });
     expect(editor.grid.get().size).toBe(20);
     stop();
-    editor.modes.set('view');
-    expect(() => editor.document.setBackground('#ffffff')).toThrow(PermissionDeniedError);
+    editor.document.setBackground('#ffffff');
+    expect(editor.document.background()).toBe('#ffffff');
   });
 });

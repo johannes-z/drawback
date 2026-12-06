@@ -8,7 +8,7 @@ import type {
   LayerRecord,
 } from '../model/types.js';
 
-export const CLIPBOARD_FORMAT = 'interactive-canvas-clipboard';
+export const CLIPBOARD_FORMAT = 'drawback/clipboard';
 export const CLIPBOARD_FORMAT_VERSION = 1;
 export const MAX_CLIPBOARD_ELEMENTS = 10_000;
 export const MAX_CLIPBOARD_BYTES = 5 * 1024 * 1024;

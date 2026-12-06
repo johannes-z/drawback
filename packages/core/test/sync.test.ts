@@ -202,7 +202,7 @@ describe('change-set precision', () => {
         applied = true;
         editor.sync.applyChanges(
           {
-            format: 'interactive-canvas-changes',
+            format: 'drawback/changes',
             formatVersion: 1,
             id: 'checked-during-dispatch',
             origin: { kind: 'remote' },
@@ -231,7 +231,7 @@ describe('change-set precision', () => {
 
       applied = true;
       const change = {
-        format: 'interactive-canvas-changes',
+        format: 'drawback/changes',
         formatVersion: 1,
         id: 'during-dispatch',
         origin: { kind: 'remote' },
@@ -275,7 +275,7 @@ describe('change-set precision', () => {
       }));
     const layerRecord = editor.document.get('layer', layer);
     const snapshot = (prefix: string) => ({
-      format: 'interactive-canvas-document',
+      format: 'drawback/document',
       formatVersion: 1,
       id: prefix,
       records: [layerRecord, ...records(prefix)],
@@ -368,5 +368,20 @@ describe('two-editor synchronization', () => {
     expect(documentsEqual(a, fresh)).toBe(true);
     fresh.elements.create({ type: 'core.rectangle', x: 5, y: 5, w: 1, h: 1 });
     expect(fresh.elements.query()).toHaveLength(2);
+  });
+
+  test('keeps changes made by load listeners available to changesSince', () => {
+    const editor = createEditor({ idGenerator: idGenerator('load') });
+    const snapshot = editor.document.snapshot();
+    editor.elements.create({ type: 'core.rectangle', x: 0, y: 0, w: 1, h: 1 });
+    let loaded = -1;
+    editor.events.on('document.load', () => {
+      loaded = editor.document.revision;
+      editor.elements.create({ type: 'core.rectangle', x: 5, y: 5, w: 1, h: 1 });
+    });
+    editor.document.load(snapshot);
+
+    expect(editor.sync.changesSince(loaded)).toHaveLength(1);
+    expect(() => editor.sync.changesSince(loaded - 1)).toThrow(RevisionUnavailableError);
   });
 });

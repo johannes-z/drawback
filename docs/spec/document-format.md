@@ -1,6 +1,6 @@
 # Document format v1
 
-The core serializes a `DocumentSnapshot` object with format identifier `interactive-canvas-document` and `formatVersion: 1`. `document.serialize()` returns this object; it does not persist it or produce a file.
+The core serializes a `DocumentSnapshot` object with format identifier `drawback/document` and `formatVersion: 1`. `document.serialize()` returns this object; it does not persist it or produce a file.
 
 ## Records
 

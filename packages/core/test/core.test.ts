@@ -335,7 +335,7 @@ describe('headless document engine', () => {
     const before = editor.document.snapshot();
     const untrustedChangeSet: unknown = JSON.parse(
       JSON.stringify({
-        format: 'interactive-canvas-changes',
+        format: 'drawback/changes',
         formatVersion: 1,
         id: 'unsafe-path',
         origin: { kind: 'remote' },
@@ -361,7 +361,7 @@ describe('headless document engine', () => {
     const before = editor.document.snapshot();
     const operations = new Array<unknown>(1);
     const invalidChangeSet: unknown = {
-      format: 'interactive-canvas-changes',
+      format: 'drawback/changes',
       formatVersion: 1,
       id: 'sparse-operations',
       origin: { kind: 'remote' },

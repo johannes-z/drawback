@@ -631,7 +631,7 @@ try {
   };
 
   const emptyDocument = {
-    format: 'interactive-canvas-document',
+    format: 'drawback/document',
     formatVersion: 1,
     id: 'bench-m6',
     records: [
@@ -1358,7 +1358,7 @@ try {
     const median = (values: number[]) =>
       [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0;
     const empty = {
-      format: 'interactive-canvas-document',
+      format: 'drawback/document',
       formatVersion: 1,
       id: 'bench-ui',
       records: [

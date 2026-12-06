@@ -82,7 +82,7 @@ describe('change-set wire format', () => {
     const editor = createEditor();
     const id = editor.elements.create({ type: 'core.rectangle', x: 0, y: 0, w: 1, h: 1 });
     const result = editor.sync.validate({
-      format: 'interactive-canvas-changes',
+      format: 'drawback/changes',
       formatVersion: 1,
       id: 'conflicting',
       origin: { kind: 'remote' },
@@ -96,7 +96,7 @@ describe('change-set wire format', () => {
     const editor = createEditor();
     const id = editor.elements.create({ type: 'core.rectangle', x: 0, y: 0, w: 1, h: 1 });
     const result = editor.sync.applyChanges({
-      format: 'interactive-canvas-changes',
+      format: 'drawback/changes',
       formatVersion: 1,
       id: 'broken-reference',
       origin: { kind: 'remote' },
@@ -138,7 +138,7 @@ describe('transactions', () => {
     }
 
     editor.sync.applyChanges({
-      format: 'interactive-canvas-changes',
+      format: 'drawback/changes',
       formatVersion: 1,
       id: 'remove-layer',
       origin: { kind: 'remote' },

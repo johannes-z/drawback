@@ -2,6 +2,7 @@ name: Pages
 
 # Deploys the standalone web app (apps/web) to GitHub Pages:
 # https://johannes-z.github.io/drawback/
+# and the bundle size history, kept on the bench-data branch, under /drawback/bench/.
 on:
   push:
     branches: [main]
@@ -18,12 +19,55 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Pages deploys from this workflow's artifact, so bench-data is only storage, not a Pages source.
+  history:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: bun run build
+      - run: bun run size -- --output=size.json
+      - name: Create the bench-data branch on the first run
+        run: |
+          if ! git ls-remote --exit-code --heads origin bench-data; then
+            commit=$(git commit-tree "$(git hash-object -t tree /dev/null)" -m "chore: start the benchmark history")
+            git push origin "$commit:refs/heads/bench-data"
+          fi
+        env:
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898283+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898283+github-actions[bot]@users.noreply.github.com
+      - uses: benchmark-action/github-action-benchmark@v1
+        with:
+          name: Bundle size
+          tool: customSmallerIsBetter
+          output-file-path: size.json
+          gh-pages-branch: bench-data
+          benchmark-data-dir-path: bench
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          auto-push: true
+
   build:
+    needs: history
+    # A failed or skipped history must not hold back the app.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       - run: bun run build:site
+      - name: Add the benchmark history
+        run: |
+          if git ls-remote --exit-code --heads origin bench-data; then
+            git fetch --depth=1 origin bench-data
+            if git cat-file -e FETCH_HEAD:bench; then
+              git archive FETCH_HEAD bench | tar -x -C apps/web/dist
+            fi
+          fi
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
@@ -31,6 +75,8 @@ jobs:
 
   deploy:
     needs: build
+    # The default check would also skip this when the history job failed.
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages

@@ -8,6 +8,12 @@ import type {
   LayerRecord,
 } from '@drawback/core';
 
+/** Row geometry in CSS pixels. */
+export const ROW_HEIGHT = 30;
+export const ROW_GAP = 1;
+export const ROW_STRIDE = ROW_HEIGHT + ROW_GAP;
+export const TREE_PADDING = 6;
+
 interface RowBase {
   /** Stable key, also used for expansion state. */
   readonly key: string;

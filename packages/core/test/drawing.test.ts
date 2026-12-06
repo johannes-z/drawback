@@ -412,24 +412,27 @@ describe('point editing', () => {
 });
 
 describe('freedraw and eraser', () => {
-  test('freedraw records a simplified stroke with simulated pressure', () => {
+  test('freedraw keeps every sample with simulated pressure, so the stroke matches its preview', () => {
     const { editor } = setupEditor();
     const pointer = new Pointer(editor);
+    const expected = [0, 0, 0.5];
 
     key(editor, 'p');
     pointer.down(10, 10);
 
     for (let x = 12; x <= 100; x += 2) {
       pointer.move(x, 10);
+      expected.push(x - 10, 0, 0.5);
     }
 
     pointer.move(100, 60);
     pointer.up(100, 60);
+    expected.push(90, 50, 0.5);
 
     const stroke = only(editor, 'core.freedraw');
     const points = (stroke.props as { points: number[] }).points;
     expect(stroke).toMatchObject({ x: 10, y: 10, w: 90, h: 50 });
-    expect(points).toEqual([0, 0, 0.5, 90, 0, 0.5, 90, 50, 0.5]);
+    expect(points).toEqual(expected);
     expect(stroke.props).toMatchObject({ simulatePressure: true });
     expect(editor.tools.active()).toBe('core.freedraw');
   });
@@ -453,6 +456,27 @@ describe('freedraw and eraser', () => {
       simulatePressure: false,
       points: [0, 0, 0.2, 50, 0, 0.9],
     });
+  });
+
+  test('coalesced samples are kept for pens and ignored for simulated pressure', () => {
+    const draw = (pointerType: 'mouse' | 'pen') => {
+      const { editor } = setupEditor();
+      editor.tools.activate('core.freedraw');
+      const event = { pointerId: 1, pointerType, button: 0, pressure: 0.5 } as const;
+      editor.input.dispatch({ ...event, type: 'pointerdown', screen: { x: 0, y: 0 } });
+      editor.input.dispatch({
+        ...event,
+        type: 'pointermove',
+        screen: { x: 3, y: 0 },
+        samples: [1, 2, 3].map((x) => ({ screen: { x, y: 0 }, pressure: 0.5, timestamp: x })),
+      });
+      editor.input.dispatch({ ...event, type: 'pointerup', screen: { x: 3, y: 0 } });
+      const props = only(editor, 'core.freedraw').props as { points: number[] };
+      return props.points.filter((_, index) => index % 3 === 0);
+    };
+
+    expect(draw('mouse')).toEqual([0, 3]);
+    expect(draw('pen')).toEqual([0, 1, 2, 3]);
   });
 
   test('eraser marks swept elements and deletes them in one transaction', () => {

@@ -1,8 +1,10 @@
 import { describe, expect, test } from 'bun:test';
 import {
   DEFAULT_ELEMENT_STYLE,
+  ROUND_CORNER_RADIUS,
   ValidationError,
   asElementId,
+  cornerRadiusFor,
   createEditor,
   resolveStyle,
   type ElementId,
@@ -97,7 +99,7 @@ describe('style model', () => {
       strokeColor: '#123456',
       strokeWidth: 6,
       fillStyle: 'solid',
-      cornerRadius: 0,
+      cornerRadius: ROUND_CORNER_RADIUS,
     });
     expect(typeof style?.seed).toBe('number');
     expect(style).not.toHaveProperty('endArrowhead');
@@ -127,7 +129,11 @@ describe('editor.styles', () => {
       values: ['#ff0000', '#00ff00', DEFAULT_ELEMENT_STYLE.strokeColor],
       supportedBy: 3,
     });
-    expect(summary.keys.cornerRadius).toEqual({ state: 'uniform', value: 0, supportedBy: 2 });
+    expect(summary.keys.cornerRadius).toEqual({
+      state: 'uniform',
+      value: ROUND_CORNER_RADIUS,
+      supportedBy: 2,
+    });
     expect(summary.keys.endArrowhead.supportedBy).toBe(1);
     expect(editor.styles.get([a]).keys.endArrowhead).toEqual({
       state: 'unsupported',
@@ -164,8 +170,9 @@ describe('editor.styles', () => {
       'acme.glow': 2,
     });
 
+    // `null` resets a key to the type default: rectangles are round.
     editor.styles.apply([a], { cornerRadius: null, 'acme.glow': null });
-    expect(editor.elements.get(a)?.style?.cornerRadius).toBe(0);
+    expect(editor.elements.get(a)?.style?.cornerRadius).toBe(ROUND_CORNER_RADIUS);
     expect(editor.elements.get(a)?.style).not.toHaveProperty('acme.glow');
     editor.dispose();
   });
@@ -263,6 +270,29 @@ describe('corner radius geometry', () => {
     });
     expect(editor.elements.hitTest({ x: 1, y: 1 }, { tolerance: 0 })).toEqual([]);
     expect(editor.elements.hitTest({ x: 50, y: 50 }, { tolerance: 0 })).toEqual([id]);
+    editor.dispose();
+  });
+
+  test('round corners adapt like Excalidraw: a quarter of the shorter side, at most the radius', () => {
+    const editor = createEditor();
+    const radiusOf = (type: string, w: number, h: number) => {
+      const id = editor.elements.create({
+        type,
+        x: 0,
+        y: 0,
+        w,
+        h,
+        style: { cornerRadius: ROUND_CORNER_RADIUS },
+      });
+      const shape = editor.elements.geometry(id)?.shape;
+      return shape?.kind === 'rect' ? shape.cornerRadius : undefined;
+    };
+
+    expect(radiusOf('core.rectangle', 60, 200)).toBe(15);
+    expect(radiusOf('core.rectangle', 400, 300)).toBe(ROUND_CORNER_RADIUS);
+    expect(cornerRadiusFor({ style: { cornerRadius: 8 } }, 200)).toBe(8);
+    expect(cornerRadiusFor({ style: { cornerRadius: 8 } }, 20)).toBe(5);
+    expect(cornerRadiusFor({}, 200)).toBe(0);
     editor.dispose();
   });
 });

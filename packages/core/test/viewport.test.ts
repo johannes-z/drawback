@@ -74,6 +74,22 @@ describe('viewport', () => {
     editor.dispose();
   });
 
+  test('keeps the world point under the cursor fixed when zooming past a limit', async () => {
+    const editor = createEditor({ idGenerator: createIdGenerator() });
+    editor.viewport.setSize({ width: 800, height: 600 });
+    await editor.viewport.set({ x: -120, y: 80, zoom: 0.1 });
+    const screenPoint = { x: 123, y: 418 };
+    const worldPoint = editor.viewport.screenToWorld(screenPoint);
+
+    await editor.viewport.zoomBy(0.8, { around: screenPoint });
+
+    const worldPointAfter = editor.viewport.screenToWorld(screenPoint);
+    expect(editor.viewport.get().zoom).toBe(0.1);
+    expect(worldPointAfter.x).toBeCloseTo(worldPoint.x, 10);
+    expect(worldPointAfter.y).toBeCloseTo(worldPoint.y, 10);
+    editor.dispose();
+  });
+
   test('applies zoom limits, pan restrictions, forced changes, and bounds', async () => {
     const editor = createEditor({ idGenerator: createIdGenerator() });
     editor.viewport.setSize({ width: 200, height: 100 });

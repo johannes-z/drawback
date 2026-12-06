@@ -68,7 +68,7 @@ describe('interactions', () => {
     pointer.move(80, 50);
     editor.sync.applyChanges(
       {
-        format: 'interactive-canvas-changes',
+        format: 'drawback/changes',
         formatVersion: 1,
         id: 'remote-delete',
         origin: { kind: 'remote' },

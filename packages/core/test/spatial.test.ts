@@ -15,7 +15,7 @@ describe('spatial queries', () => {
       y: 0,
       w: 100,
       h: 100,
-      style: { fillStyle: 'solid' },
+      style: { fillStyle: 'solid', cornerRadius: 0 },
     });
     const ellipse = editor.elements.create({
       type: 'core.ellipse',
@@ -77,7 +77,7 @@ describe('spatial queries', () => {
     expect(editor.elements.hitTest({ x: 210, y: 10 }, { tolerance: 0 })).toEqual([id]);
 
     const update = {
-      format: 'interactive-canvas-changes',
+      format: 'drawback/changes',
       formatVersion: 1,
       id: 'remote-move',
       origin: { kind: 'remote' },
@@ -101,7 +101,7 @@ describe('spatial queries', () => {
 
   test('uses effective layer visibility and stable layer render ranks', () => {
     const snapshot: unknown = {
-      format: 'interactive-canvas-document',
+      format: 'drawback/document',
       formatVersion: 1,
       id: 'layer-scene',
       records: [

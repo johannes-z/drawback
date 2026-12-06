@@ -57,6 +57,12 @@ export function compareRecords(left: DocumentRecord, right: DocumentRecord): num
   return compareStrings(left.id, right.id);
 }
 
+export function sortRecords<RecordType extends DocumentRecord>(
+  records: readonly RecordType[],
+): RecordType[] {
+  return [...records].sort(compareRecords);
+}
+
 export const LEAF_DIFF_FIELDS = new Set(['props', 'style', 'data', 'label', 'permissions']);
 
 export const MAX_LEAF_DEPTH = 6;
@@ -147,9 +153,18 @@ export function makeRecordDiff(
 
     const beforeObject = before as unknown as Readonly<Record<string, JsonValue>>;
     const afterObject = after as unknown as Readonly<Record<string, JsonValue>>;
-    const fields = [...new Set([...Object.keys(beforeObject), ...Object.keys(afterObject)])].sort(
-      compareStrings,
+    // Unchanged fields usually keep their value's identity.
+    const fields = Object.keys(afterObject).filter(
+      (field) => afterObject[field] !== beforeObject[field] || !Object.hasOwn(beforeObject, field),
     );
+
+    for (const field of Object.keys(beforeObject)) {
+      if (!Object.hasOwn(afterObject, field)) {
+        fields.push(field);
+      }
+    }
+
+    fields.sort(compareStrings);
     const set: Record<string, JsonValue | undefined> = {};
     const prev: Record<string, JsonValue | undefined> = {};
 

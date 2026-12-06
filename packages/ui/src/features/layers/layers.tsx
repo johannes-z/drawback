@@ -1,4 +1,3 @@
-import { orderKeysBetween, toError } from '@drawback/core';
 import type {
   AnyEditor,
   DocumentChangeEvent,
@@ -7,7 +6,7 @@ import type {
   ElementId,
   LayerId,
 } from '@drawback/core';
-import { useCanvasView, useEditor, useEditorValue, useSelection } from '@drawback/react';
+import { useEditor, useEditorValue, useSelection } from '@drawback/react';
 import {
   useCallback,
   useEffect,
@@ -15,33 +14,30 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  type DragEvent,
   type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
 } from 'react';
-import { useUi } from '../../stores/ui-context.js';
 import { Icon } from '../../components/icons.js';
+import { IconButton, Island, cx } from '../../components/primitives.js';
+import { layerMenuItems, runLayerShortcut } from '../../lib/layers.js';
+import { useUi } from '../../stores/ui-context.js';
+import { LayerTreeRow, ROW_PADDING } from './layer-row.js';
 import {
   activeGuide,
   buildLayerRows,
   editorTreeSource,
   layerKey,
+  ROW_GAP,
+  ROW_STRIDE,
   stickyRows,
+  TREE_PADDING,
   visibleRange,
   type TreeRow,
 } from './layers-tree.js';
-import { IconButton, Island, cx } from '../../components/primitives.js';
-import { canDeleteLayer, deleteLayer, layerMenuItems, runLayerShortcut } from '../../lib/layers.js';
+import { canRename, dropLayer, rowIds } from './row-actions.js';
+import { END_KEY, useRowDrag } from './use-row-drag.js';
 
-const ROW_HEIGHT = 30;
-const ROW_GAP = 1;
-const ROW_STRIDE = ROW_HEIGHT + ROW_GAP;
-const ROW_PADDING = 4;
-const INDENT = 14;
-const TOGGLE_SIZE = 16;
-const TREE_PADDING = 6;
-const END_KEY = 'end';
 const TREE_EVENTS = ['document.load', 'layer.active', 'mode.change'] as const;
 
 /** Element fields the rows do not show; moving and recoloring elements keeps the tree. */
@@ -67,57 +63,6 @@ const changesTree = ({ changeSet }: DocumentChangeEvent): boolean =>
       ),
   );
 
-type DropZone = 'above' | 'below' | 'inside';
-
-interface DropTarget {
-  readonly key: string;
-  readonly row: TreeRow;
-  readonly zone: DropZone;
-}
-
-interface DragState {
-  readonly kind: 'layer' | 'elements';
-  readonly ids: readonly string[];
-}
-
-function rowIds(row: TreeRow): readonly ElementId[] {
-  return row.kind === 'element' ? [row.record.id] : row.kind === 'group' ? row.members : [];
-}
-
-function isLocked(row: TreeRow): boolean {
-  return row.record.locked;
-}
-
-function isHiddenRow(row: TreeRow): boolean {
-  return row.kind === 'group' ? false : row.record.hidden;
-}
-
-function rowName(row: TreeRow, t: ReturnType<typeof useUi>['t']): string {
-  if (row.kind === 'layer') {
-    return row.record.name;
-  }
-
-  if (row.kind === 'group') {
-    return row.record.name ?? t('layers.group');
-  }
-
-  return row.label;
-}
-
-function rename(editor: AnyEditor, row: TreeRow, name: string): void {
-  const trimmed = name.trim();
-
-  if (row.kind === 'layer') {
-    if (trimmed !== '') {
-      editor.layers.rename(row.record.id, trimmed);
-    }
-  } else if (row.kind === 'group') {
-    editor.groups.rename(row.record.id, trimmed);
-  } else {
-    editor.elements.update(row.record.id, { name: trimmed === '' ? undefined : trimmed } as never);
-  }
-}
-
 /**
  * Counts an editor event that passes `filter` (a constant); components that read it re-render each
  * time.
@@ -142,160 +87,6 @@ function useEventCount<Name extends EditorEventName>(
   return useSyncExternalStore(subscribe, read, read);
 }
 
-/** Hiding and locking need `core.lock` on the row's layer, group or element. */
-function canLock(editor: AnyEditor, row: TreeRow): boolean {
-  return editor.permissions.can(
-    'core.lock',
-    row.kind === 'layer'
-      ? { layer: row.record.id }
-      : row.kind === 'group'
-        ? { group: row.record.id }
-        : row.record.id,
-  );
-}
-
-function canRename(editor: AnyEditor, row: TreeRow): boolean {
-  if (row.kind === 'layer') {
-    const target = { layer: row.record.id };
-    return (
-      editor.permissions.can('core.manage-layers', target) &&
-      editor.permissions.can('core.rename', target)
-    );
-  }
-
-  return row.kind === 'group'
-    ? editor.permissions.can('core.group', { group: row.record.id })
-    : editor.permissions.can('core.edit.content', row.record.id);
-}
-
-function toggleVisible(editor: AnyEditor, row: TreeRow): void {
-  if (row.kind === 'layer') {
-    editor.layers.setVisible(row.record.id, row.record.hidden);
-  } else if (row.kind === 'element') {
-    editor.elements.update(row.record.id, { hidden: !row.record.hidden });
-  }
-}
-
-function toggleLocked(editor: AnyEditor, row: TreeRow): void {
-  if (row.kind === 'layer') {
-    editor.layers.setLocked(row.record.id, !row.record.locked);
-  } else if (row.kind === 'group') {
-    editor.groups.setLocked(row.record.id, !row.record.locked);
-  } else {
-    editor.elements.update(row.record.id, { locked: !row.record.locked });
-  }
-}
-
-function dropElements(
-  editor: AnyEditor,
-  ids: readonly ElementId[],
-  target: TreeRow,
-  zone: DropZone,
-): void {
-  if (target.kind === 'layer') {
-    editor.layers.moveElements(ids, target.record.id, { position: 'top' });
-    return;
-  }
-
-  const anchor = target.kind === 'element' ? target.record.id : target.members[0];
-  const anchorRecord = anchor === undefined ? undefined : editor.elements.get(anchor);
-
-  if (anchor === undefined || anchorRecord === undefined || ids.includes(anchor)) {
-    return;
-  }
-
-  // Reads inside a transaction see the committed document, so compute everything first.
-  const wanted = new Set<ElementId>(ids);
-  const all = { includeHidden: true, includeRestricted: true } as const;
-  const moving = editor.elements.inRenderOrder(all).filter((element) => wanted.has(element.id));
-  const siblings = editor.elements
-    .inRenderOrder({ ...all, layerId: anchorRecord.layerId })
-    .filter((element) => !wanted.has(element.id));
-  const index = siblings.findIndex((element) => element.id === anchor);
-  const lower = zone === 'below' ? siblings[index - 1] : siblings[index];
-  const upper = zone === 'below' ? siblings[index] : siblings[index + 1];
-  const keys = orderKeysBetween(lower?.order ?? null, upper?.order ?? null, moving.length);
-
-  editor.transact(
-    (transaction) => {
-      moving.forEach((element, position) => {
-        const order = keys[position];
-
-        if (order !== undefined) {
-          transaction.elements.update(element.id, { layerId: anchorRecord.layerId, order });
-        }
-      });
-    },
-    { label: 'Reorder' },
-  );
-}
-
-function dropLayer(editor: AnyEditor, id: LayerId, target: TreeRow, zone: DropZone): void {
-  if (target.kind !== 'layer' || target.record.id === id) {
-    return;
-  }
-
-  if (zone === 'inside') {
-    editor.layers.move(id, { parentId: target.record.id });
-  } else if (zone === 'above') {
-    editor.layers.move(id, { parentId: target.record.parentId ?? null, after: target.record.id });
-  } else {
-    editor.layers.move(id, { parentId: target.record.parentId ?? null, before: target.record.id });
-  }
-}
-
-/** A small label next to the cursor instead of the browser's snapshot of the whole row. */
-function setDragBadge(event: DragEvent<HTMLElement>, label: string): void {
-  const host = event.currentTarget.closest('.db-layers') ?? event.currentTarget.ownerDocument.body;
-  const badge = event.currentTarget.ownerDocument.createElement('div');
-  badge.className = 'db-drag-badge';
-  badge.textContent = label;
-  host.appendChild(badge);
-  event.dataTransfer.setDragImage(badge, -12, -8);
-  setTimeout(() => badge.remove(), 0);
-}
-
-function Thumbnail({ id }: { readonly id: ElementId }): ReactNode {
-  const view = useCanvasView();
-  const revision = useEditorValue((editor) => editor.elements.get(id), {
-    events: ['document.change'],
-    equals: Object.is,
-  });
-  const [url, setUrl] = useState<string | undefined>(undefined);
-
-  useEffect(() => {
-    if (view === undefined) {
-      return undefined;
-    }
-
-    let cancelled = false;
-    void view
-      .exportImage({ ids: [id], padding: 2, scale: 0.25, background: 'transparent' })
-      .then((result) => {
-        if (!cancelled && result.blob !== undefined) {
-          setUrl(URL.createObjectURL(result.blob));
-        }
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [view, id, revision]);
-
-  // Revoke a URL only once its replacement shows (or on unmount), so the image never breaks.
-  useEffect(() => (url === undefined ? undefined : () => URL.revokeObjectURL(url)), [url]);
-
-  return url === undefined ? (
-    <span className="db-thumb" />
-  ) : (
-    <img
-      className="db-thumb"
-      src={url}
-      alt=""
-    />
-  );
-}
-
 export interface LayersPanelProps {
   /** Draw small element previews (default false). */
   readonly thumbnails?: boolean;
@@ -305,7 +96,7 @@ export interface LayersPanelProps {
 /** Virtualized layers tree with rename, toggles, search and drag-and-drop. */
 export function LayersPanel({ thumbnails = false, onClose }: LayersPanelProps): ReactNode {
   const editor = useEditor();
-  const { t, openContextMenu, isHidden, registry } = useUi();
+  const { t, isHidden, registry } = useUi();
   const selection = useSelection();
   const selected = useMemo(() => new Set<string>(selection), [selection]);
   // Permission changes (a new resolver or actor) re-render rows: hide and lock depend on them.
@@ -321,10 +112,6 @@ export function LayersPanel({ thumbnails = false, onClose }: LayersPanelProps): 
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<string | undefined>(undefined);
   const [scroll, setScroll] = useState({ top: 0, height: 400 });
-  const [drop, setDrop] = useState<{ readonly key: string; readonly zone: DropZone } | undefined>(
-    undefined,
-  );
-  const drag = useRef<DragState | undefined>(undefined);
   const anchor = useRef<ElementId | undefined>(undefined);
   const listRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -337,6 +124,7 @@ export function LayersPanel({ thumbnails = false, onClose }: LayersPanelProps): 
     () => stickyRows(rows, scroll.top, ROW_STRIDE, TREE_PADDING),
     [rows, scroll.top],
   );
+  const drag = useRowDrag({ editor, rows, sticky, listRef, contentRef });
   const guide = useMemo(() => {
     const anchorIndex = rows.findIndex((row) => {
       const ids = rowIds(row);
@@ -364,31 +152,16 @@ export function LayersPanel({ thumbnails = false, onClose }: LayersPanelProps): 
   }, []);
 
   const toggleExpanded = (row: TreeRow): void => {
-    if (row.kind === 'layer') {
-      setCollapsed((current) => {
-        const next = new Set(current);
+    const setToggled = row.kind === 'layer' ? setCollapsed : setExpanded;
+    setToggled((current) => {
+      const next = new Set(current);
 
-        if (next.has(row.key)) {
-          next.delete(row.key);
-        } else {
-          next.add(row.key);
-        }
+      if (!next.delete(row.key)) {
+        next.add(row.key);
+      }
 
-        return next;
-      });
-    } else {
-      setExpanded((current) => {
-        const next = new Set(current);
-
-        if (next.has(row.key)) {
-          next.delete(row.key);
-        } else {
-          next.add(row.key);
-        }
-
-        return next;
-      });
-    }
+      return next;
+    });
   };
 
   const select = (row: TreeRow, event: MouseEvent | KeyboardEvent): void => {
@@ -406,9 +179,7 @@ export function LayersPanel({ thumbnails = false, onClose }: LayersPanelProps): 
 
       if (from >= 0 && to >= 0) {
         const [low, high] = from < to ? [from, to] : [to, from];
-        editor.selection.set(
-          elementRows.slice(low, high + 1).map((entry) => entry.record.id as ElementId),
-        );
+        editor.selection.set(elementRows.slice(low, high + 1).map((entry) => entry.record.id));
         return;
       }
     }
@@ -503,287 +274,35 @@ export function LayersPanel({ thumbnails = false, onClose }: LayersPanelProps): 
     }
   };
 
-  const zoneOf = (row: TreeRow, ratio: number): DropZone => {
-    if (row.kind === 'layer' && drag.current?.kind === 'layer') {
-      return ratio < 0.25 ? 'above' : ratio > 0.75 ? 'below' : 'inside';
-    }
-
-    if (row.kind === 'layer') {
-      return 'inside';
-    }
-
-    return ratio < 0.5 ? 'above' : 'below';
-  };
-
-  const canDrop = (row: TreeRow): boolean =>
-    drag.current !== undefined && (drag.current.kind === 'elements' || row.kind === 'layer');
-
-  /** Drop target at a list offset; gaps count as the row above so the indicator never clears. */
-  const dropTargetAt = (event: DragEvent<HTMLDivElement>): DropTarget | undefined => {
-    const list = listRef.current;
-    const content = contentRef.current;
-
-    if (drag.current === undefined || list === null || content === null || rows.length === 0) {
-      return undefined;
-    }
-
-    const viewportY = event.clientY - list.getBoundingClientRect().top;
-    const pinned = sticky.find(
-      (entry) => viewportY >= entry.top && viewportY < entry.top + ROW_STRIDE,
-    );
-    const pinnedRow = pinned === undefined ? undefined : rows[pinned.index];
-
-    if (pinned !== undefined && pinnedRow !== undefined) {
-      return canDrop(pinnedRow)
-        ? {
-            key: pinnedRow.key,
-            row: pinnedRow,
-            zone: zoneOf(pinnedRow, (viewportY - pinned.top) / ROW_HEIGHT),
-          }
-        : undefined;
-    }
-
-    const offset = event.clientY - content.getBoundingClientRect().top - TREE_PADDING;
-    const index = Math.max(0, Math.floor(offset / ROW_STRIDE));
-    const row = rows[index];
-
-    if (row !== undefined) {
-      const ratio = offset < 0 ? 0 : (offset % ROW_STRIDE) / ROW_HEIGHT;
-      return canDrop(row) ? { key: row.key, row, zone: zoneOf(row, ratio) } : undefined;
-    }
-
-    if (drag.current.kind === 'layer') {
-      const root = [...rows].reverse().find((entry) => entry.kind === 'layer' && entry.depth === 0);
-      return root === undefined ? undefined : { key: END_KEY, row: root, zone: 'below' };
-    }
-
-    const last = rows[rows.length - 1];
-    return last === undefined || !canDrop(last)
-      ? undefined
-      : { key: last.key, row: last, zone: zoneOf(last, 1) };
-  };
-
-  const showDrop = (target: DropTarget | undefined) =>
-    setDrop((current) =>
-      target === undefined
-        ? undefined
-        : current?.key === target.key && current.zone === target.zone
-          ? current
-          : { key: target.key, zone: target.zone },
-    );
-
   const renderRow = (row: TreeRow, index: number, top: number, pinned = false): ReactNode => {
     const ids = rowIds(row);
-    const lockable = canLock(editor, row);
-    const isSelected =
-      row.kind === 'layer' ? row.active : ids.length > 0 && ids.every((id) => selected.has(id));
-    const reorderable =
-      row.kind === 'layer'
-        ? editor.permissions.can('core.manage-layers', { layer: row.record.id })
-        : ids.every((id) => editor.permissions.can('core.reorder', id));
-    const name = rowName(row, t);
     return (
-      <div
+      <LayerTreeRow
         key={row.key}
-        {...(pinned
-          ? { 'aria-hidden': true, tabIndex: -1, 'data-testid': `layer-pinned-${row.record.id}` }
-          : {
-              role: 'treeitem',
-              'aria-level': row.depth + 1,
-              'aria-selected': isSelected,
-              'aria-expanded': row.expandable ? row.expanded : undefined,
-              tabIndex: index === 0 ? 0 : -1,
-              'data-row-index': index,
-              'data-testid': `layer-row-${row.kind}-${row.record.id}`,
-            })}
-        className={cx(
-          'db-row-item',
-          `db-row-${row.kind}`,
-          isSelected && 'db-selected',
-          isHiddenRow(row) && 'db-dimmed',
-          drop?.key === row.key && `db-drop-${drop.zone}`,
-        )}
-        style={{
-          position: 'absolute',
-          top,
-          height: ROW_HEIGHT,
-          left: 0,
-          right: 0,
-          paddingInlineStart: ROW_PADDING + row.depth * INDENT,
-          ['--db-row-indent' as string]: `${ROW_PADDING + row.depth * INDENT}px`,
-        }}
-        title={name}
-        draggable={reorderable && editing !== row.key}
-        onClick={(event) => {
+        row={row}
+        index={index}
+        top={top}
+        pinned={pinned}
+        selected={
+          row.kind === 'layer' ? row.active : ids.length > 0 && ids.every((id) => selected.has(id))
+        }
+        editing={editing === row.key}
+        thumbnails={thumbnails}
+        guide={guide}
+        dropZone={drag.drop?.key === row.key ? drag.drop.zone : undefined}
+        drag={drag}
+        onSelect={(event) => {
           select(row, event);
 
           if (pinned && listRef.current !== null) {
             listRef.current.scrollTop = TREE_PADDING + (index - row.depth) * ROW_STRIDE;
           }
         }}
-        onDoubleClick={() => {
-          if (canRename(editor, row)) {
-            setEditing(row.key);
-          }
-        }}
+        onToggle={() => toggleExpanded(row)}
+        onEditing={(next) => setEditing(next ? row.key : undefined)}
         onKeyDown={(event) => onRowKeyDown(row, event)}
-        onContextMenu={(event) => {
-          event.preventDefault();
-
-          if (row.kind !== 'layer' && !isSelected) {
-            editor.selection.set(ids);
-          }
-
-          openContextMenu({
-            clientX: event.clientX,
-            clientY: event.clientY,
-            ...(row.kind === 'element' ? { elementId: row.record.id } : {}),
-            ...(row.kind === 'layer' ? { layerId: row.record.id } : {}),
-          });
-        }}
-        onDragStart={(event) => {
-          const dragging =
-            row.kind === 'layer'
-              ? { kind: 'layer' as const, ids: [row.record.id] }
-              : {
-                  kind: 'elements' as const,
-                  ids: isSelected ? editor.selection.get() : ids,
-                };
-          drag.current = dragging;
-          event.dataTransfer.effectAllowed = 'move';
-          const own: readonly string[] = row.kind === 'layer' ? [row.record.id] : ids;
-          setDragBadge(
-            event,
-            dragging.ids.length === own.length && dragging.ids.every((id) => own.includes(id))
-              ? name
-              : t('layers.dragCount', { count: dragging.ids.length }),
-          );
-          event.dataTransfer.setData('application/x-drawback-layers', dragging.ids.join(','));
-        }}
-        onDragEnd={() => {
-          drag.current = undefined;
-          setDrop(undefined);
-        }}
-      >
-        {Array.from({ length: row.depth }, (_, level) => (
-          <span
-            key={level}
-            aria-hidden="true"
-            className={cx(
-              'db-tree-guide',
-              guide !== undefined &&
-                guide.level === level &&
-                index >= guide.start &&
-                index < guide.end &&
-                'db-active',
-            )}
-            style={{ insetInlineStart: ROW_PADDING + level * INDENT + TOGGLE_SIZE / 2 }}
-          />
-        ))}
-        {row.expandable ? (
-          <button
-            type="button"
-            className="db-tree-toggle"
-            tabIndex={-1}
-            aria-label={row.expanded ? t('layers.collapse') : t('layers.expand')}
-            onClick={(event) => {
-              event.stopPropagation();
-              toggleExpanded(row);
-            }}
-          >
-            <Icon name={row.expanded ? 'collapse' : 'expand'} />
-          </button>
-        ) : (
-          <span className="db-tree-toggle" />
-        )}
-        {row.kind === 'element' && thumbnails ? (
-          <Thumbnail id={row.record.id} />
-        ) : (
-          <Icon
-            name={row.kind === 'layer' ? 'layers' : row.kind === 'group' ? 'group' : row.icon}
-          />
-        )}
-        {editing === row.key ? (
-          <input
-            className="db-rename"
-            defaultValue={name}
-            aria-label={t('layers.rename')}
-            autoFocus
-            data-testid="layer-rename"
-            onClick={(event) => event.stopPropagation()}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                rename(editor, row, event.currentTarget.value);
-                setEditing(undefined);
-              } else if (event.key === 'Escape') {
-                event.stopPropagation();
-                setEditing(undefined);
-              }
-            }}
-            onBlur={(event) => {
-              rename(editor, row, event.currentTarget.value);
-              setEditing(undefined);
-            }}
-          />
-        ) : (
-          <span className="db-row-name">{name}</span>
-        )}
-        <span
-          className="db-row-actions"
-          onClick={(event) => event.stopPropagation()}
-          onDoubleClick={(event) => event.stopPropagation()}
-        >
-          {row.kind === 'layer' && !isHidden('layers:add') && (
-            <IconButton
-              icon="add"
-              label={t('layers.addChild')}
-              disabled={!editor.permissions.can('core.manage-layers', { layer: row.record.id })}
-              onClick={() => addLayer(row.record.id)}
-              className="db-row-action"
-              tabIndex={-1}
-              testId={`layer-add-${row.record.id}`}
-            />
-          )}
-          {row.kind !== 'group' && (
-            <IconButton
-              icon={isHiddenRow(row) ? 'eyeOff' : 'eye'}
-              label={isHiddenRow(row) ? t('layers.show') : t('layers.hide')}
-              disabled={!lockable}
-              onClick={() => toggleVisible(editor, row)}
-              className="db-row-action"
-              tabIndex={-1}
-              testId={`layer-visibility-${row.record.id}`}
-            />
-          )}
-          {row.kind === 'layer' &&
-            !isHidden('layers:delete') &&
-            canDeleteLayer(editor, row.record.id) && (
-              <IconButton
-                icon="delete"
-                label={t('layers.delete')}
-                onClick={() =>
-                  deleteLayer(
-                    editor,
-                    row.record.id,
-                    t('layers.deleteConfirm', { name: row.record.name }),
-                  )
-                }
-                className="db-row-action"
-                tabIndex={-1}
-                testId={`layer-delete-${row.record.id}`}
-              />
-            )}
-          <IconButton
-            icon={isLocked(row) ? 'lock' : 'unlock'}
-            label={isLocked(row) ? t('layers.unlock') : t('layers.lock')}
-            disabled={!lockable}
-            onClick={() => toggleLocked(editor, row)}
-            className={cx('db-row-action', isLocked(row) && 'db-on')}
-            tabIndex={-1}
-            testId={`layer-lock-${row.record.id}`}
-          />
-        </span>
-      </div>
+        onAddLayer={addLayer}
+      />
     );
   };
 
@@ -853,47 +372,7 @@ export function LayersPanel({ thumbnails = false, onClose }: LayersPanelProps): 
             height: event.currentTarget.clientHeight,
           })
         }
-        onDragOver={(event) => {
-          const target = dropTargetAt(event);
-          showDrop(target);
-
-          if (target !== undefined) {
-            event.preventDefault();
-          }
-        }}
-        onDragLeave={(event) => {
-          const rect = event.currentTarget.getBoundingClientRect();
-          const inside =
-            event.clientX > rect.left &&
-            event.clientX < rect.right &&
-            event.clientY > rect.top &&
-            event.clientY < rect.bottom;
-
-          if (!inside) {
-            showDrop(undefined);
-          }
-        }}
-        onDrop={(event) => {
-          event.preventDefault();
-          const dragging = drag.current;
-          const target = dropTargetAt(event);
-          drag.current = undefined;
-          showDrop(undefined);
-
-          if (dragging === undefined || target === undefined) {
-            return;
-          }
-
-          try {
-            if (dragging.kind === 'layer') {
-              dropLayer(editor, dragging.ids[0] as LayerId, target.row, target.zone);
-            } else {
-              dropElements(editor, dragging.ids as ElementId[], target.row, target.zone);
-            }
-          } catch (error) {
-            editor.events.reportError(toError(error), 'layers panel drop');
-          }
-        }}
+        {...drag.listHandlers}
       >
         {rows.length === 0 && (
           <p className="db-caption">{query === '' ? t('layers.empty') : t('layers.noMatches')}</p>
@@ -933,7 +412,7 @@ export function LayersPanel({ thumbnails = false, onClose }: LayersPanelProps): 
                 TREE_PADDING + (range.start + offset) * ROW_STRIDE,
               ),
             )}
-          {drop?.key === END_KEY && (
+          {drag.drop?.key === END_KEY && (
             <div
               className="db-drop-end db-drop-below"
               style={{

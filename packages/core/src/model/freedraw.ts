@@ -70,7 +70,8 @@ export interface FreedrawPoint extends Point {
 
 /** Pen diameter for a stroke width; the canvas renders strokes at this size. */
 export function freedrawSize(strokeWidth: number): number {
-  return Math.max(1, strokeWidth * 2.5);
+  // Excalidraw's 4.25 on its freedraw widths, which are half the preset widths.
+  return Math.max(1, strokeWidth * 2.125);
 }
 
 function readFlat(element: ElementRecord): readonly number[] {

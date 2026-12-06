@@ -63,4 +63,4 @@ bumpp bumps one version and tags it; git-cliff writes a changelog from conventio
 
 ## The web app
 
-`apps/web` is published to GitHub Pages at <https://johannes-z.github.io/drawback/> by the [pages workflow](../.github/workflows/pages.yml) on every push to `main`. `bun run build:site` builds it into `apps/web/dist` with relative asset URLs; `bun run preview:site` serves the build locally. In the repository settings, set Pages → Source to **GitHub Actions** once.
+`apps/web` is published to GitHub Pages at <https://johannes-z.github.io/drawback/> by the [pages workflow](../.github/workflows/pages.yml) on every push to `main`. `bun run build:site` builds it into `apps/web/dist` with relative asset URLs; `bun run preview:site` serves the build locally. In the repository settings, set Pages → Source to **GitHub Actions** once. The same workflow adds the bundle size history from the `bench-data` branch under `/bench/`; the branch is only storage and must not be set as a Pages source.

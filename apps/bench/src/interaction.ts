@@ -5,7 +5,9 @@
  *   bun run bench:interaction                      # this checkout
  *   bun run bench:interaction -- ../old .          # compares checkouts, runs interleaved
  *
- * Options: `--runs=5`, `--only=pan`, `--profile` (writes a CPU profile per scenario).
+ * Comparing checkouts exits with 1 when the last is slower than the first (see `compare.ts`).
+ *
+ * Options: `--runs=5`, `--threshold=10` (percent), `--only=pan`, `--profile` (writes a CPU profile per scenario).
  */
 import { chromium, type Browser } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -19,6 +21,7 @@ import {
   uncapped,
   workspaceRoot,
 } from './checkouts.js';
+import { compareScenario, reportRegressions, type Comparison, type Metrics } from './compare.js';
 
 const runs = Number(option('runs') ?? 5);
 const only = option('only');
@@ -54,7 +57,7 @@ async function runScenario(scenario: Scenario): Promise<{ frames: number[]; end:
   editor.selection.clear();
   editor.tools.activate('core.select');
   editor.document.load({
-    format: 'interactive-canvas-document',
+    format: 'drawback/document',
     formatVersion: 1,
     id: 'bench',
     records: [
@@ -250,7 +253,7 @@ async function measure(
   url: string,
   scenario: Scenario,
   profileName: string | undefined,
-): Promise<{ readonly frameMs: number; readonly endMs: number }> {
+): Promise<Metrics> {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
 
   try {
@@ -266,7 +269,10 @@ async function measure(
       await writeFile(profileName, JSON.stringify(data));
     }
 
-    return { frameMs: mean(result.frames), endMs: result.end };
+    return {
+      'frame ms': mean(result.frames),
+      ...(result.end > 0 ? { 'release ms': result.end } : {}),
+    };
   } finally {
     await page.close();
   }
@@ -278,14 +284,15 @@ const browser = await chromium.launch(uncapped);
 try {
   const outputDirectory = join(workspaceRoot, 'bench-results');
   await mkdir(outputDirectory, { recursive: true });
-  const results: Record<string, { frameMs: number; endMs: number }[]> = {};
+  const results: Record<string, Metrics[][]> = {};
+  const comparisons: Comparison[] = [];
 
   for (const scenario of scenarios) {
     if (only !== undefined && !scenario.name.includes(only)) {
       continue;
     }
 
-    const samples = servers.map(() => [] as { frameMs: number; endMs: number }[]);
+    const samples = servers.map(() => [] as Metrics[]);
 
     for (let run = 0; run < runs; run += 1) {
       for (const [index, server] of servers.entries()) {
@@ -299,29 +306,15 @@ try {
       }
     }
 
-    // The fastest run is the least disturbed by other processes.
-    const best = samples.map((list) => ({
-      frameMs: Math.min(...list.map((sample) => sample.frameMs)),
-      endMs: Math.min(...list.map((sample) => sample.endMs)),
-    }));
-    results[scenario.name] = best;
-    const first = best[0];
-    const last = best.at(-1);
-    const row = (key: 'frameMs' | 'endMs'): string =>
-      best.map((entry) => `${entry[key].toFixed(2).padStart(7)} ms`).join(' ') +
-      (best.length > 1 && first && last ? ` ${(first[key] / last[key]).toFixed(1)}x` : '');
-    console.log(
-      scenario.name.padEnd(22),
-      'frame',
-      row('frameMs'),
-      ...(first !== undefined && first.endMs > 0 ? ['| release', row('endMs')] : []),
-    );
+    results[scenario.name] = samples;
+    comparisons.push(...compareScenario(scenario.name, samples));
   }
 
   await writeFile(
     join(outputDirectory, `interaction-${new Date().toISOString().replaceAll(':', '-')}.json`),
-    JSON.stringify({ checkouts, results }, null, 2),
+    JSON.stringify({ checkouts, results, comparisons }, null, 2),
   );
+  reportRegressions(comparisons);
 } finally {
   await browser.close();
   servers.forEach((server) => server.stop());

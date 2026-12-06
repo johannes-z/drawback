@@ -8,7 +8,13 @@ import type { AnyEditor, ElementUpdate } from '../editor.js';
 import type { CanvasKeyEvent, Modifiers, ToolPointerEvent } from '../input/types.js';
 import type { Binding, ConnectorBindings } from '../bindings/types.js';
 import type { ClipboardElementHooks } from '../clipboard/insert.js';
-import { TEXT_STYLE_KEYS, type ElementStyle, type StyleKey } from './style.js';
+import {
+  ROUND_CORNER_RADIUS,
+  TEXT_STYLE_KEYS,
+  cornerRadiusFor,
+  type ElementStyle,
+  type StyleKey,
+} from './style.js';
 
 export type ResizeCapability = 'free' | 'uniform' | 'none';
 
@@ -291,6 +297,12 @@ export const LABEL_STYLE_DEFAULTS: Partial<ElementStyle> = Object.freeze({
   verticalAlign: 'middle',
 });
 
+/** Rectangles and diamonds start with round edges, like in Excalidraw. */
+const ROUNDED_SHAPE_DEFAULTS: Partial<ElementStyle> = Object.freeze({
+  ...LABEL_STYLE_DEFAULTS,
+  cornerRadius: ROUND_CORNER_RADIUS,
+});
+
 export const LABEL_PADDING = 8;
 
 function insetBox(
@@ -325,15 +337,10 @@ export function compassAnchors(element: Pick<ElementRecord, 'w' | 'h'>): readonl
   ];
 }
 
-function cornerRadiusOf(element: ElementRecord): number {
-  const value: unknown = element.style?.cornerRadius;
-  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0;
-}
-
 /** Compass anchors plus the corners (`nw`, `ne`, `se`, `sw`), which follow rounded outlines. */
 function rectangleAnchors(element: ElementRecord): readonly ElementAnchor[] {
   const { w, h } = element;
-  const inset = Math.min(cornerRadiusOf(element), w / 2, h / 2) * (1 - Math.SQRT1_2);
+  const inset = cornerRadiusFor(element, Math.min(w, h)) * (1 - Math.SQRT1_2);
   return [
     ...compassAnchors(element),
     { id: 'nw', x: inset, y: inset, direction: { x: -1, y: -1 }, snap: false },
@@ -350,7 +357,7 @@ export const rectangleElement = defineElement({
   defaults: () => ({}),
   geometry: {
     shape: (element) => {
-      const radius = Math.min(cornerRadiusOf(element), element.w / 2, element.h / 2);
+      const radius = cornerRadiusFor(element, Math.min(element.w, element.h));
       return {
         kind: 'rect',
         x: 0,
@@ -362,7 +369,7 @@ export const rectangleElement = defineElement({
     },
     anchors: rectangleAnchors,
   },
-  style: { keys: [...SHAPE_STYLE_KEYS, 'cornerRadius'], defaults: LABEL_STYLE_DEFAULTS },
+  style: { keys: [...SHAPE_STYLE_KEYS, 'cornerRadius'], defaults: ROUNDED_SHAPE_DEFAULTS },
   label: boxLabelHooks(1, 1),
 });
 
@@ -398,13 +405,14 @@ export const diamondElement = defineElement({
         { x: element.w / 2, y: element.h },
         { x: 0, y: element.h / 2 },
       ];
-      const radius = cornerRadiusOf(element);
+      // Excalidraw sizes diamond corners from the half width and height.
+      const radius = cornerRadiusFor(element, Math.min(element.w, element.h) / 2);
       return radius > 0
         ? { kind: 'path', segments: roundedPolygonSegments(points, radius) }
         : { kind: 'polygon', points };
     },
     anchors: compassAnchors,
   },
-  style: { keys: [...SHAPE_STYLE_KEYS, 'cornerRadius'], defaults: LABEL_STYLE_DEFAULTS },
+  style: { keys: [...SHAPE_STYLE_KEYS, 'cornerRadius'], defaults: ROUNDED_SHAPE_DEFAULTS },
   label: boxLabelHooks(0.5, 0.5),
 });

@@ -802,7 +802,7 @@ export type BuiltinMask = 'rect' | 'ellipse' | 'diamond';
 export const builtinMasks: readonly MaskDefinition[];
 
 // @public (undocumented)
-export const BUNDLE_FORMAT = "interactive-canvas-bundle";
+export const BUNDLE_FORMAT = "drawback/bundle";
 
 // @public (undocumented)
 export const BUNDLE_FORMAT_VERSION = 1;
@@ -1037,7 +1037,7 @@ export function cellSpacing(grid: GridGeometry): number;
 export function cellVertices(grid: GridGeometry, cell: Cell): Point[];
 
 // @public (undocumented)
-export const CHANGE_SET_FORMAT = "interactive-canvas-changes";
+export const CHANGE_SET_FORMAT = "drawback/changes";
 
 // @public (undocumented)
 export const CHANGE_SET_FORMAT_VERSION = 1;
@@ -1090,7 +1090,7 @@ export type ChangeSetValidationResult = {
 export function clampCrop(crop: ImageCrop | undefined, naturalWidth: number, naturalHeight: number): ImageCrop | undefined;
 
 // @public (undocumented)
-export const CLIPBOARD_FORMAT = "interactive-canvas-clipboard";
+export const CLIPBOARD_FORMAT = "drawback/clipboard";
 
 // @public (undocumented)
 export const CLIPBOARD_FORMAT_VERSION = 1;
@@ -1328,6 +1328,9 @@ export function convertExcalidraw(value: unknown): unknown;
 export const CORE_CAPABILITIES: readonly (readonly [string, readonly CapabilityTarget[]])[];
 
 // @public
+export function cornerRadiusFor(element: Pick<ElementRecord, 'style'>, side: number): number;
+
+// @public
 export function createApproximateMeasurer(metricsOf?: (family: FontId) => FontMetrics | undefined): TextMeasurer;
 
 // @public (undocumented)
@@ -1542,7 +1545,7 @@ export function distanceToPolyline(points: readonly Point[], point: Point, close
 export type DistributeAxis = 'horizontal' | 'vertical';
 
 // @public (undocumented)
-export const DOCUMENT_FORMAT = "interactive-canvas-document";
+export const DOCUMENT_FORMAT = "drawback/document";
 
 // @public (undocumented)
 export const DOCUMENT_FORMAT_VERSION = 1;
@@ -1638,7 +1641,7 @@ export type DocumentRecord = ElementRecord<string, JsonValue> | LayerRecord | Gr
 // @public (undocumented)
 export interface DocumentSnapshot {
     // (undocumented)
-    readonly format: 'interactive-canvas-document';
+    readonly format: 'drawback/document';
     // (undocumented)
     readonly formatVersion: 1;
     // (undocumented)
@@ -2545,7 +2548,7 @@ export interface ExportDocumentOptions {
 }
 
 // @public (undocumented)
-export const FILE_FORMAT = "interactive-canvas-file";
+export const FILE_FORMAT = "drawback/file";
 
 // @public (undocumented)
 export const FILE_FORMAT_VERSION = 1;
@@ -2748,6 +2751,7 @@ export interface FramesApi {
     settings(): FrameSettings;
     startEditingName(frameId: ElementId): void;
     stopEditingName(name?: string): void;
+    wrap(ids: readonly ElementId[], options?: TransactionOptions): ElementId;
 }
 
 // @public (undocumented)
@@ -5064,6 +5068,9 @@ export class RevisionUnavailableError extends CanvasError {
 export function rotationMatrix(radians: number): Matrix2D;
 
 // @public
+export const ROUND_CORNER_RADIUS = 32;
+
+// @public
 export function roundedPolygonSegments(points: readonly Point[], radius: number): PathSegment[];
 
 // @public
@@ -5551,6 +5558,7 @@ export type TextAlign = 'left' | 'center' | 'right';
 export interface TextApi {
     // (undocumented)
     canEdit(id: ElementId, target?: TextTarget): boolean;
+    canUnbindLabel(id: ElementId): boolean;
     // (undocumented)
     configure(settings: Partial<TextSettings>): TextSettings;
     // (undocumented)
@@ -5574,6 +5582,7 @@ export interface TextApi {
     stopEditing(options?: {
         readonly commit?: boolean;
     }): void;
+    unbindLabels(ids: readonly ElementId[], options?: TransactionOptions): readonly ElementId[];
     // (undocumented)
     update(value: string, state?: TextUpdateState): void;
 }
@@ -6094,7 +6103,7 @@ export class ValidationError extends CanvasError {
 // @public (undocumented)
 export type VerticalAlign = 'top' | 'middle' | 'bottom';
 
-// @public (undocumented)
+// @public
 export const VIEW_MODE_RESTRICTIONS: readonly string[];
 
 // @public (undocumented)

@@ -1,7 +1,16 @@
-import type { Box } from '@drawback/core';
+import {
+  boxIntersects,
+  type AnyEditor,
+  type Box,
+  type ElementId,
+  type ElementRecord,
+  type Point,
+  type ViewportState,
+} from '@drawback/core';
+import type { MountCanvasOptions } from '../renderer.js';
 
 /** Hit box of a link badge in screen pixels; the icon is drawn centered inside it. */
-export const LINK_BADGE_SIZE = 18;
+const LINK_BADGE_SIZE = 18;
 const LINK_ICON_SIZE = 14;
 const LINK_COLOR = '#1971c2';
 /** Lucide "external-link" (24×24 grid), drawn bare like Excalidraw's link icon. */
@@ -12,7 +21,7 @@ const EXTERNAL_LINK_PATHS = [
 ];
 let externalLinkPaths: Path2D[] | undefined;
 
-export function drawLinkBadge(
+function drawLinkBadge(
   context: CanvasRenderingContext2D,
   x: number,
   y: number,
@@ -62,7 +71,7 @@ function fitText(context: CanvasRenderingContext2D, text: string, maxWidth: numb
 }
 
 /** Dark rounded tooltip with the link's URL, above the badge and kept inside the view. */
-export function drawLinkTooltip(
+function drawLinkTooltip(
   context: CanvasRenderingContext2D,
   url: string,
   badge: Box,
@@ -86,4 +95,144 @@ export function drawLinkTooltip(
   context.textBaseline = 'middle';
   context.fillText(text, left + paddingX, top + height / 2);
   context.restore();
+}
+
+export interface LinkBadgesDependencies {
+  readonly editor: AnyEditor;
+  readonly root: HTMLElement;
+  readonly mode: MountCanvasOptions['linkBadges'];
+  clientToScreen(clientX: number, clientY: number): Point;
+  repaint(): void;
+}
+
+export interface LinkBadges {
+  draw(context: CanvasRenderingContext2D, camera: ViewportState): void;
+  drawTooltip(context: CanvasRenderingContext2D, viewWidth: number): void;
+  /** Looks for linked elements again on the next draw. */
+  refresh(): void;
+  dispose(): void;
+}
+
+/** Badges next to linked elements: drawing, hovering and opening them. */
+export function createLinkBadges(deps: LinkBadgesDependencies): LinkBadges {
+  const { editor, root } = deps;
+  let linkBadges: { readonly id: ElementId; readonly url: string; readonly box: Box }[] = [];
+  let linkedElements: readonly ElementRecord[] | undefined;
+  let hoveredBadge: ElementId | undefined;
+
+  const draw = (context: CanvasRenderingContext2D, camera: ViewportState): void => {
+    linkBadges = [];
+
+    if (deps.mode === false || editor.interactions.active() !== undefined) {
+      return;
+    }
+
+    const selection = editor.selection.get();
+    const skip = deps.mode === 'unselected' && selection.length === 1 ? selection[0] : undefined;
+
+    linkedElements ??= editor.elements
+      .query()
+      .filter((element) => typeof element.link === 'string');
+
+    if (linkedElements.length === 0) {
+      return;
+    }
+
+    const size = LINK_BADGE_SIZE;
+    const visible = editor.viewport.visibleBounds();
+
+    for (const committed of linkedElements) {
+      // Follow remote drag previews so the badge moves with the shape a peer is dragging.
+      const element = editor.interactions.effective(committed.id) ?? committed;
+      const url = element.link;
+      const bounds = editor.elements.boundsFor(element, 'visual');
+
+      // Hosts decide `canOpen`, so it is only asked for badges that would show.
+      if (
+        typeof url !== 'string' ||
+        element.id === skip ||
+        !boxIntersects(bounds, visible) ||
+        editor.layers.effective(element.layerId).hidden ||
+        !editor.links.canOpen(url, { elementId: element.id })
+      ) {
+        continue;
+      }
+
+      const x = (bounds.maxX - camera.x) * camera.zoom + 4;
+      const y = (bounds.minY - camera.y) * camera.zoom - size - 4;
+      linkBadges.push({
+        id: element.id,
+        url,
+        box: { minX: x, minY: y, maxX: x + size, maxY: y + size },
+      });
+      drawLinkBadge(context, x, y, size);
+    }
+  };
+
+  /** The hovered badge's URL in a dark tooltip above it, drawn last so nothing covers it. */
+  const drawTooltip = (context: CanvasRenderingContext2D, viewWidth: number): void => {
+    const badge =
+      hoveredBadge === undefined
+        ? undefined
+        : linkBadges.find((entry) => entry.id === hoveredBadge);
+
+    if (badge !== undefined) {
+      drawLinkTooltip(context, badge.url, badge.box, viewWidth);
+    }
+  };
+
+  const badgeAt = (screen: Point): (typeof linkBadges)[number] | undefined =>
+    linkBadges.find(
+      (entry) =>
+        screen.x >= entry.box.minX &&
+        screen.x <= entry.box.maxX &&
+        screen.y >= entry.box.minY &&
+        screen.y <= entry.box.maxY,
+    );
+
+  const onBadgePointerDown = (event: PointerEvent): void => {
+    if (event.button !== 0 || linkBadges.length === 0) {
+      return;
+    }
+
+    const badge = badgeAt(deps.clientToScreen(event.clientX, event.clientY));
+
+    if (badge !== undefined && editor.links.open(badge.id, { source: 'badge' })) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  };
+  root.addEventListener('pointerdown', onBadgePointerDown, { capture: true });
+  const setHoveredBadge = (id: ElementId | undefined): void => {
+    if (id === hoveredBadge) {
+      return;
+    }
+
+    hoveredBadge = id;
+    root.style.cursor = id === undefined ? editor.input.cursor() : 'pointer';
+    deps.repaint();
+  };
+  const onBadgeHover = (event: PointerEvent): void => {
+    setHoveredBadge(
+      event.buttons === 0
+        ? badgeAt(deps.clientToScreen(event.clientX, event.clientY))?.id
+        : undefined,
+    );
+  };
+  const onBadgeLeave = (): void => setHoveredBadge(undefined);
+  root.addEventListener('pointermove', onBadgeHover);
+  root.addEventListener('pointerleave', onBadgeLeave);
+
+  return {
+    draw,
+    drawTooltip,
+    refresh: () => {
+      linkedElements = undefined;
+    },
+    dispose: () => {
+      root.removeEventListener('pointerdown', onBadgePointerDown, { capture: true });
+      root.removeEventListener('pointermove', onBadgeHover);
+      root.removeEventListener('pointerleave', onBadgeLeave);
+    },
+  };
 }

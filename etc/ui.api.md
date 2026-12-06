@@ -192,6 +192,9 @@ export const COPY_AS_PNG_COMMAND = "ui.copyAsPng";
 export const COPY_AS_SVG_COMMAND = "ui.copyAsSvg";
 
 // @public
+export const COPY_AS_TEXT_COMMAND = "ui.copyAsText";
+
+// @public
 export const COPY_ELEMENT_LINK_COMMAND = "ui.copyElementLink";
 
 // @public
@@ -444,6 +447,12 @@ export const en: {
     readonly 'action.flipHorizontal': 'Flip horizontal';
     readonly 'action.flipVertical': 'Flip vertical';
     readonly 'action.lock': 'Lock or unlock';
+    readonly 'action.lockSelection': 'Lock';
+    readonly 'action.unlockSelection': 'Unlock';
+    readonly 'action.wrapInFrame': 'Wrap selection in frame';
+    readonly 'action.selectFrameChildren': 'Select all elements in frame';
+    readonly 'action.removeFrameChildren': 'Remove all elements from frame';
+    readonly 'action.unbindText': 'Unbind text';
     readonly 'action.duplicate': 'Duplicate';
     readonly 'action.delete': 'Delete';
     readonly 'action.crop': 'Crop image';
@@ -455,6 +464,7 @@ export const en: {
     readonly 'action.pasteStyles': 'Paste styles';
     readonly 'action.copyAsPng': 'Copy to clipboard as PNG';
     readonly 'action.copyAsSvg': 'Copy to clipboard as SVG';
+    readonly 'action.copyAsText': 'Copy to clipboard as text';
     readonly 'action.copyElementLink': 'Copy link to object';
     readonly 'toast.linkCopied': 'Link copied';
     readonly 'color.open': '{label}: more colors';
@@ -584,6 +594,10 @@ export const en: {
     readonly 'command.core.view.toggle': 'View mode';
     readonly 'command.core.style.copy': 'Copy style';
     readonly 'command.core.style.paste': 'Paste style';
+    readonly 'command.core.text.unbind': 'Unbind text';
+    readonly 'command.core.frame.wrap': 'Wrap selection in frame';
+    readonly 'command.core.frame.selectChildren': 'Select all elements in frame';
+    readonly 'command.core.frame.removeChildren': 'Remove all elements from frame';
     readonly 'shortcuts.title': 'Keyboard shortcuts';
     readonly 'shortcuts.search': 'Search shortcuts';
     readonly 'shortcuts.tools': 'Tools';

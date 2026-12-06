@@ -11,7 +11,7 @@ import {
 import { hasControlCharacter } from '../model/ids.js';
 import type { DocumentRecord, JsonValue, RecordKind } from '../model/types.js';
 
-export const CHANGE_SET_FORMAT = 'interactive-canvas-changes';
+export const CHANGE_SET_FORMAT = 'drawback/changes';
 export const CHANGE_SET_FORMAT_VERSION = 1;
 export const MAX_CHANGE_SET_OPS = 100_000;
 export const MAX_PATH_DEPTH = 32;
@@ -221,7 +221,10 @@ function requireString(
   return value;
 }
 
-function normalizeOrigin(value: unknown, budget: JsonCloneBudget): ChangeOrigin {
+export function normalizeOrigin(
+  value: unknown,
+  budget: JsonCloneBudget = createJsonCloneBudget(),
+): ChangeOrigin {
   const origin = cloneJsonObject(value, 'changeSet.origin', budget);
 
   for (const key of Object.keys(origin)) {
@@ -551,4 +554,12 @@ export function stripPreviousValues(changeSet: ChangeSet): ChangeSet {
   });
 
   return createChangeSet(changeSet.id, changeSet.origin, ops, changeSet.previewId);
+}
+
+export function operationKind(operation: ChangeOperation): RecordKind {
+  return operation.op === 'put' ? operation.record.kind : operation.kind;
+}
+
+export function operationId(operation: ChangeOperation): string {
+  return operation.op === 'put' ? operation.record.id : operation.id;
 }

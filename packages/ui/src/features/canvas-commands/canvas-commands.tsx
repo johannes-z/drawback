@@ -9,6 +9,7 @@ import {
   CANVAS_PROPERTIES_COMMAND,
   COPY_AS_PNG_COMMAND,
   COPY_AS_SVG_COMMAND,
+  COPY_AS_TEXT_COMMAND,
   COPY_ELEMENT_LINK_COMMAND,
   MINIMAP_COMMAND,
 } from '../../lib/commands.js';
@@ -17,7 +18,10 @@ function reportError(editor: AnyEditor, error: unknown, context: string): void {
   editor.events.reportError(toError(error), context);
 }
 
-/** Registers UI commands (copy as image, copy link, minimap, canvas settings). */
+const hasText = (text: string | undefined): text is string =>
+  text !== undefined && text.trim() !== '';
+
+/** Registers UI commands (copy as image or text, copy link, minimap, canvas settings). */
 export function CanvasCommands(): ReactNode {
   const editor = useEditor();
   const [notice, setNotice] = useState<string | undefined>(undefined);
@@ -82,6 +86,30 @@ export function CanvasCommands(): ReactNode {
           label: t('action.copyAsSvg'),
           canRun: () => exportable() && clipboardAvailable(),
           run: () => copy('svg'),
+        },
+        { replace: true },
+      ),
+      editor.commands.register(
+        {
+          id: COPY_AS_TEXT_COMMAND,
+          label: t('action.copyAsText'),
+          canRun: () =>
+            clipboardAvailable() &&
+            editor.selection.get().some((id) => hasText(editor.text.layout(id)?.text)),
+          run: () => {
+            const selected = new Set(editor.selection.get());
+            const text = editor.elements
+              .inRenderOrder()
+              .filter((element) => selected.has(element.id))
+              .map((element) => editor.text.layoutOf(element)?.text)
+              .filter(hasText)
+              .join('\n');
+            navigator.clipboard
+              .writeText(text)
+              .catch((error: unknown) =>
+                reportError(editor, error, `command:${COPY_AS_TEXT_COMMAND}`),
+              );
+          },
         },
         { replace: true },
       ),

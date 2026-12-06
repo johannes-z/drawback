@@ -34,25 +34,34 @@ export function freedrawOutline(element: ElementRecord, strokeWidth: number): Pa
     smoothing: options.smoothing ?? 0.5,
     streamline: options.streamline ?? 0.5,
     simulatePressure: Reflect.get(propsOf(element), 'simulatePressure') !== false,
+    // Excalidraw's ease-out sine: mid pressure renders fuller than linear.
+    easing: (t) => Math.sin((t * Math.PI) / 2),
     start: { cap: true, taper: options.taperStart ?? 0 },
     end: { cap: true, taper: options.taperEnd ?? 0 },
     last: true,
   });
   const path = new Path2D();
-  const first = outline[0];
+  const count = outline.length;
 
-  if (first === undefined) {
+  if (count < 2) {
     return path;
   }
 
-  path.moveTo(first[0], first[1]);
+  // Quadratic curves through segment midpoints, as Excalidraw does, so the outline has no corners.
+  const at = (index: number): [number, number] => {
+    const point = outline[index % count];
+    return [point?.[0] ?? 0, point?.[1] ?? 0];
+  };
+  const midpoint = (index: number): [number, number] => {
+    const [ax, ay] = at(index);
+    const [bx, by] = at(index + 1);
+    return [(ax + bx) / 2, (ay + by) / 2];
+  };
 
-  for (let index = 1; index < outline.length; index += 1) {
-    const point = outline[index];
+  path.moveTo(...midpoint(0));
 
-    if (point !== undefined) {
-      path.lineTo(point[0], point[1]);
-    }
+  for (let index = 1; index <= count; index += 1) {
+    path.quadraticCurveTo(...at(index), ...midpoint(index));
   }
 
   path.closePath();

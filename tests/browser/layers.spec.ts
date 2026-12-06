@@ -49,7 +49,7 @@ test.beforeEach(async ({ page }) => {
       ...(data === undefined ? {} : { data }),
     });
     hooks.editorA.document.load({
-      format: 'interactive-canvas-document',
+      format: 'drawback/document',
       formatVersion: 1,
       id: 'layers',
       records: [
@@ -201,7 +201,7 @@ test('view mode hides handles and blocks deletion while external changes still a
 
   await page.evaluate(() => {
     window.__canvasPlayground?.editorA.sync.applyChanges({
-      format: 'interactive-canvas-changes',
+      format: 'drawback/changes',
       formatVersion: 1,
       id: 'external-move',
       origin: { kind: 'remote' },

@@ -1,6 +1,4 @@
 export {
-  CHANGE_SET_FORMAT,
-  CHANGE_SET_FORMAT_VERSION,
   createEditor,
   type AnyEditor,
   type ApplyChangesOptions,
@@ -253,8 +251,10 @@ export {
   BUILTIN_FILL_STYLES,
   DEFAULT_ELEMENT_STYLE,
   MAX_STYLE_BYTES,
+  ROUND_CORNER_RADIUS,
   STYLE_KEYS,
   TEXT_STYLE_KEYS,
+  cornerRadiusFor,
   isColor,
   isFontId,
   isNamespacedStyleKey,
@@ -279,6 +279,8 @@ export {
   type StylePatch,
 } from './model/style.js';
 export {
+  CHANGE_SET_FORMAT,
+  CHANGE_SET_FORMAT_VERSION,
   createChangeSet,
   normalizeChangeSet,
   stripPreviousValues,

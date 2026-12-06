@@ -1,7 +1,7 @@
 import { expect, test, type Page } from './fixtures.js';
 
 const EMPTY = {
-  format: 'interactive-canvas-document',
+  format: 'drawback/document',
   formatVersion: 1,
   id: 'clipboard',
   records: [
@@ -90,8 +90,8 @@ test('copy and paste through native clipboard events duplicate the selection', a
 }) => {
   test.skip(browserName === 'firefox', SYNTHETIC_DATA);
   const written = await clipboardEvent(page, '#canvas-a', 'copy');
-  expect(JSON.parse(written['text/plain'] ?? '{}').format).toBe('interactive-canvas-clipboard');
-  expect(written['text/html']).toContain('data-interactive-canvas-clipboard');
+  expect(JSON.parse(written['text/plain'] ?? '{}').format).toBe('drawback/clipboard');
+  expect(written['text/html']).toContain('data-drawback-clipboard');
 
   await clipboardEvent(page, '#canvas-a', 'paste', written);
   expect(await count(page, 'editorA')).toBe(2);
@@ -129,6 +129,59 @@ test('plain text pastes as a text element', async ({ page, browserName }) => {
   );
   expect(texts).toHaveLength(1);
   expect((texts[0]!.props as { text: string }).text).toBe('Hello table');
+});
+
+test('Excalidraw clipboard data pastes as shapes with labels', async ({ page, browserName }) => {
+  test.skip(browserName === 'firefox', SYNTHETIC_DATA);
+  const before = await count(page, 'editorA');
+  await clipboardEvent(page, '#canvas-a', 'paste', {
+    'text/plain': JSON.stringify({
+      type: 'excalidraw/clipboard',
+      elements: [
+        {
+          id: 'shape',
+          type: 'rectangle',
+          x: 733,
+          y: 200,
+          width: 112,
+          height: 145,
+          angle: 0,
+          strokeColor: '#1e1e1e',
+          backgroundColor: 'transparent',
+          fillStyle: 'solid',
+          strokeWidth: 2,
+          opacity: 100,
+          groupIds: [],
+          boundElements: [{ type: 'text', id: 'label' }],
+        },
+        {
+          id: 'label',
+          type: 'text',
+          x: 765,
+          y: 260,
+          width: 48,
+          height: 25,
+          angle: 0,
+          text: 'Test',
+          originalText: 'Test',
+          fontSize: 20,
+          fontFamily: 5,
+          textAlign: 'center',
+          verticalAlign: 'middle',
+          containerId: 'shape',
+          lineHeight: 1.25,
+        },
+      ],
+      files: {},
+    }),
+  });
+  await expect.poll(() => count(page, 'editorA')).toBe(before + 1);
+  const pasted = await page.evaluate(() => {
+    const editor = window.__canvasPlayground?.editorA;
+    const [id] = editor?.selection.get() ?? [];
+    return id === undefined ? undefined : editor?.elements.get(id);
+  });
+  expect(pasted).toMatchObject({ type: 'core.rectangle', w: 112, label: { text: 'Test' } });
 });
 
 test('editable targets keep their native clipboard behavior', async ({ page }) => {

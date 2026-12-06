@@ -26,7 +26,7 @@ import type {
   RecordKind,
 } from './types.js';
 
-export const DOCUMENT_FORMAT = 'interactive-canvas-document';
+export const DOCUMENT_FORMAT = 'drawback/document';
 export const DOCUMENT_FORMAT_VERSION = 1;
 export const DEFAULT_LAYER_NAME = 'Layer 1';
 const SNAPSHOT_KEYS = new Set(['format', 'formatVersion', 'id', 'meta', 'records', 'types']);

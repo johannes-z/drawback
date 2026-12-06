@@ -5,7 +5,9 @@ import type { TransactionOptions } from '../editor.js';
 import { boxUnion } from '../geometry/boxes.js';
 import type { Box, Point } from '../geometry/types.js';
 import type { ElementDefinition } from '../model/elements.js';
-import { asElementId, type ElementId, type LayerId } from '../model/ids.js';
+import { convertExcalidraw, isExcalidrawClipboardText } from '../io/excalidraw.js';
+import { prepareBundle } from '../io/io.js';
+import { asElementId, type AssetId, type ElementId, type LayerId } from '../model/ids.js';
 import type {
   AssetRecord,
   DocumentRecord,
@@ -25,13 +27,14 @@ import { insertRecords, type ClipboardElementHooks, type InsertResult } from './
 
 /** The part of the editor this module calls itself. */
 type HostEditor = EditorSlice<{
-  assets: 'assetsOf' | 'get';
+  assets: 'assetsOf' | 'attachFile' | 'get' | 'prepareFile';
   document: true;
   elements: 'boundsFor' | 'get' | 'inRenderOrder';
   frames: 'children';
   groups: 'ancestors' | 'members';
   images: 'insert';
   input: 'pointer';
+  io: 'parseBundle';
   layers: 'active' | 'delete' | 'get' | 'list';
   permissions: 'can';
   selection: 'get' | 'set';
@@ -413,7 +416,11 @@ export class ClipboardController {
     return payload;
   }
 
-  #paste(input: unknown, options: PasteOptions = {}): PasteResult {
+  #paste(
+    input: unknown,
+    options: PasteOptions = {},
+    beforeCommit?: (assets: ReadonlyMap<string, AssetId>) => void,
+  ): PasteResult {
     const editor = this.#host.editor;
     const raw = input === undefined ? this.#buffer : input;
 
@@ -471,6 +478,9 @@ export class ClipboardController {
         label: 'Paste',
         ...(above === undefined ? {} : { above, parentFor: () => parent }),
         ...(options.transaction === undefined ? {} : { transaction: options.transaction }),
+        ...(beforeCommit === undefined
+          ? {}
+          : { beforeCommit: (maps) => beforeCommit(maps.assets) }),
         layerFor: (element) => {
           if (options.layerId !== undefined) {
             return options.layerId;
@@ -556,6 +566,16 @@ export class ClipboardController {
       return { kind: 'none' };
     }
 
+    if (isExcalidrawClipboardText(trimmed)) {
+      return {
+        kind: 'elements',
+        result: await this.#pasteExcalidraw(trimmed, {
+          ...options,
+          source: options.source ?? 'system',
+        }),
+      };
+    }
+
     if (isClipboardText(trimmed)) {
       return {
         kind: 'elements',
@@ -600,6 +620,50 @@ export class ClipboardController {
       source: options.source ?? 'system',
     });
     return { kind: 'text', elementId: asElementId(id) };
+  }
+
+  /** Pastes Excalidraw's clipboard JSON like our own payload; embedded images are uploaded. */
+  async #pasteExcalidraw(text: string, options: PasteOptions): Promise<PasteResult> {
+    const editor = this.#host.editor;
+    let value: unknown;
+
+    try {
+      value = JSON.parse(text);
+    } catch (error) {
+      throw new ValidationError('Excalidraw clipboard data is not valid JSON.', error);
+    }
+
+    const bundle = editor.io.parseBundle(convertExcalidraw(value));
+    const { records, files } = await prepareBundle(bundle, (file) =>
+      editor.assets.prepareFile(file),
+    );
+    const elements = records.filter((record): record is ElementRecord => record.kind === 'element');
+    let bounds: Box | undefined;
+
+    for (const element of elements) {
+      bounds = boxUnion(bounds, editor.elements.boundsFor(element, 'geometric'));
+    }
+
+    const payload: ClipboardPayload = {
+      format: CLIPBOARD_FORMAT,
+      formatVersion: CLIPBOARD_FORMAT_VERSION,
+      // No document or editor instance: it is always foreign content, pasted at the pointer.
+      source: { documentId: '', instanceId: '' },
+      elements,
+      groups: records.filter((record): record is GroupRecord => record.kind === 'group'),
+      assets: records.filter((record): record is AssetRecord => record.kind === 'asset'),
+      layers: [],
+      bounds: bounds ?? { minX: 0, minY: 0, maxX: 0, maxY: 0 },
+    };
+    return this.#paste(payload, options, (assets) => {
+      for (const [id, file] of files) {
+        const target = assets.get(id);
+
+        if (target !== undefined && editor.assets.get(target) === undefined) {
+          editor.assets.attachFile(target, file);
+        }
+      }
+    });
   }
 
   #fallback(operation: ClipboardFallbackEvent['operation'], error: unknown): void {

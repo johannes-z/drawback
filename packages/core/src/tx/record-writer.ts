@@ -9,7 +9,7 @@ import {
   type AssetId,
   type GroupId,
 } from '../model/ids.js';
-import { cloneJsonPatchObject } from '../model/json.js';
+import { cloneJsonObject, cloneJsonPatchObject } from '../model/json.js';
 import {
   asElementRecord,
   createDefaultLayer,
@@ -17,13 +17,12 @@ import {
   normalizeRecord,
   recordKey,
 } from '../model/records.js';
-import { type ElementDefinition } from '../model/elements.js';
+import type { TypeRegistry } from '../model/type-registry.js';
 
 import { orderKeyBetween } from '../model/order.js';
 
 import type {
   DocumentRecord,
-  ElementRecord,
   JsonObject,
   JsonValue,
   LayerRecord,
@@ -48,22 +47,16 @@ import {
   UNKNOWN_ELEMENT_PATCH_KEYS,
 } from '../tx/record-patch.js';
 
-import type { ElementCreateInput, ElementUpdate } from '../editor.js';
+import type { ElementCreateInput, ElementUpdate } from '../editor-api.js';
 
 export const RECORD_LABELS = { layer: 'Layer', group: 'Group', asset: 'Asset' } as const;
 export type RuntimeCreateInput = ElementCreateInput<string, unknown>;
 
 /** What the record writer needs from the editor. */
 export interface RecordWriterDependencies {
-  /** Registered element definitions (a live view). */
-  readonly definitions: ReadonlyMap<string, ElementDefinition>;
-  /** Unknown elements whose type was registered but whose props did not validate. */
-  readonly unresolvedUnknown: ReadonlySet<string>;
+  readonly types: TypeRegistry;
   nextId(): string;
-  /** Extra `data` merged into every element created while set (`elements.setCreateData`). */
-  createData(): JsonObject | undefined;
   materializeStyle(type: string, style: JsonObject | undefined): JsonObject | undefined;
-  isKnownElement(record: ElementRecord): boolean;
   /** The layer new elements go to when none is given, if the layer controller has one. */
   creationLayer(): LayerId | undefined;
 }
@@ -71,9 +64,15 @@ export interface RecordWriterDependencies {
 /** Writes normalized records in a transaction: ids, layer, order, styles, validation. */
 export class RecordWriter {
   readonly #deps: RecordWriterDependencies;
+  #createData: JsonObject | undefined;
 
   constructor(dependencies: RecordWriterDependencies) {
     this.#deps = dependencies;
+  }
+
+  /** Extra `data` merged into every element created from now on. */
+  setCreateData(data: JsonObject | undefined): void {
+    this.#createData = data === undefined ? undefined : cloneJsonObject(data, 'create data');
   }
 
   createLayer(input: LayerCreateInput, records: DraftRecordMap): LayerId {
@@ -120,7 +119,7 @@ export class RecordWriter {
       ...(input.permissions === undefined ? {} : { permissions: input.permissions }),
       ...(input.data === undefined ? {} : { data: input.data }),
     };
-    records.set(recordKey('layer', id), normalizeRecord(raw, this.#deps.definitions));
+    records.set(recordKey('layer', id), normalizeRecord(raw, this.#deps.types.definitions));
     return id;
   }
 
@@ -147,7 +146,7 @@ export class RecordWriter {
       ...(input.permissions === undefined ? {} : { permissions: input.permissions }),
       ...(input.data === undefined ? {} : { data: input.data }),
     };
-    records.set(recordKey('group', id), normalizeRecord(raw, this.#deps.definitions));
+    records.set(recordKey('group', id), normalizeRecord(raw, this.#deps.types.definitions));
     return id;
   }
 
@@ -171,7 +170,7 @@ export class RecordWriter {
       }
     }
 
-    records.set(recordKey('asset', id), normalizeRecord(raw, this.#deps.definitions));
+    records.set(recordKey('asset', id), normalizeRecord(raw, this.#deps.types.definitions));
     return id;
   }
 
@@ -204,7 +203,7 @@ export class RecordWriter {
       }
     }
 
-    records.set(key, normalizeRecord(next, this.#deps.definitions));
+    records.set(key, normalizeRecord(next, this.#deps.types.definitions));
   }
 
   deleteRecord(kind: 'layer' | 'group' | 'asset', id: string, records: DraftRecordMap): void {
@@ -214,7 +213,7 @@ export class RecordWriter {
   }
 
   createElement(input: RuntimeCreateInput, records: ElementRecordStore): ElementId {
-    const definition = this.#deps.definitions.get(input.type);
+    const definition = this.#deps.types.definitions.get(input.type);
 
     if (definition === undefined) {
       throw new UnknownTypeError(`Element type "${input.type}" is not registered.`);
@@ -274,15 +273,15 @@ export class RecordWriter {
       }
     }
 
-    if (this.#deps.createData() !== undefined) {
+    if (this.#createData !== undefined) {
       const data: unknown = rawRecord.data;
       rawRecord.data =
         data !== null && typeof data === 'object' && !Array.isArray(data)
-          ? { ...data, ...this.#deps.createData() }
-          : this.#deps.createData();
+          ? { ...data, ...this.#createData }
+          : this.#createData;
     }
 
-    const record = normalizeRecord(rawRecord, this.#deps.definitions);
+    const record = normalizeRecord(rawRecord, this.#deps.types.definitions);
     const element = asElementRecord(record);
     records.set(recordKey('element', element.id), element);
     return element.id;
@@ -297,7 +296,7 @@ export class RecordWriter {
     }
 
     const patchValues = cloneJsonPatchObject(patch, `element "${id}" update`);
-    const known = this.#deps.isKnownElement(current);
+    const known = this.#deps.types.isKnown(current);
     const allowed = known ? ELEMENT_PATCH_KEYS : UNKNOWN_ELEMENT_PATCH_KEYS;
     const rawRecord: Record<string, JsonValue> = {
       ...(current as unknown as JsonObject),
@@ -389,13 +388,13 @@ export class RecordWriter {
       record.kind === 'element' &&
       typeof id === 'string' &&
       typeof type === 'string' &&
-      this.#deps.unresolvedUnknown.has(recordKey('element', id))
+      this.#deps.types.isUnresolved(recordKey('element', id))
     ) {
-      const definitions = new Map(this.#deps.definitions);
+      const definitions = new Map(this.#deps.types.definitions);
       definitions.delete(type);
       return normalizeClonedRecord(record, definitions, base);
     }
 
-    return normalizeClonedRecord(record, this.#deps.definitions, base);
+    return normalizeClonedRecord(record, this.#deps.types.definitions, base);
   }
 }

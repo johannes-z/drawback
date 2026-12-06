@@ -1,11 +1,21 @@
-import { boxUnion, type AnyEditor, type Box, type ElementRecord, toError } from '@drawback/core';
+import {
+  boxContains,
+  boxUnion,
+  type AnyEditor,
+  type Box,
+  type ElementRecord,
+  toError,
+} from '@drawback/core';
 import { builtinRenderers, type CanvasRenderer } from '../renderer.js';
 
 const BOXES_ONLY_ABOVE = 20_000;
+/** Space around the map's contents, as a share of its smaller side. */
+const MARGIN = 0.06;
 
 export interface MinimapColors {
   readonly background: string;
   readonly element: string;
+  /** Outline of the visible area. */
   readonly viewport: string;
   readonly viewportFill: string;
 }
@@ -38,8 +48,8 @@ export interface MinimapView {
 const DEFAULT_COLORS: MinimapColors = {
   background: 'rgba(255, 255, 255, 0.92)',
   element: '#868e96',
-  viewport: '#4263eb',
-  viewportFill: 'rgba(66, 99, 235, 0.08)',
+  viewport: 'transparent',
+  viewportFill: 'rgba(66, 99, 235, 0.2)',
 };
 
 function sameList<Value>(
@@ -245,22 +255,22 @@ export function mountMinimap(
     }
 
     const visible = editor.viewport.visibleBounds();
-    center = { x: (visible.minX + visible.maxX) / 2, y: (visible.minY + visible.maxY) / 2 };
     const area = boxUnion(content.box, visible) ?? visible;
-    const halfWidth = Math.max(center.x - area.minX, area.maxX - center.x);
-    const halfHeight = Math.max(center.y - area.minY, area.maxY - center.y);
-    const padding = Math.max(halfWidth, halfHeight) * 0.05 + 1;
-    const neededScale = Math.min(
-      width / (2 * (halfWidth + padding)),
-      height / (2 * (halfHeight + padding)),
-    );
     const sizeKey = `${width}x${height}`;
-    const fits = halfWidth * scale <= width / 2 && halfHeight * scale <= height / 2;
-    const frozen = layoutKey === sizeKey && fits && editor.interactions.active() !== undefined;
+    // Gestures keep the layout while everything fits, so the map does not jitter.
+    const frozen =
+      layoutKey === sizeKey &&
+      editor.interactions.active() !== undefined &&
+      boxContains(extent(), area);
 
     if (!frozen) {
+      const margin = 2 * MARGIN * Math.min(width, height);
       layoutKey = sizeKey;
-      scale = neededScale;
+      center = { x: (area.minX + area.maxX) / 2, y: (area.minY + area.maxY) / 2 };
+      scale = Math.min(
+        (width - margin) / Math.max(1, area.maxX - area.minX),
+        (height - margin) / Math.max(1, area.maxY - area.minY),
+      );
     }
 
     const palette = colors();

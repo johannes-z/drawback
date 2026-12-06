@@ -1,6 +1,8 @@
 import { ValidationError } from '../errors.js';
 import type { EditingHost, EditorSlice } from '../editing-host.js';
 import { isFontId, type FontId, type FontStyle } from '../model/style.js';
+import { TEXT_TYPE } from '../model/text.js';
+import type { DocumentRecord } from '../model/types.js';
 import type { FontMetrics } from '../text/measure.js';
 
 /** This module uses no editor API. */
@@ -506,4 +508,23 @@ export class FontController {
       .join(', ');
     return `${font.style === 'italic' ? 'italic ' : ''}${font.weight} ${font.size}px ${families}`;
   }
+}
+
+/** Font ids of the text and labels in `records` (without the implicit `core.sans`). */
+export function usedFonts(records: Iterable<DocumentRecord>): Set<string> {
+  const fonts = new Set<string>();
+
+  for (const record of records) {
+    if (record.kind !== 'element') {
+      continue;
+    }
+
+    const family: unknown = record.style?.fontFamily;
+
+    if (typeof family === 'string' && (record.type === TEXT_TYPE || record.label !== undefined)) {
+      fonts.add(family);
+    }
+  }
+
+  return fonts;
 }

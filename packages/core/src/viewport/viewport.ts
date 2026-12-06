@@ -351,13 +351,15 @@ export class ViewportController {
       y: this.#dimensions.height / 2,
     };
     const worldAnchor = this.#screenToWorld(anchor);
+    const clamped = clamp(zoom, this.#constraints.minZoom, this.#constraints.maxZoom);
     const requested = {
-      x: worldAnchor.x - anchor.x / zoom,
-      y: worldAnchor.y - anchor.y / zoom,
-      zoom,
+      x: worldAnchor.x - anchor.x / clamped,
+      y: worldAnchor.y - anchor.y / clamped,
+      zoom: clamped,
     };
     const constrained = this.#constrain(requested, options.force ?? false);
-    const reason = constrained.changed ? 'constraint' : (options.reason ?? 'api');
+    const reason =
+      constrained.changed || clamped !== zoom ? 'constraint' : (options.reason ?? 'api');
 
     if (options.animate !== undefined) {
       return this.#animateTo(constrained.state, options.animate, reason);

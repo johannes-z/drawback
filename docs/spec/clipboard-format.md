@@ -1,10 +1,10 @@
 # Clipboard format
 
-`interactive-canvas-clipboard`, version 1. Produced by `editor.clipboard.serialize()`, `copy()` and `cut()`; accepted by `paste()` and `deserialize()`.
+`drawback/clipboard`, version 1. Produced by `editor.clipboard.serialize()`, `copy()` and `cut()`; accepted by `paste()` and `deserialize()`.
 
 ```ts
 interface ClipboardPayload {
-  format: 'interactive-canvas-clipboard';
+  format: 'drawback/clipboard';
   formatVersion: 1;
   source: { documentId: string; instanceId: string };
   elements: ElementRecord[]; // render order
@@ -45,9 +45,9 @@ interface ClipboardPayload {
 
 ## System clipboard representations
 
-| Format       | Content                                                                                                               |
-| ------------ | --------------------------------------------------------------------------------------------------------------------- |
-| `text/plain` | The payload JSON                                                                                                      |
-| `text/html`  | `<meta data-interactive-canvas-clipboard="BASE64(JSON)">` followed by a list of the copied elements' names (or types) |
+| Format       | Content                                                                                                     |
+| ------------ | ----------------------------------------------------------------------------------------------------------- |
+| `text/plain` | The payload JSON                                                                                            |
+| `text/html`  | `<meta data-drawback-clipboard="BASE64(JSON)">` followed by a list of the copied elements' names (or types) |
 
 Readers try the HTML attribute first, then plain text that parses as a payload.

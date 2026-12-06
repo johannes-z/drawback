@@ -4,7 +4,7 @@ import { MAX_FREEDRAW_POINTS } from '../model/freedraw.js';
 import { MAX_LINEAR_POINTS, linearFromWorldPoints } from '../model/linear.js';
 import { orderKeysBetween } from '../model/order.js';
 import { createDefaultLayer } from '../model/records.js';
-import { isColor } from '../model/style.js';
+import { ROUND_CORNER_RADIUS, isColor } from '../model/style.js';
 
 type Source = Readonly<Record<string, unknown>>;
 
@@ -98,8 +98,8 @@ function shapeStyle(source: Source) {
     seed: Math.trunc(clamp(number(source.seed), 0, 0xffff_ffff)),
     fillStyle: filled ? (FILLS[source.fillStyle as string] ?? 'hachure') : 'none',
     ...(filled ? { fillColor: fill } : {}),
-    // Type 3 corners stop growing at 32; the others keep their share of the shorter side.
-    cornerRadius: round === undefined ? 0 : round === 3 ? Math.min(32, side / 4) : side / 4,
+    // Type 3 is the adaptive radius drawback draws too; the older types keep their current size.
+    cornerRadius: round === undefined ? 0 : round === 3 ? ROUND_CORNER_RADIUS : side / 4,
   };
 }
 
@@ -191,7 +191,8 @@ function shapeOf(source: Source, files: Source, bindable: ReadonlySet<string>) {
         ...bounds,
         rotation,
         type: 'core.freedraw',
-        style,
+        // Excalidraw stores freedraw widths at half the preset widths.
+        style: { ...style, strokeWidth: style.strokeWidth * 2 },
         props: {
           points: points.flatMap((point, index) => [
             point.x - bounds.x,
@@ -260,12 +261,24 @@ function shapeOf(source: Source, files: Source, bindable: ReadonlySet<string>) {
   }
 }
 
+const EXCALIDRAW_TYPES = new Set(['excalidraw', 'excalidraw/clipboard']);
+
+/** Whether pasted text looks like what Excalidraw puts on the clipboard. */
+export function isExcalidrawClipboardText(text: string): boolean {
+  const trimmed = text.trimStart();
+  return trimmed.startsWith('{') && trimmed.includes('"excalidraw/clipboard"');
+}
+
 /**
- * Turns the content of an Excalidraw file into a bundle for `io.importBundle`. Anything else is
- * returned as it is, so every opened file can pass through here.
+ * Turns the content of an Excalidraw file or clipboard into a bundle for `io.importBundle`.
+ * Anything else is returned as it is, so every opened file can pass through here.
  */
 export function convertExcalidraw(value: unknown): unknown {
-  if (!isSource(value) || value.type !== 'excalidraw' || !Array.isArray(value.elements)) {
+  if (
+    !isSource(value) ||
+    !EXCALIDRAW_TYPES.has(value.type as string) ||
+    !Array.isArray(value.elements)
+  ) {
     return value;
   }
 
@@ -342,13 +355,13 @@ export function convertExcalidraw(value: unknown): unknown {
   const used = new Set(elements.map((element) => (element.props as Source).assetId));
   const assets = Object.entries(files).filter(([id]) => used.has(id));
   return {
-    format: 'interactive-canvas-bundle',
+    format: 'drawback/bundle',
     formatVersion: 1,
     file: {
-      format: 'interactive-canvas-file',
+      format: 'drawback/file',
       formatVersion: 1,
       document: {
-        format: 'interactive-canvas-document',
+        format: 'drawback/document',
         formatVersion: 1,
         id: 'excalidraw',
         records: [
