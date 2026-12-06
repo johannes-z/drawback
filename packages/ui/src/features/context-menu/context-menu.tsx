@@ -15,6 +15,7 @@ import {
   CANVAS_PROPERTIES_COMMAND,
   COPY_AS_PNG_COMMAND,
   COPY_AS_SVG_COMMAND,
+  COPY_AS_TEXT_COMMAND,
   COPY_ELEMENT_LINK_COMMAND,
   LINK_COMMAND,
   MINIMAP_COMMAND,
@@ -35,7 +36,7 @@ import { byOrder, type ContextMenuContext, type ContextMenuItem } from '../../li
 function command(
   id: string,
   commandId: string,
-  label: string,
+  label: ContextMenuItem['label'],
   order: number,
   group: string,
   options: {
@@ -67,6 +68,19 @@ function command(
 
 const onElement = (context: ContextMenuContext): boolean => context.selection.length > 0;
 const onCanvas = (context: ContextMenuContext): boolean => context.selection.length === 0;
+/** Shown only where it applies, like Excalidraw, rather than disabled. */
+const whenRunnable =
+  (commandId: string) =>
+  (context: ContextMenuContext): boolean =>
+    onElement(context) &&
+    context.editor.commands.has(commandId) &&
+    context.editor.commands.canExecute(commandId);
+
+/** Mirrors `core.lock.toggle`: it unlocks only when every lockable element is locked. */
+function allLocked({ editor, selection }: ContextMenuContext): boolean {
+  const lockable = selection.filter((id) => editor.permissions.can('core.lock', id));
+  return lockable.length > 0 && lockable.every((id) => editor.elements.get(id)?.locked === true);
+}
 
 /** UI state the built-in toggles reflect; optional so hosts can build the list without it. */
 export interface BuiltinContextMenuState {
@@ -95,8 +109,14 @@ export function builtinContextMenuItems(
     command('core.paste', 'core.paste', t('action.paste'), 120, 'clipboard', {
       shortcut: 'Mod+V',
     }),
+    command('core.frame.wrap', 'core.frame.wrap', t('action.wrapInFrame'), 130, 'frame', {
+      when: whenRunnable('core.frame.wrap'),
+    }),
     command(COPY_AS_PNG_COMMAND, COPY_AS_PNG_COMMAND, t('action.copyAsPng'), 150, 'export'),
     command(COPY_AS_SVG_COMMAND, COPY_AS_SVG_COMMAND, t('action.copyAsSvg'), 160, 'export'),
+    command(COPY_AS_TEXT_COMMAND, COPY_AS_TEXT_COMMAND, t('action.copyAsText'), 165, 'export', {
+      when: whenRunnable(COPY_AS_TEXT_COMMAND),
+    }),
     command('core.selectAll', 'core.selectAll', t('action.selectAll'), 170, 'select', {
       when: onCanvas,
     }),
@@ -105,6 +125,9 @@ export function builtinContextMenuItems(
     }),
     command('core.style.paste', 'core.style.paste', t('action.pasteStyles'), 210, 'styles', {
       when: onElement,
+    }),
+    command('core.text.unbind', 'core.text.unbind', t('action.unbindText'), 250, 'text', {
+      when: whenRunnable('core.text.unbind'),
     }),
     command('core.group', 'core.group', t('action.group'), 300, 'group', { when: onElement }),
     command('core.ungroup', 'core.ungroup', t('action.ungroup'), 310, 'group', {
@@ -147,9 +170,14 @@ export function builtinContextMenuItems(
     command('core.duplicate', 'core.duplicate', t('action.duplicate'), 610, 'edit', {
       when: onElement,
     }),
-    command('core.lock.toggle', 'core.lock.toggle', t('action.lock'), 620, 'edit', {
-      when: onElement,
-    }),
+    command(
+      'core.lock.toggle',
+      'core.lock.toggle',
+      (context) => (allLocked(context) ? t('action.unlockSelection') : t('action.lockSelection')),
+      620,
+      'edit',
+      { when: onElement },
+    ),
     command('core.grid.toggle', 'core.grid.toggle', t('grid.toggle'), 700, 'view', {
       when: onCanvas,
       checked: (context) => context.editor.grid.visible(),

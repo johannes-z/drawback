@@ -1,5 +1,6 @@
 import { toError } from '../errors.js';
 import type { AnyEditor } from '../editor.js';
+import { isFrame } from '../model/frame.js';
 import { asLayerId, type ElementId, type GroupId } from '../model/ids.js';
 import {
   isArrowElbowed,
@@ -693,6 +694,30 @@ export function builtinCommands(): readonly CommandDefinition[] {
       label: 'Cancel editing text',
       run: (_args, { editor }) => editor.text.stopEditing({ commit: false }),
       canRun: (_args, { editor }) => editor.text.editing() !== undefined,
+    },
+    {
+      id: 'core.text.unbind',
+      label: 'Unbind text',
+      run: (_args, { editor }) => void editor.text.unbindLabels(editor.selection.get()),
+      canRun: (_args, { editor }) =>
+        editor.selection.get().some((id) => editor.text.canUnbindLabel(id)),
+    },
+    {
+      id: 'core.frame.wrap',
+      label: 'Wrap selection in frame',
+      run: (_args, { editor }) =>
+        editor.selection.set([editor.frames.wrap(editor.selection.get())]),
+      // Frames do not nest, so a selection with a frame cannot be wrapped (as in Excalidraw).
+      canRun: (_args, { editor }) =>
+        hasSelection(editor) &&
+        editor.selection.get().every((id) => {
+          const element = editor.elements.get(id);
+          return (
+            element !== undefined &&
+            !isFrame(element) &&
+            editor.permissions.can('core.create', { layer: element.layerId })
+          );
+        }),
     },
     {
       id: 'core.text.refit',

@@ -8,6 +8,7 @@ import type { Box, Point } from '../geometry/types.js';
 import type { Gesture } from '../interactions/interactions.js';
 import { asElementId, type ElementId } from '../model/ids.js';
 import { labelText, normalizeText } from '../model/label.js';
+import { orderKeyBetween } from '../model/order.js';
 import { resolveStyle, type ElementStyle, type FontId } from '../model/style.js';
 import { readTextProps, TEXT_TYPE } from '../model/text.js';
 import type { ElementRecord, JsonObject, JsonValue } from '../model/types.js';
@@ -93,6 +94,8 @@ export class TextController {
       },
       layoutOf: (record) => this.layoutOf(record),
       labelHit: (id, world) => this.#labelHit(id, world),
+      canUnbindLabel: (id) => this.#unbindableLayout(id) !== undefined,
+      unbindLabels: (ids, options) => this.#unbindLabels(ids, options),
       refit: (ids, options) => this.#refit(ids, options),
       setMeasurer: (measurer) => this.#setMeasurer(measurer),
       measurer: () => this.#current,
@@ -870,6 +873,92 @@ export class TextController {
       this.#emitEditing('end', 'deleted');
       this.#session = undefined;
     }
+  }
+
+  #unbindableLayout(id: ElementId): ElementTextLayout | undefined {
+    const element = this.#host.editor.elements.get(id);
+    const layout = element === undefined ? undefined : this.layoutOf(element);
+    return layout?.target === 'label' && !EMPTY_TEXT.test(layout.text) && this.#canEdit(id, 'label')
+      ? layout
+      : undefined;
+  }
+
+  #unbindLabels(ids: readonly ElementId[], options: TransactionOptions = {}): readonly ElementId[] {
+    const editor = this.#host.editor;
+    const targets = ids.flatMap((id) => {
+      const element = editor.elements.get(id);
+      const layout = this.#unbindableLayout(id);
+      return element === undefined || layout === undefined ? [] : [{ element, layout }];
+    });
+
+    if (targets.length === 0) {
+      return [];
+    }
+
+    return editor.transact(
+      (transaction) =>
+        targets.map(({ element, layout }) => {
+          const style = this.#styleOf(element);
+          // Like Excalidraw: auto-sized text of the unwrapped label, anchored by its alignment
+          // inside the visible text block, so a label that did not wrap stays in place.
+          const unwrapped = layoutText(
+            layout.text,
+            { font: layout.font, lineHeight: style.lineHeight, align: style.textAlign },
+            this.#current,
+          );
+          let left = Number.POSITIVE_INFINITY;
+          let right = Number.NEGATIVE_INFINITY;
+
+          for (const line of layout.layout.lines) {
+            left = Math.min(left, layout.box.minX + line.x);
+            right = Math.max(right, layout.box.minX + line.x + line.width);
+          }
+
+          const width = Math.max(MIN_TEXT_SIZE, unwrapped.width);
+          const height = Math.max(MIN_TEXT_SIZE, unwrapped.height);
+          const localX =
+            style.textAlign === 'center'
+              ? (left + right - width) / 2
+              : style.textAlign === 'right'
+                ? right - width
+                : left;
+          const center = applyMatrix(elementMatrix(element), {
+            x: localX + width / 2,
+            y: layout.box.minY + height / 2,
+          });
+          const siblings = editor.elements.inRenderOrder({
+            layerId: element.layerId,
+            includeHidden: true,
+          });
+          const above = siblings[siblings.findIndex((sibling) => sibling.id === element.id) + 1];
+          const textId = transaction.elements.create({
+            type: TEXT_TYPE,
+            layerId: element.layerId,
+            order: orderKeyBetween(element.order, above?.order ?? null),
+            ...(element.groupId === undefined ? {} : { groupId: element.groupId }),
+            ...(element.frameId === undefined ? {} : { frameId: element.frameId }),
+            x: center.x - width / 2,
+            y: center.y - height / 2,
+            w: width,
+            h: height,
+            rotation: element.rotation,
+            opacity: element.opacity,
+            props: { text: layout.text, sizing: 'auto' },
+            style: {
+              fontFamily: style.fontFamily,
+              fontSize: style.fontSize,
+              fontWeight: style.fontWeight,
+              fontStyle: style.fontStyle,
+              textColor: style.textColor,
+              textAlign: style.textAlign,
+              lineHeight: style.lineHeight,
+            },
+          });
+          transaction.elements.update(element.id, { label: undefined });
+          return textId;
+        }),
+      { label: 'Unbind text', ...options },
+    );
   }
 
   #refit(ids: readonly ElementId[] | undefined, options: TransactionOptions = {}): void {

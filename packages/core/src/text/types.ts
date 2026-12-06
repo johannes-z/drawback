@@ -108,6 +108,13 @@ export interface TextApi {
   layoutOf(record: ElementRecord): ElementTextLayout | undefined;
   /** Whether a world point hits the element's label text. */
   labelHit(id: ElementId, world: Point): boolean;
+  /** Whether the element has a non-empty label that `unbindLabels` can turn into text. */
+  canUnbindLabel(id: ElementId): boolean;
+  /**
+   * Moves the labels of these elements into standalone text elements at the same place, just
+   * above their elements. Returns the new text ids.
+   */
+  unbindLabels(ids: readonly ElementId[], options?: TransactionOptions): readonly ElementId[];
   /** Recomputes auto-size text boxes and label growth in one transaction. */
   refit(ids?: readonly ElementId[], options?: TransactionOptions): void;
   setMeasurer(measurer: TextMeasurer | undefined): () => void;

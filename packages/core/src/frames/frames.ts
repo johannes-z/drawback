@@ -1,15 +1,17 @@
 import { ValidationError } from '../errors.js';
 import type { EditingHost, EditorSlice } from '../editing-host.js';
 import type { ElementUpdate, TransactionOptions } from '../editor.js';
+import { boxUnion, expandBox } from '../geometry/boxes.js';
 import type { Box } from '../geometry/types.js';
 import { FRAME_TYPE, isFrame } from '../model/frame.js';
 import type { ElementId } from '../model/ids.js';
+import { orderKeyBetween } from '../model/order.js';
 import type { DocumentRecord, ElementRecord } from '../model/types.js';
 import type { ChangeOperation, ChangeSet } from '../tx/change-set.js';
 
 /** The part of the editor this module uses. */
 type HostEditor = EditorSlice<{
-  elements: 'boundsFor' | 'get' | 'intersecting';
+  elements: 'boundsFor' | 'get' | 'inRenderOrder' | 'intersecting';
   transact: true;
 }>;
 
@@ -39,6 +41,11 @@ export interface FramesApi {
     frameId: ElementId | undefined,
     options?: TransactionOptions,
   ): void;
+  /**
+   * Creates a frame around the elements (frames among them are skipped) and puts them in it.
+   * The frame goes just below the bottom-most element, in its layer.
+   */
+  wrap(ids: readonly ElementId[], options?: TransactionOptions): ElementId;
   /** Starts editing a frame's name (the canvas view shows an input over the label). */
   startEditingName(frameId: ElementId): void;
   /** Commits `name` (when given) and stops editing. An empty name resets to the default. */
@@ -61,6 +68,8 @@ interface Box4 {
 }
 
 const GEOMETRY_FIELDS = ['x', 'y', 'w', 'h', 'rotation', 'props'] as const;
+/** Gap between wrapped elements and the frame border, as in Excalidraw. */
+const WRAP_PADDING = 16;
 
 function operationElementId(operation: ChangeOperation): ElementId | undefined {
   if (operation.op === 'put') {
@@ -140,6 +149,7 @@ export class FramesController {
         return frameId !== undefined && this.#frames.has(frameId) ? frameId : undefined;
       },
       assign: (ids, frameId, options) => this.#assign(ids, frameId, options),
+      wrap: (ids, options) => this.#wrap(ids, options),
       startEditingName: (frameId) => this.#startEditingName(frameId),
       stopEditingName: (name) => this.#stopEditingName(name),
       editingName: () => this.#editing,
@@ -454,6 +464,55 @@ export class FramesController {
         label: frameId === undefined ? 'Remove from frame' : 'Add to frame',
         ...options,
       },
+    );
+  }
+
+  #wrap(ids: readonly ElementId[], options: TransactionOptions = {}): ElementId {
+    const editor = this.#host.editor;
+    const wanted = new Set(ids);
+    const elements = editor.elements
+      .inRenderOrder({ includeHidden: true })
+      .filter((element) => wanted.has(element.id) && !isFrame(element));
+    const bottom = elements[0];
+
+    if (bottom === undefined) {
+      throw new ValidationError(
+        'Wrapping in a frame needs at least one element that is not a frame.',
+      );
+    }
+
+    let bounds: Box | undefined;
+
+    for (const element of elements) {
+      bounds = boxUnion(bounds, editor.elements.boundsFor(element, 'geometric'));
+    }
+
+    const box = expandBox(bounds ?? editor.elements.boundsFor(bottom, 'geometric'), WRAP_PADDING);
+    const siblings = editor.elements.inRenderOrder({
+      layerId: bottom.layerId,
+      includeHidden: true,
+    });
+    const below = siblings[siblings.findIndex((element) => element.id === bottom.id) - 1];
+
+    return editor.transact(
+      (transaction) => {
+        const frameId = transaction.elements.create({
+          type: FRAME_TYPE,
+          layerId: bottom.layerId,
+          order: orderKeyBetween(below?.order ?? null, bottom.order),
+          x: box.minX,
+          y: box.minY,
+          w: box.maxX - box.minX,
+          h: box.maxY - box.minY,
+        });
+
+        for (const element of elements) {
+          transaction.elements.update(element.id, { frameId });
+        }
+
+        return frameId;
+      },
+      { label: 'Wrap in frame', ...options },
     );
   }
 

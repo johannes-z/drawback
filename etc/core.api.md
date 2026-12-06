@@ -2748,6 +2748,7 @@ export interface FramesApi {
     settings(): FrameSettings;
     startEditingName(frameId: ElementId): void;
     stopEditingName(name?: string): void;
+    wrap(ids: readonly ElementId[], options?: TransactionOptions): ElementId;
 }
 
 // @public (undocumented)
@@ -5551,6 +5552,7 @@ export type TextAlign = 'left' | 'center' | 'right';
 export interface TextApi {
     // (undocumented)
     canEdit(id: ElementId, target?: TextTarget): boolean;
+    canUnbindLabel(id: ElementId): boolean;
     // (undocumented)
     configure(settings: Partial<TextSettings>): TextSettings;
     // (undocumented)
@@ -5574,6 +5576,7 @@ export interface TextApi {
     stopEditing(options?: {
         readonly commit?: boolean;
     }): void;
+    unbindLabels(ids: readonly ElementId[], options?: TransactionOptions): readonly ElementId[];
     // (undocumented)
     update(value: string, state?: TextUpdateState): void;
 }

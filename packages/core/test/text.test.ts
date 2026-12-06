@@ -8,6 +8,7 @@ import {
   ValidationError,
   createApproximateMeasurer,
   linearWorldPoints,
+  readTextProps,
   type AnyEditor,
   type ChangeSet,
   type ElementId,
@@ -351,6 +352,82 @@ describe('labels', () => {
     expect(editor.elements.hitTest({ x: 100, y: 120 })).toContain(arrow);
     expect(editor.text.labelHit(arrow, { x: 100, y: 100 })).toBe(true);
     expect(editor.text.labelHit(arrow, { x: 5, y: 100 })).toBe(false);
+  });
+});
+
+describe('unbinding labels', () => {
+  test('moves a shape label into a text element at the same place', () => {
+    const { editor } = setupEditor();
+    const below = editor.elements.create({ type: 'core.rectangle', x: 0, y: 0, w: 10, h: 10 });
+    const id = editor.elements.create({
+      type: 'core.rectangle',
+      x: 100,
+      y: 100,
+      w: 200,
+      h: 100,
+      style: { textColor: '#ff0000', fontSize: 30 },
+      label: { text: 'Hello' },
+    });
+    const above = editor.elements.create({ type: 'core.rectangle', x: 0, y: 0, w: 10, h: 10 });
+    const before = editor.text.layout(id);
+    editor.selection.set([id]);
+    expect(editor.commands.canExecute('core.text.unbind')).toBe(true);
+
+    const [textId] = editor.text.unbindLabels([id]);
+
+    if (textId === undefined) {
+      throw new Error('No text element was created.');
+    }
+
+    const text = element(editor, textId);
+    expect(element(editor, id).label).toBeUndefined();
+    expect(textOf(text)).toBe('Hello');
+    // Cropped to the text and centered where the label was.
+    expect(text.w).toBeCloseTo(width('Hello') * 1.5);
+    expect(text.x + text.w / 2).toBeCloseTo(200);
+    expect(text.y).toBeCloseTo(100 + (before?.box.minY ?? Number.NaN));
+    expect(readTextProps(text).sizing).toBe('auto');
+    expect(text.style).toMatchObject({ textColor: '#ff0000', fontSize: 30, textAlign: 'center' });
+    expect(editor.elements.inRenderOrder().map((record) => record.id)).toEqual([
+      below,
+      id,
+      textId,
+      above,
+    ]);
+    expect(editor.commands.canExecute('core.text.unbind')).toBe(false);
+
+    editor.history.undo();
+    expect(element(editor, id).label).toEqual({ text: 'Hello' });
+    expect(editor.elements.get(textId)).toBeUndefined();
+  });
+
+  test('a wrapped label becomes one unwrapped line, like Excalidraw', () => {
+    const { editor } = setupEditor();
+    const id = editor.elements.create({
+      type: 'core.rectangle',
+      x: 0,
+      y: 0,
+      w: 60,
+      h: 60,
+      label: { text: 'one two three' },
+    });
+    expect(editor.text.layout(id)?.layout.lines.length).toBeGreaterThan(1);
+
+    const [textId] = editor.text.unbindLabels([id]);
+    const layout = textId === undefined ? undefined : editor.text.layout(textId);
+
+    expect(layout?.layout.lines).toHaveLength(1);
+    expect(layout?.layout.width).toBeCloseTo(width('one two three'));
+  });
+
+  test('skips elements without a label and returns nothing', () => {
+    const { editor } = setupEditor();
+    const plain = editor.elements.create({ type: 'core.rectangle', x: 0, y: 0, w: 50, h: 50 });
+    const text = editor.text.create({ text: 'free', x: 0, y: 0 });
+
+    expect(editor.text.canUnbindLabel(plain)).toBe(false);
+    expect(editor.text.canUnbindLabel(text)).toBe(false);
+    expect(editor.text.unbindLabels([plain, text])).toEqual([]);
   });
 });
 

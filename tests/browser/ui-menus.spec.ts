@@ -214,6 +214,65 @@ test('copy to clipboard as PNG and SVG from the element menu', async ({
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('<svg');
 });
 
+test('element menu: lock label, wrap in frame, unbind and copy text', async ({
+  page,
+  browserName,
+  context,
+}) => {
+  const id = await createElement(page, {
+    type: 'core.rectangle',
+    x: 300,
+    y: 200,
+    w: 120,
+    h: 80,
+    style: { fillStyle: 'solid', fillColor: '#a5d8ff' },
+    label: { text: 'Test' },
+  });
+  const origin = await canvasOrigin(page);
+  const menu = page.getByTestId('context-menu');
+  const open = async () => {
+    await page.mouse.click(origin.x + 310, origin.y + 210, { button: 'right' });
+    await expect(menu).toBeVisible();
+  };
+
+  await open();
+  const lock = menu.getByTestId('menu-item-core.lock.toggle');
+  await expect(lock).toHaveText(/^Lock/);
+  await expect(menu.getByTestId('menu-item-core.frame.wrap')).toBeVisible();
+  await expect(menu.getByTestId('menu-item-core.text.unbind')).toBeVisible();
+  await expect(menu.getByTestId('menu-item-ui.copyAsText')).toBeVisible();
+  await lock.click();
+  await open();
+  await expect(lock).toHaveText(/^Unlock/);
+  await lock.click();
+
+  if (browserName === 'chromium') {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await open();
+    await menu.getByTestId('menu-item-ui.copyAsText').click();
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('Test');
+  }
+
+  await open();
+  await menu.getByTestId('menu-item-core.text.unbind').click();
+  const texts = () =>
+    page.evaluate(() =>
+      window
+        .__defaultEditor!.editor.elements.query()
+        .filter((element) => element.type === 'core.text')
+        .map((element) => (element.props as { text: string }).text),
+    );
+  expect(await texts()).toEqual(['Test']);
+  expect((await elementOf(page, id))?.label).toBeUndefined();
+
+  await open();
+  await expect(menu.getByTestId('menu-item-core.text.unbind')).toHaveCount(0);
+  await menu.getByTestId('menu-item-core.frame.wrap').click();
+  const [frameId] = await page.evaluate(() => window.__defaultEditor!.editor.selection.get());
+  expect((await elementOf(page, frameId ?? ''))?.type).toBe('core.frame');
+  expect((await elementOf(page, id))?.frameId).toBe(frameId);
+});
+
 test('export dialog downloads PNG and SVG', async ({ page }) => {
   await createElement(page, { type: 'core.rectangle', x: 300, y: 200, w: 120, h: 80 });
   await editorA(page).getByTestId('main-menu').click();

@@ -225,6 +225,44 @@ describe('frames', () => {
     expect(copy.elements.get(child)?.frameId).toBe(id);
     expect(copy.frames.children(id)).toEqual([child]);
   });
+
+  test('wrap puts the elements in a new padded frame just below them', () => {
+    const { editor } = setupEditor();
+    const below = rect(editor, 0, 0);
+    const first = rect(editor, 100, 100);
+    const second = rect(editor, 200, 150);
+    const id = editor.frames.wrap([second, first]);
+
+    expect(editor.elements.get(id)).toMatchObject({ x: 84, y: 84, w: 172, h: 122 });
+    expect(new Set(editor.frames.children(id))).toEqual(new Set([first, second]));
+    expect(editor.elements.inRenderOrder().map((element) => element.id)).toEqual([
+      below,
+      id,
+      first,
+      second,
+    ]);
+
+    editor.history.undo();
+    expect(editor.elements.get(id)).toBeUndefined();
+    expect(editor.elements.get(first)?.frameId).toBeUndefined();
+  });
+
+  test('wrap takes elements out of their previous frame and the command skips frames', () => {
+    const { editor } = setupEditor();
+    const outer = frame(editor);
+    const child = rect(editor, 150, 150);
+    expect(editor.elements.get(child)?.frameId).toBe(outer);
+
+    editor.selection.set([child]);
+    expect(editor.commands.canExecute('core.frame.wrap')).toBe(true);
+    void editor.commands.execute('core.frame.wrap');
+    const [wrapper] = editor.selection.get();
+    expect(wrapper).not.toBe(outer);
+    expect(editor.elements.get(child)?.frameId).toBe(wrapper);
+
+    editor.selection.set([outer]);
+    expect(editor.commands.canExecute('core.frame.wrap')).toBe(false);
+  });
 });
 
 describe('frames controller in isolation', () => {
