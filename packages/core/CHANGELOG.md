@@ -1,5 +1,42 @@
 # @drawback/core
 
+## 0.6.0
+
+### Minor Changes
+
+- 8e9b8aa: Rounded corners adapt to the shape's size like Excalidraw's: `cornerRadius` is the largest radius, and a corner never takes more than a quarter of the shorter side (for diamonds, of the half width or height). The properties panel's "Round" edges now set `cornerRadius: 32` (`ROUND_CORNER_RADIUS`) instead of 12, so large shapes get Excalidraw's rounder corners and small ones stay in proportion. `cornerRadiusFor(element, side)` returns the radius drawn. Excalidraw files and clipboard data with rounded corners keep adapting when resized.
+
+  New rectangles and diamonds have round edges by default, as in Excalidraw: their type default is `cornerRadius: 32`. Shapes keep the corners they were created with, so existing documents do not change. For sharp new shapes, set `styles.setDefaults({ cornerRadius: 0 }, { type: 'core.rectangle' })` (and `core.diamond`).
+
+  Existing documents look slightly different where a radius was more than a quarter of the shape's shorter side: those corners are now smaller.
+
+- 9144722: New context menu items, as in Excalidraw:
+
+  - **Wrap selection in frame** puts the selected elements in a new frame with 16px padding, just below them (command `core.frame.wrap`, API `editor.frames.wrap(ids)`). It is shown when no frame is selected.
+  - **Select all elements in frame** and **Remove all elements from frame** show when one frame is selected (commands `core.frame.selectChildren` and `core.frame.removeChildren`). Selecting leaves locked elements out, like select all.
+  - **Copy to clipboard as text** copies the text of the selected text elements and labels, one per line (command `ui.copyAsText`, constant `COPY_AS_TEXT_COMMAND`). It is shown when the selection has text.
+  - **Unbind text** turns the labels of the selected shapes and arrows into text elements at the same place (command `core.text.unbind`, API `editor.text.unbindLabels(ids)` and `editor.text.canUnbindLabel(id)`).
+
+  The lock item reads "Lock" or "Unlock" depending on the selection instead of "Lock or unlock".
+
+- 089768e: The serialized formats are named `drawback/<kind>`: documents are `drawback/document`, change sets `drawback/changes`, clipboard payloads `drawback/clipboard`, files `drawback/file` and bundles `drawback/bundle` (the exported constants such as `DOCUMENT_FORMAT` and `FILE_FORMAT` hold the new names). The HTML clipboard marker is `data-drawback-clipboard`.
+
+  Breaking: data written with the old `interactive-canvas-*` names is rejected. Hosts that store documents, change sets or files must rewrite the `format` field to the new name before loading them.
+
+- dfa6560: Content copied in Excalidraw can be pasted. `clipboard.pasteText` (and so Ctrl+V on the canvas) recognizes Excalidraw's `excalidraw/clipboard` data and pastes it like copied canvas content: centered at the pointer, into the active layer, and selected. Text bound to shapes and arrows becomes their label, and embedded images are uploaded through the configured uploader. `convertExcalidraw` accepts clipboard data as well as files.
+- 2c3d15f: View mode no longer blocks the canvas background and grid settings: it protects the drawing from accidental edits. Who may change them is still up to `core.manage-canvas` and `core.manage-grid`.
+
+### Patch Changes
+
+- 4e13ae5: Free-draw strokes keep their shape when you release the pointer. Mouse and touch strokes are also smoother and no longer show pixel steps. Strokes keep every recorded point instead of being simplified on release. Mouse and touch input records one point per pointer event, like Excalidraw, instead of every coalesced sample. Pens still record every sample for pressure detail. The stroke outline is drawn with curves instead of straight segments.
+
+  Free-draw strokes are now drawn at Excalidraw's weight: the pen is 2.125× the stroke width instead of 2.5×, with Excalidraw's sine pressure easing. Excalidraw stores freedraw widths at half the preset widths and draws them at 4.25×, so imported Excalidraw freedraw widths are now doubled. `freedrawSize` returns the new size.
+
+- deff6ca: - `sync.changesSince()` returns changes that a `document.load` listener made, instead of rejecting the loaded revision.
+  - Changing many elements at once is faster, most of all with many `elements.subscribe` listeners.
+  - `links.canOpen` is only asked for link badges that are on screen.
+- 1b876b5: Zooming past the smallest or largest zoom level keeps the point under the cursor in place instead of shifting the view.
+
 ## 0.5.0
 
 ### Minor Changes

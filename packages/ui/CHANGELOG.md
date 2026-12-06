@@ -1,5 +1,42 @@
 # @drawback/ui
 
+## 0.6.0
+
+### Minor Changes
+
+- 8e9b8aa: Rounded corners adapt to the shape's size like Excalidraw's: `cornerRadius` is the largest radius, and a corner never takes more than a quarter of the shorter side (for diamonds, of the half width or height). The properties panel's "Round" edges now set `cornerRadius: 32` (`ROUND_CORNER_RADIUS`) instead of 12, so large shapes get Excalidraw's rounder corners and small ones stay in proportion. `cornerRadiusFor(element, side)` returns the radius drawn. Excalidraw files and clipboard data with rounded corners keep adapting when resized.
+
+  New rectangles and diamonds have round edges by default, as in Excalidraw: their type default is `cornerRadius: 32`. Shapes keep the corners they were created with, so existing documents do not change. For sharp new shapes, set `styles.setDefaults({ cornerRadius: 0 }, { type: 'core.rectangle' })` (and `core.diamond`).
+
+  Existing documents look slightly different where a radius was more than a quarter of the shape's shorter side: those corners are now smaller.
+
+- 9144722: New context menu items, as in Excalidraw:
+
+  - **Wrap selection in frame** puts the selected elements in a new frame with 16px padding, just below them (command `core.frame.wrap`, API `editor.frames.wrap(ids)`). It is shown when no frame is selected.
+  - **Select all elements in frame** and **Remove all elements from frame** show when one frame is selected (commands `core.frame.selectChildren` and `core.frame.removeChildren`). Selecting leaves locked elements out, like select all.
+  - **Copy to clipboard as text** copies the text of the selected text elements and labels, one per line (command `ui.copyAsText`, constant `COPY_AS_TEXT_COMMAND`). It is shown when the selection has text.
+  - **Unbind text** turns the labels of the selected shapes and arrows into text elements at the same place (command `core.text.unbind`, API `editor.text.unbindLabels(ids)` and `editor.text.canUnbindLabel(id)`).
+
+  The lock item reads "Lock" or "Unlock" depending on the selection instead of "Lock or unlock".
+
+### Patch Changes
+
+- 6dd6553: The minimap shows the drawing as large as possible: it fits the content and the visible area instead of keeping the visible area centered. The visible area is a light tint without an outline; set `colors.viewport` or `--db-color-minimap-viewport` to outline it.
+- 6dd6553: One blue everywhere: the selection, line points, zoom and history bars and the minimap toggle use the toolbar's blue instead of lilac. All floating buttons except the toolbar are the same flat bar (`.db-bar`), without gaps between active and hovered neighbors. Buttons that hosts add through `slots` get that look with `<Island className="db-bar">`; their position no longer adds it. `--db-color-bar-outline` is gone, as nothing draws that outline anymore. The help button is a `.db-bar` too; its `db-help` class is gone.
+- Updated dependencies [8e9b8aa]
+- Updated dependencies [9144722]
+- Updated dependencies [089768e]
+- Updated dependencies [4e13ae5]
+- Updated dependencies [deff6ca]
+- Updated dependencies [6dd6553]
+- Updated dependencies [dfa6560]
+- Updated dependencies [6dd6553]
+- Updated dependencies [2c3d15f]
+- Updated dependencies [1b876b5]
+  - @drawback/core@0.6.0
+  - @drawback/canvas@0.6.0
+  - @drawback/react@0.6.0
+
 ## 0.5.0
 
 ### Minor Changes
