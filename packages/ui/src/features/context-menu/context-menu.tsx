@@ -76,6 +76,10 @@ const whenRunnable =
     context.editor.commands.has(commandId) &&
     context.editor.commands.canExecute(commandId);
 
+/** Exactly one frame is selected (Excalidraw shows its frame items only then). */
+const onFrame = ({ editor, selection }: ContextMenuContext): boolean =>
+  selection.length === 1 && selection[0] !== undefined && editor.frames.isFrame(selection[0]);
+
 /** Mirrors `core.lock.toggle`: it unlocks only when every lockable element is locked. */
 function allLocked({ editor, selection }: ContextMenuContext): boolean {
   const lockable = selection.filter((id) => editor.permissions.can('core.lock', id));
@@ -109,6 +113,22 @@ export function builtinContextMenuItems(
     command('core.paste', 'core.paste', t('action.paste'), 120, 'clipboard', {
       shortcut: 'Mod+V',
     }),
+    command(
+      'core.frame.selectChildren',
+      'core.frame.selectChildren',
+      t('action.selectFrameChildren'),
+      124,
+      'frame',
+      { when: onFrame },
+    ),
+    command(
+      'core.frame.removeChildren',
+      'core.frame.removeChildren',
+      t('action.removeFrameChildren'),
+      126,
+      'frame',
+      { when: onFrame },
+    ),
     command('core.frame.wrap', 'core.frame.wrap', t('action.wrapInFrame'), 130, 'frame', {
       when: whenRunnable('core.frame.wrap'),
     }),

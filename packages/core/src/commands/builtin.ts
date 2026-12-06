@@ -145,6 +145,14 @@ function selectedGroups(editor: AnyEditor): readonly GroupId[] {
   return [...groups];
 }
 
+/** Children of the single selected frame, if exactly one frame is selected. */
+function selectedFrameChildren(editor: AnyEditor): readonly ElementId[] | undefined {
+  const [id, ...rest] = editor.selection.get();
+  return id === undefined || rest.length > 0 || !editor.frames.isFrame(id)
+    ? undefined
+    : editor.frames.children(id);
+}
+
 function lockTargets(editor: AnyEditor): readonly ElementId[] {
   return editor.selection.get().filter((id) => editor.permissions.can('core.lock', id));
 }
@@ -701,6 +709,25 @@ export function builtinCommands(): readonly CommandDefinition[] {
       run: (_args, { editor }) => void editor.text.unbindLabels(editor.selection.get()),
       canRun: (_args, { editor }) =>
         editor.selection.get().some((id) => editor.text.canUnbindLabel(id)),
+    },
+    {
+      id: 'core.frame.selectChildren',
+      label: 'Select all elements in frame',
+      // Like select all, locked elements are left out.
+      run: (_args, { editor }) =>
+        editor.selection.set(
+          (selectedFrameChildren(editor) ?? []).filter((id) => !editor.elements.isLocked(id)),
+        ),
+      canRun: (_args, { editor }) => (selectedFrameChildren(editor)?.length ?? 0) > 0,
+    },
+    {
+      id: 'core.frame.removeChildren',
+      label: 'Remove all elements from frame',
+      run: (_args, { editor }) =>
+        editor.frames.assign(selectedFrameChildren(editor) ?? [], undefined, {
+          label: 'Remove all elements from frame',
+        }),
+      canRun: (_args, { editor }) => (selectedFrameChildren(editor)?.length ?? 0) > 0,
     },
     {
       id: 'core.frame.wrap',

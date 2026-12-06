@@ -214,7 +214,7 @@ test('copy to clipboard as PNG and SVG from the element menu', async ({
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('<svg');
 });
 
-test('element menu: lock label, wrap in frame, unbind and copy text', async ({
+test('element menu: lock label, frame items, unbind and copy text', async ({
   page,
   browserName,
   context,
@@ -271,6 +271,24 @@ test('element menu: lock label, wrap in frame, unbind and copy text', async ({
   const [frameId] = await page.evaluate(() => window.__defaultEditor!.editor.selection.get());
   expect((await elementOf(page, frameId ?? ''))?.type).toBe('core.frame');
   expect((await elementOf(page, id))?.frameId).toBe(frameId);
+
+  // The wrapping frame's left border, 16px outside the rectangle.
+  const openFrame = async () => {
+    await page.mouse.click(origin.x + 284, origin.y + 240, { button: 'right' });
+    await expect(menu).toBeVisible();
+  };
+  await openFrame();
+  await expect(menu.getByTestId('menu-item-core.frame.wrap')).toHaveCount(0);
+  await menu.getByTestId('menu-item-core.frame.selectChildren').click();
+  expect(await page.evaluate(() => window.__defaultEditor!.editor.selection.get())).toContain(id);
+
+  await page.evaluate(
+    (frame) => window.__defaultEditor!.editor.selection.set([frame as never]),
+    frameId,
+  );
+  await openFrame();
+  await menu.getByTestId('menu-item-core.frame.removeChildren').click();
+  expect((await elementOf(page, id))?.frameId).toBeUndefined();
 });
 
 test('export dialog downloads PNG and SVG', async ({ page }) => {

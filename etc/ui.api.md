@@ -450,6 +450,8 @@ export const en: {
     readonly 'action.lockSelection': 'Lock';
     readonly 'action.unlockSelection': 'Unlock';
     readonly 'action.wrapInFrame': 'Wrap selection in frame';
+    readonly 'action.selectFrameChildren': 'Select all elements in frame';
+    readonly 'action.removeFrameChildren': 'Remove all elements from frame';
     readonly 'action.unbindText': 'Unbind text';
     readonly 'action.duplicate': 'Duplicate';
     readonly 'action.delete': 'Delete';
@@ -594,6 +596,8 @@ export const en: {
     readonly 'command.core.style.paste': 'Paste style';
     readonly 'command.core.text.unbind': 'Unbind text';
     readonly 'command.core.frame.wrap': 'Wrap selection in frame';
+    readonly 'command.core.frame.selectChildren': 'Select all elements in frame';
+    readonly 'command.core.frame.removeChildren': 'Remove all elements from frame';
     readonly 'shortcuts.title': 'Keyboard shortcuts';
     readonly 'shortcuts.search': 'Search shortcuts';
     readonly 'shortcuts.tools': 'Tools';

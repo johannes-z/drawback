@@ -263,6 +263,33 @@ describe('frames', () => {
     editor.selection.set([outer]);
     expect(editor.commands.canExecute('core.frame.wrap')).toBe(false);
   });
+
+  test('a selected frame can select or release all its elements', () => {
+    const { editor } = setupEditor();
+    const id = frame(editor);
+    const first = rect(editor, 150, 150);
+    const second = rect(editor, 250, 150);
+    const locked = rect(editor, 200, 220);
+    editor.elements.update(locked, { locked: true });
+
+    editor.selection.set([first]);
+    expect(editor.commands.canExecute('core.frame.selectChildren')).toBe(false);
+    expect(editor.commands.canExecute('core.frame.removeChildren')).toBe(false);
+
+    editor.selection.set([id]);
+    void editor.commands.execute('core.frame.selectChildren');
+    expect(new Set(editor.selection.get())).toEqual(new Set([first, second]));
+
+    editor.selection.set([id]);
+    void editor.commands.execute('core.frame.removeChildren');
+    expect(editor.frames.children(id)).toEqual([]);
+    expect(editor.elements.get(first)?.frameId).toBeUndefined();
+    expect(editor.elements.get(locked)?.frameId).toBeUndefined();
+    expect(editor.commands.canExecute('core.frame.selectChildren')).toBe(false);
+
+    editor.history.undo();
+    expect(new Set(editor.frames.children(id))).toEqual(new Set([first, second, locked]));
+  });
 });
 
 describe('frames controller in isolation', () => {
