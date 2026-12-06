@@ -4,7 +4,7 @@ import { MAX_FREEDRAW_POINTS } from '../model/freedraw.js';
 import { MAX_LINEAR_POINTS, linearFromWorldPoints } from '../model/linear.js';
 import { orderKeysBetween } from '../model/order.js';
 import { createDefaultLayer } from '../model/records.js';
-import { isColor } from '../model/style.js';
+import { ROUND_CORNER_RADIUS, isColor } from '../model/style.js';
 
 type Source = Readonly<Record<string, unknown>>;
 
@@ -98,8 +98,8 @@ function shapeStyle(source: Source) {
     seed: Math.trunc(clamp(number(source.seed), 0, 0xffff_ffff)),
     fillStyle: filled ? (FILLS[source.fillStyle as string] ?? 'hachure') : 'none',
     ...(filled ? { fillColor: fill } : {}),
-    // Type 3 corners stop growing at 32; the others keep their share of the shorter side.
-    cornerRadius: round === undefined ? 0 : round === 3 ? Math.min(32, side / 4) : side / 4,
+    // Type 3 is the adaptive radius drawback draws too; the older types keep their current size.
+    cornerRadius: round === undefined ? 0 : round === 3 ? ROUND_CORNER_RADIUS : side / 4,
   };
 }
 

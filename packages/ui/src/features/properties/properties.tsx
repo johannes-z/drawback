@@ -1,4 +1,5 @@
 import {
+  ROUND_CORNER_RADIUS,
   isImageElement,
   type AnyEditor,
   type ElementRecord,
@@ -571,12 +572,12 @@ export function PropertiesPanel(): ReactNode {
                 asNumber(value('cornerRadius')) === undefined
                   ? undefined
                   : (value('cornerRadius') as number) > 0
-                    ? 12
+                    ? ROUND_CORNER_RADIUS
                     : 0
               }
               options={[
                 { value: 0, label: t('value.sharp'), icon: 'edgeSharp' },
-                { value: 12, label: t('value.round'), icon: 'edgeRound' },
+                { value: ROUND_CORNER_RADIUS, label: t('value.round'), icon: 'edgeRound' },
               ]}
               onChange={set('cornerRadius')}
               testId="corner-radius"

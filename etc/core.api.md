@@ -1328,6 +1328,9 @@ export function convertExcalidraw(value: unknown): unknown;
 export const CORE_CAPABILITIES: readonly (readonly [string, readonly CapabilityTarget[]])[];
 
 // @public
+export function cornerRadiusFor(element: Pick<ElementRecord, 'style'>, side: number): number;
+
+// @public
 export function createApproximateMeasurer(metricsOf?: (family: FontId) => FontMetrics | undefined): TextMeasurer;
 
 // @public (undocumented)
@@ -5063,6 +5066,9 @@ export class RevisionUnavailableError extends CanvasError {
 
 // @public (undocumented)
 export function rotationMatrix(radians: number): Matrix2D;
+
+// @public
+export const ROUND_CORNER_RADIUS = 32;
 
 // @public
 export function roundedPolygonSegments(points: readonly Point[], radius: number): PathSegment[];

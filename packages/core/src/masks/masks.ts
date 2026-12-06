@@ -1,6 +1,7 @@
 import { ValidationError } from '../errors.js';
 import { roundedPolygonSegments } from '../geometry/curves.js';
 import type { Shape } from '../geometry/types.js';
+import { cornerRadiusFor } from '../model/style.js';
 import type { ElementRecord } from '../model/types.js';
 
 export type BuiltinMask = 'rect' | 'ellipse' | 'diamond';
@@ -37,17 +38,11 @@ export function defineMask(
   return Object.freeze({ id, shape: definition.shape });
 }
 
-function cornerRadius(element: ElementRecord, width: number, height: number): number {
-  const value: unknown = element.style?.cornerRadius;
-  const radius = typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0;
-  return Math.min(radius, width / 2, height / 2);
-}
-
 export const builtinMasks: readonly MaskDefinition[] = Object.freeze([
   Object.freeze({
     id: 'rect',
     shape: (width: number, height: number, element: ElementRecord): Shape => {
-      const radius = cornerRadius(element, width, height);
+      const radius = cornerRadiusFor(element, Math.min(width, height));
       return {
         kind: 'rect',
         x: 0,
@@ -77,7 +72,7 @@ export const builtinMasks: readonly MaskDefinition[] = Object.freeze([
         { x: width / 2, y: height },
         { x: 0, y: height / 2 },
       ];
-      const radius = cornerRadius(element, width, height);
+      const radius = cornerRadiusFor(element, Math.min(width, height) / 2);
       return radius > 0
         ? { kind: 'path', segments: roundedPolygonSegments(points, radius) }
         : { kind: 'polygon', points };

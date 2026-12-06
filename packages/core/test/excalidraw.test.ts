@@ -66,8 +66,10 @@ describe('Excalidraw files', () => {
       type: 'core.rectangle',
       opacity: 0.5,
       groupId: 'inner',
-      style: { fillStyle: 'solid', fillColor: '#ffc9c9', cornerRadius: 15 },
+      style: { fillStyle: 'solid', fillColor: '#ffc9c9', cornerRadius: 32 },
     });
+    // Adaptive like Excalidraw: a quarter of the 60px side.
+    expect(editor.elements.geometry('back' as never)?.shape).toMatchObject({ cornerRadius: 15 });
     expect(editor.groups.get('inner' as never)?.parentId as string | undefined).toBe('outer');
     expect(of('front')).toMatchObject({ type: 'core.ellipse', frameId: 'frame', rotation: 1 });
     expect(of('frame')).toMatchObject({ type: 'core.frame', name: 'Scene' });

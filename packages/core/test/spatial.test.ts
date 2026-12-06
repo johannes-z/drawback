@@ -15,7 +15,7 @@ describe('spatial queries', () => {
       y: 0,
       w: 100,
       h: 100,
-      style: { fillStyle: 'solid' },
+      style: { fillStyle: 'solid', cornerRadius: 0 },
     });
     const ellipse = editor.elements.create({
       type: 'core.ellipse',

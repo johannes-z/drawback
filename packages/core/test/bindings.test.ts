@@ -9,8 +9,23 @@ import {
 import { setupEditor } from './helpers.js';
 
 function scene(editor: AnyEditor) {
-  const a = editor.elements.create({ type: 'core.rectangle', x: 0, y: 0, w: 40, h: 40 });
-  const b = editor.elements.create({ type: 'core.rectangle', x: 200, y: 0, w: 40, h: 40 });
+  const sharp = { cornerRadius: 0 };
+  const a = editor.elements.create({
+    type: 'core.rectangle',
+    x: 0,
+    y: 0,
+    w: 40,
+    h: 40,
+    style: sharp,
+  });
+  const b = editor.elements.create({
+    type: 'core.rectangle',
+    x: 200,
+    y: 0,
+    w: 40,
+    h: 40,
+    style: sharp,
+  });
   const arrow = editor.elements.create({
     type: 'core.arrow',
     x: 60,
