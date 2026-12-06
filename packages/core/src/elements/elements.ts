@@ -139,7 +139,9 @@ export function createElementApi<Definitions extends readonly ElementDefinition[
       const element = store.element(id);
       return element === undefined
         ? undefined
-        : describeElement(element, types.definitions.get(element.type));
+        : describeElement(element, types.definitions.get(element.type), (error) =>
+            events.report(error, `describe:${element.type}`),
+          );
     },
     geometryFor: (element) => {
       store.assertActive();

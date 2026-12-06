@@ -8,7 +8,7 @@ import { isHexGrid, snapPoint as gridSnapPoint, type GridGeometry } from '../gri
 import type { Modifiers } from '../input/types.js';
 import type { ElementDefinition } from '../model/elements.js';
 import type { ElementId } from '../model/ids.js';
-import type { ElementRecord } from '../model/types.js';
+import type { ElementRecord, JsonObject } from '../model/types.js';
 
 /** The part of the editor this module calls itself. */
 type HostEditor = EditorSlice<{
@@ -142,7 +142,7 @@ export interface SnappingChangeEvent {
 
 export const SNAP_GUIDE_OVERLAY = 'core.snap-guide';
 
-export const SNAP_PRIORITIES: Readonly<Record<string, number>> = Object.freeze({
+const BUILT_IN_PRIORITIES = {
   connection: 10,
   corner: 20,
   center: 30,
@@ -151,7 +151,9 @@ export const SNAP_PRIORITIES: Readonly<Record<string, number>> = Object.freeze({
   'grid-center': 60,
   edge: 70,
   alignment: 80,
-});
+} as const;
+
+export const SNAP_PRIORITIES: Readonly<Record<string, number>> = Object.freeze(BUILT_IN_PRIORITIES);
 
 const DEFAULT_SETTINGS: SnapSettings = Object.freeze({
   enabled: true,
@@ -186,6 +188,13 @@ export function modifierActive(
   }
 }
 
+interface SnappingDependencies {
+  readonly grid: () => GridGeometry | undefined;
+  readonly gridVisible: () => boolean;
+  readonly definitionOf: (type: string) => ElementDefinition | undefined;
+  readonly revision: () => number;
+}
+
 interface ElementTargets {
   readonly element: ElementRecord;
   readonly order: number;
@@ -193,10 +202,33 @@ interface ElementTargets {
   readonly box: Box;
 }
 
-function compareCandidates(
-  left: { distance: number; priority: number; order: number; id: string },
-  right: { distance: number; priority: number; order: number; id: string },
-): number {
+interface CandidateRank {
+  readonly distance: number;
+  readonly priority: number;
+  readonly order: number;
+  readonly id: string;
+}
+
+function rankOf(candidate: SnapCandidate, distance: number): CandidateRank {
+  return {
+    distance,
+    priority: candidate.priority,
+    order: candidate.order ?? -1,
+    id: candidate.elementId ?? '',
+  };
+}
+
+function unsnapped(point: Point): SnapResult {
+  return { snapped: false, point, delta: { x: 0, y: 0 }, matches: [], guides: [] };
+}
+
+function guideData(guide: SnapGuide): JsonObject {
+  return guide.type === 'line'
+    ? { type: 'line', from: { ...guide.from }, to: { ...guide.to } }
+    : { type: 'point', point: { ...guide.point } };
+}
+
+function compareCandidates(left: CandidateRank, right: CandidateRank): number {
   if (Math.abs(left.distance - right.distance) > EPSILON) {
     return left.distance - right.distance;
   }
@@ -220,22 +252,9 @@ export class SnappingController {
   #cache: { key: string; targets: readonly ElementTargets[] } | undefined;
 
   readonly #host: EditingHost<HostEditor, ExtensionEditor>;
-  readonly #dependencies: {
-    readonly grid: () => GridGeometry | undefined;
-    readonly gridVisible: () => boolean;
-    readonly definitionOf: (type: string) => ElementDefinition | undefined;
-    readonly revision: () => number;
-  };
+  readonly #dependencies: SnappingDependencies;
 
-  constructor(
-    host: EditingHost<HostEditor, ExtensionEditor>,
-    dependencies: {
-      readonly grid: () => GridGeometry | undefined;
-      readonly gridVisible: () => boolean;
-      readonly definitionOf: (type: string) => ElementDefinition | undefined;
-      readonly revision: () => number;
-    },
-  ) {
+  constructor(host: EditingHost<HostEditor, ExtensionEditor>, dependencies: SnappingDependencies) {
     this.#host = host;
     this.#dependencies = dependencies;
     this.api = {
@@ -278,7 +297,33 @@ export class SnappingController {
   }
 
   #configure(settings: Partial<SnapSettings>): SnapSettings {
-    const next = { ...this.#settingsValue, ...settings };
+    const current = this.#settingsValue;
+    // Keeps only known keys, and `null` from imported files reaches validation.
+    const pick = <Key extends keyof SnapSettings>(key: Key): SnapSettings[Key] => {
+      const value = settings[key];
+      return value === undefined ? current[key] : value;
+    };
+    const next: SnapSettings = {
+      enabled: pick('enabled'),
+      grid: pick('grid'),
+      gridTarget: pick('gridTarget'),
+      objects: pick('objects'),
+      connectionPoints: pick('connectionPoints'),
+      angleStep: pick('angleStep'),
+      tolerance: pick('tolerance'),
+      disableModifier: pick('disableModifier'),
+      guides: pick('guides'),
+    };
+
+    for (const key of ['enabled', 'objects', 'connectionPoints', 'guides'] as const) {
+      if (typeof next[key] !== 'boolean') {
+        throw new ValidationError(`${key} must be a boolean.`);
+      }
+    }
+
+    if (!['auto', 'intersection', 'center'].includes(next.gridTarget)) {
+      throw new ValidationError('gridTarget must be "auto", "intersection" or "center".');
+    }
 
     if (!Number.isFinite(next.tolerance) || next.tolerance < 0 || next.tolerance > 100) {
       throw new ValidationError('Snap tolerance must be between 0 and 100 screen pixels.');
@@ -389,25 +434,25 @@ export class SnappingController {
           ...base,
           point,
           kind: 'corner' as const,
-          priority: SNAP_PRIORITIES.corner as number,
+          priority: BUILT_IN_PRIORITIES.corner,
         })),
         {
           ...base,
           point: local(w / 2, h / 2),
           kind: 'center',
-          priority: SNAP_PRIORITIES.center as number,
+          priority: BUILT_IN_PRIORITIES.center,
         },
         ...[local(w / 2, 0), local(w, h / 2), local(w / 2, h), local(0, h / 2)].map((point) => ({
           ...base,
           point,
           kind: 'midpoint' as const,
-          priority: SNAP_PRIORITIES.midpoint as number,
+          priority: BUILT_IN_PRIORITIES.midpoint,
         })),
       ];
       const definition = this.#dependencies.definitionOf(element.type);
 
       try {
-        for (const anchor of definition?.geometry?.anchors?.(element as never) ?? []) {
+        for (const anchor of definition?.geometry?.anchors?.(element) ?? []) {
           if (anchor.snap === false) {
             continue;
           }
@@ -417,17 +462,17 @@ export class SnappingController {
             point: local(anchor.x, anchor.y),
             kind: 'connection',
             label: anchor.id,
-            priority: SNAP_PRIORITIES.connection as number,
+            priority: BUILT_IN_PRIORITIES.connection,
           });
         }
 
-        for (const target of definition?.snapTargets?.(element as never) ?? []) {
+        for (const target of definition?.snapTargets?.(element) ?? []) {
           points.push({
             ...base,
             point: local(target.point.x, target.point.y),
             kind: target.kind,
             ...(target.label === undefined ? {} : { label: target.label }),
-            priority: SNAP_PRIORITIES[target.kind] ?? (SNAP_PRIORITIES.connection as number),
+            priority: SNAP_PRIORITIES[target.kind] ?? BUILT_IN_PRIORITIES.connection,
           });
         }
       } catch (error) {
@@ -499,7 +544,7 @@ export class SnappingController {
                 kind: 'edge',
                 elementId: target.element.id,
                 order: target.order,
-                priority: SNAP_PRIORITIES.edge as number,
+                priority: BUILT_IN_PRIORITIES.edge,
               });
             }
           }
@@ -558,20 +603,7 @@ export class SnappingController {
 
       if (
         best === undefined ||
-        compareCandidates(
-          {
-            distance,
-            priority: candidate.priority,
-            order: candidate.order ?? -1,
-            id: candidate.elementId ?? '',
-          },
-          {
-            distance: best.distance,
-            priority: best.candidate.priority,
-            order: best.candidate.order ?? -1,
-            id: best.candidate.elementId ?? '',
-          },
-        ) < 0
+        compareCandidates(rankOf(candidate, distance), rankOf(best.candidate, best.distance)) < 0
       ) {
         best = entry;
       }
@@ -601,21 +633,13 @@ export class SnappingController {
     return {
       point: gridSnapPoint(grid, point, target),
       kind,
-      priority: SNAP_PRIORITIES[kind] as number,
+      priority: BUILT_IN_PRIORITIES[kind],
     };
   }
 
   #snapPoint(point: Point, options: SnapQueryOptions = {}): SnapResult {
-    const unchanged: SnapResult = {
-      snapped: false,
-      point,
-      delta: { x: 0, y: 0 },
-      matches: [],
-      guides: [],
-    };
-
     if (!this.api.active(options.modifiers)) {
-      return unchanged;
+      return unsnapped(point);
     }
 
     const context = this.#context(options);
@@ -675,7 +699,7 @@ export class SnappingController {
     }
 
     if (!this.#settingsValue.objects || !this.#allowed('alignment', options)) {
-      return unchanged;
+      return unsnapped(point);
     }
 
     return this.#alignPoint(point, candidates, context);
@@ -701,20 +725,7 @@ export class SnappingController {
         if (
           distance <= context.tolerance + EPSILON &&
           (best === undefined ||
-            compareCandidates(
-              {
-                distance,
-                priority: candidate.priority,
-                order: candidate.order ?? -1,
-                id: candidate.elementId ?? '',
-              },
-              {
-                distance: bestDistance,
-                priority: best.priority,
-                order: best.order ?? -1,
-                id: best.elementId ?? '',
-              },
-            ) < 0)
+            compareCandidates(rankOf(candidate, distance), rankOf(best, bestDistance)) < 0)
         ) {
           best = candidate;
           bestDistance = distance;
@@ -727,13 +738,7 @@ export class SnappingController {
     const y = axis('y');
 
     if (x === undefined && y === undefined) {
-      return {
-        snapped: false,
-        point,
-        delta: { x: 0, y: 0 },
-        matches: [],
-        guides: [],
-      };
+      return unsnapped(point);
     }
 
     const result = {
@@ -777,16 +782,9 @@ export class SnappingController {
       x: (box.minX + box.maxX) / 2,
       y: (box.minY + box.maxY) / 2,
     };
-    const unchanged: SnapResult = {
-      snapped: false,
-      point: center,
-      delta: { x: 0, y: 0 },
-      matches: [],
-      guides: [],
-    };
 
     if (!this.api.active(options.modifiers)) {
-      return unchanged;
+      return unsnapped(center);
     }
 
     const context = this.#context({
@@ -817,7 +815,7 @@ export class SnappingController {
     }
 
     if (!this.#settingsValue.objects) {
-      return unchanged;
+      return unsnapped(center);
     }
 
     return this.#alignBox(box, context);
@@ -887,13 +885,7 @@ export class SnappingController {
     const y = solve('y');
 
     if (x === undefined && y === undefined) {
-      return {
-        snapped: false,
-        point: center,
-        delta: { x: 0, y: 0 },
-        matches: [],
-        guides: [],
-      };
+      return unsnapped(center);
     }
 
     const delta = { x: x?.delta ?? 0, y: y?.delta ?? 0 };
@@ -961,7 +953,7 @@ export class SnappingController {
       return;
     }
 
-    const data = { guides: guides.map((guide) => ({ ...guide })) } as never;
+    const data = { guides: guides.map(guideData) };
 
     if (existing === undefined) {
       overlays.add({

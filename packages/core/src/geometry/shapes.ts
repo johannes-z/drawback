@@ -9,7 +9,7 @@ export function distance(left: Point, right: Point): number {
   return Math.hypot(left.x - right.x, left.y - right.y);
 }
 
-function clamp(value: number, min: number, max: number): number {
+export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
@@ -188,7 +188,7 @@ function roundedRectPoints(
     ];
   }
 
-  const steps = clamp(2, 32, Math.ceil(radius / Math.max(tolerance, 0.1)));
+  const steps = clamp(Math.ceil(radius / Math.max(tolerance, 0.1)), 2, 32);
   const corners = [
     { x: right - radius, y: top + radius, start: -Math.PI / 2 },
     { x: right - radius, y: bottom - radius, start: 0 },
@@ -217,9 +217,9 @@ function ellipsePoints(
 ): Point[] {
   const radius = Math.max(Math.abs(shape.rx), Math.abs(shape.ry));
   const steps = clamp(
+    Math.ceil(Math.PI * 2 * Math.sqrt(radius / Math.max(tolerance, 0.25))),
     16,
     512,
-    Math.ceil(Math.PI * 2 * Math.sqrt(radius / Math.max(tolerance, 0.25))),
   );
   const points: Point[] = [];
 
@@ -327,12 +327,10 @@ export function shapeBounds(
   matrix?: Matrix2D,
   tolerance = DEFAULT_CURVE_TOLERANCE,
 ): Box {
-  const transform = matrix;
-
-  if (shape.kind === 'ellipse' && transform !== undefined) {
-    const center = applyMatrix(transform, { x: shape.cx, y: shape.cy });
-    const radiusX = Math.hypot(transform.a * shape.rx, transform.c * shape.ry);
-    const radiusY = Math.hypot(transform.b * shape.rx, transform.d * shape.ry);
+  if (shape.kind === 'ellipse' && matrix !== undefined) {
+    const center = applyMatrix(matrix, { x: shape.cx, y: shape.cy });
+    const radiusX = Math.hypot(matrix.a * shape.rx, matrix.c * shape.ry);
+    const radiusY = Math.hypot(matrix.b * shape.rx, matrix.d * shape.ry);
     return {
       minX: center.x - radiusX,
       minY: center.y - radiusY,
@@ -341,7 +339,7 @@ export function shapeBounds(
     };
   }
 
-  if (transform === undefined) {
+  if (matrix === undefined) {
     if (shape.kind === 'ellipse') {
       const radiusX = Math.abs(shape.rx);
       const radiusY = Math.abs(shape.ry);
@@ -374,7 +372,7 @@ export function shapeBounds(
   }
 
   const subpaths = shapeSubpaths(shape, tolerance);
-  return pointsBounds(transform === undefined ? subpaths : transformedPoints(subpaths, transform));
+  return pointsBounds(matrix === undefined ? subpaths : transformedPoints(subpaths, matrix));
 }
 
 function pointInPolygon(point: Point, points: readonly Point[]): boolean {
@@ -506,10 +504,6 @@ export function containsPoint(shape: Shape, point: Point): boolean {
   }
 }
 
-function pointSegmentDistance(point: Point, start: Point, end: Point): number {
-  return pointLineDistance(point, start, end);
-}
-
 function distanceToEllipse(
   point: Point,
   shape: Extract<Shape, { readonly kind: 'ellipse' }>,
@@ -520,7 +514,7 @@ function distanceToEllipse(
   if (rx === 0 || ry === 0) {
     const start = rx === 0 ? { x: shape.cx, y: shape.cy - ry } : { x: shape.cx - rx, y: shape.cy };
     const end = rx === 0 ? { x: shape.cx, y: shape.cy + ry } : { x: shape.cx + rx, y: shape.cy };
-    return pointSegmentDistance(point, start, end);
+    return pointLineDistance(point, start, end);
   }
 
   let minimum = Number.POSITIVE_INFINITY;
@@ -582,7 +576,7 @@ export function distanceToOutline(
       const end = subpath.points[index + 1];
 
       if (start !== undefined && end !== undefined) {
-        minimum = Math.min(minimum, pointSegmentDistance(point, start, end));
+        minimum = Math.min(minimum, pointLineDistance(point, start, end));
       }
     }
 
@@ -591,7 +585,7 @@ export function distanceToOutline(
       const end = subpath.points.at(-1);
 
       if (start !== undefined && end !== undefined && !samePoint(start, end)) {
-        minimum = Math.min(minimum, pointSegmentDistance(point, end, start));
+        minimum = Math.min(minimum, pointLineDistance(point, end, start));
       }
     }
   }
@@ -610,19 +604,19 @@ function segmentsIntersect(a: Point, b: Point, c: Point, d: Point): boolean {
   const fourth = orientation(c, d, b);
   const epsilon = 1e-10;
 
-  if (Math.abs(first) <= epsilon && pointSegmentDistance(c, a, b) <= epsilon) {
+  if (Math.abs(first) <= epsilon && pointLineDistance(c, a, b) <= epsilon) {
     return true;
   }
 
-  if (Math.abs(second) <= epsilon && pointSegmentDistance(d, a, b) <= epsilon) {
+  if (Math.abs(second) <= epsilon && pointLineDistance(d, a, b) <= epsilon) {
     return true;
   }
 
-  if (Math.abs(third) <= epsilon && pointSegmentDistance(a, c, d) <= epsilon) {
+  if (Math.abs(third) <= epsilon && pointLineDistance(a, c, d) <= epsilon) {
     return true;
   }
 
-  if (Math.abs(fourth) <= epsilon && pointSegmentDistance(b, c, d) <= epsilon) {
+  if (Math.abs(fourth) <= epsilon && pointLineDistance(b, c, d) <= epsilon) {
     return true;
   }
 

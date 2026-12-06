@@ -1,7 +1,8 @@
 import type { AnyEditor } from '../editor.js';
-import { ValidationError } from '../errors.js';
+import { toError, ValidationError } from '../errors.js';
 import type { EditingHost, EditorSlice } from '../editing-host.js';
 import type { TransactionOptions } from '../editor.js';
+import type { AssetBlob } from '../assets/assets.js';
 import { boxUnion } from '../geometry/boxes.js';
 import type { Box, Point } from '../geometry/types.js';
 import type { ElementDefinition } from '../model/elements.js';
@@ -13,7 +14,6 @@ import type {
   DocumentRecord,
   ElementRecord,
   GroupRecord,
-  JsonValue,
   LayerRecord,
 } from '../model/types.js';
 import {
@@ -91,7 +91,7 @@ export interface SystemClipboardBridge {
   read(): Promise<
     | { readonly payload: ClipboardPayload; readonly fallback?: string }
     | { readonly text: string }
-    | { readonly files: readonly unknown[] }
+    | { readonly files: readonly AssetBlob[] }
     | undefined
   >;
 }
@@ -137,6 +137,11 @@ export interface ClipboardApi {
   instanceId(): string;
 }
 
+interface ClipboardDependencies {
+  readonly definitionOf: (type: string) => ElementDefinition | undefined;
+  readonly normalize: (record: unknown) => DocumentRecord;
+}
+
 const IMAGE_URL = /^https?:\/\/\S+\.(?:png|jpe?g|gif|webp|avif|svg|bmp)(?:[?#]\S*)?$/i;
 const CASCADE = 10;
 
@@ -153,18 +158,9 @@ export class ClipboardController {
   #cascade: { key: string; count: number } | undefined;
 
   readonly #host: EditingHost<HostEditor, ExtensionEditor>;
-  readonly #dependencies: {
-    readonly definitionOf: (type: string) => ElementDefinition | undefined;
-    readonly normalize: (record: unknown) => DocumentRecord;
-  };
+  readonly #dependencies: ClipboardDependencies;
 
-  constructor(
-    host: EditingHost<HostEditor, ExtensionEditor>,
-    dependencies: {
-      readonly definitionOf: (type: string) => ElementDefinition | undefined;
-      readonly normalize: (record: unknown) => DocumentRecord;
-    },
-  ) {
+  constructor(host: EditingHost<HostEditor, ExtensionEditor>, dependencies: ClipboardDependencies) {
     this.#host = host;
     this.#dependencies = dependencies;
     this.api = {
@@ -284,7 +280,7 @@ export class ClipboardController {
     const included = new Set(elements.map((element) => element.id as string));
     const copied = elements.map((element) => this.#withoutExternalBindings(element, included));
     const groups = this.#includedGroups(copied);
-    const assetIds = new Set<string>();
+    const assetIds = new Set<AssetId>();
 
     for (const element of copied) {
       for (const assetId of editor.assets.assetsOf(element)) {
@@ -293,7 +289,7 @@ export class ClipboardController {
     }
 
     const assets = [...assetIds]
-      .map((id) => editor.assets.get(id as never))
+      .map((id) => editor.assets.get(id))
       .filter((asset): asset is AssetRecord => asset !== undefined);
     const layerIds = [...new Set(copied.map((element) => element.layerId))];
     let bounds: Box | undefined;
@@ -339,7 +335,7 @@ export class ClipboardController {
     }
 
     try {
-      const bindings = connector.endpoints(element as never);
+      const bindings = connector.endpoints(element);
       const keep = (binding: (typeof bindings)['start']) =>
         binding !== null && included.has(binding.elementId) ? binding : null;
       const start = keep(bindings.start);
@@ -351,7 +347,7 @@ export class ClipboardController {
 
       return {
         ...element,
-        ...connector.withBindings(element as never, { start, end }),
+        ...connector.withBindings(element, { start, end }),
       } as ElementRecord;
     } catch (error) {
       this.#host.report(error, `clipboard bindings:${element.type}`);
@@ -476,6 +472,7 @@ export class ClipboardController {
         offset,
         sameDocument,
         label: 'Paste',
+        report: (error, context) => this.#host.report(error, context),
         ...(above === undefined ? {} : { above, parentFor: () => parent }),
         ...(options.transaction === undefined ? {} : { transaction: options.transaction }),
         ...(beforeCommit === undefined
@@ -531,7 +528,6 @@ export class ClipboardController {
   }
 
   #pasteOffset(payload: ClipboardPayload, options: PasteOptions): Point {
-    const editor = this.#host.editor;
     const center = {
       x: (payload.bounds.minX + payload.bounds.maxX) / 2,
       y: (payload.bounds.minY + payload.bounds.maxY) / 2,
@@ -549,13 +545,19 @@ export class ClipboardController {
       return { x: CASCADE * count, y: CASCADE * count };
     }
 
-    const pointer = editor.input.pointer()?.world;
-    const visible = editor.viewport.visibleBounds();
-    const target = pointer ?? {
-      x: (visible.minX + visible.maxX) / 2,
-      y: (visible.minY + visible.maxY) / 2,
-    };
+    const target = this.#pointerOrViewportCenter();
     return { x: target.x - center.x, y: target.y - center.y };
+  }
+
+  #pointerOrViewportCenter(): Point {
+    const editor = this.#host.editor;
+    const visible = editor.viewport.visibleBounds();
+    return (
+      editor.input.pointer()?.world ?? {
+        x: (visible.minX + visible.maxX) / 2,
+        y: (visible.minY + visible.maxY) / 2,
+      }
+    );
   }
 
   async #pasteText(text: string, options: PasteOptions = {}): Promise<PasteTextResult> {
@@ -586,12 +588,7 @@ export class ClipboardController {
       };
     }
 
-    const visible = editor.viewport.visibleBounds();
-    const at = options.at ??
-      editor.input.pointer()?.world ?? {
-        x: (visible.minX + visible.maxX) / 2,
-        y: (visible.minY + visible.maxY) / 2,
-      };
+    const at = options.at ?? this.#pointerOrViewportCenter();
 
     if (IMAGE_URL.test(trimmed)) {
       const elementId = await editor.images.insert({
@@ -619,7 +616,7 @@ export class ClipboardController {
       elementIds: [id],
       source: options.source ?? 'system',
     });
-    return { kind: 'text', elementId: asElementId(id) };
+    return { kind: 'text', elementId: id };
   }
 
   /** Pastes Excalidraw's clipboard JSON like our own payload; embedded images are uploaded. */
@@ -669,7 +666,7 @@ export class ClipboardController {
   #fallback(operation: ClipboardFallbackEvent['operation'], error: unknown): void {
     this.#host.emit('clipboard.fallback', {
       operation,
-      reason: error instanceof Error ? error.message : String(error),
+      reason: toError(error).message,
     });
   }
 
@@ -700,50 +697,51 @@ export class ClipboardController {
   }
 
   async #pasteFromSystem(options: PasteOptions = {}): Promise<PasteResult | PasteTextResult> {
-    if (this.#bridge !== undefined) {
+    let data: Awaited<ReturnType<SystemClipboardBridge['read']>>;
+
+    // Only reading falls back to the internal buffer: a failing paste must not paste something else.
+    if (this.#bridge === undefined) {
+      this.#fallback('paste', new Error('No system clipboard is available.'));
+    } else {
       try {
-        const data = await this.#bridge.read();
-
-        if (data !== undefined && 'payload' in data) {
-          if (data.fallback !== undefined) {
-            this.#fallback('paste', new Error(data.fallback));
-          }
-
-          return this.#paste(data.payload, {
-            ...options,
-            source: data.fallback === undefined ? 'system' : 'internal',
-          });
-        }
-
-        if (data !== undefined && 'text' in data) {
-          return this.#pasteText(data.text, { ...options, source: 'system' });
-        }
-
-        if (data !== undefined && 'files' in data && data.files.length > 0) {
-          const editor = this.#host.editor;
-          const ids: ElementId[] = [];
-
-          for (const file of data.files) {
-            ids.push(
-              await editor.images.insert({
-                file: file as never,
-                source: 'paste',
-              }),
-            );
-          }
-
-          editor.selection.set(ids);
-          return { elementIds: ids, skipped: [], createdAssets: [] };
-        }
+        data = await this.#bridge.read();
       } catch (error) {
         this.#fallback('paste', error);
       }
-    } else {
-      this.#fallback('paste', new Error('No system clipboard is available.'));
+    }
+
+    if (data !== undefined && 'payload' in data) {
+      if (data.fallback !== undefined) {
+        this.#fallback('paste', new Error(data.fallback));
+      }
+
+      return this.#paste(data.payload, {
+        ...options,
+        source: data.fallback === undefined ? 'system' : 'internal',
+      });
+    }
+
+    if (data !== undefined && 'text' in data) {
+      return this.#pasteText(data.text, { ...options, source: 'system' });
+    }
+
+    if (data !== undefined && 'files' in data && data.files.length > 0) {
+      const editor = this.#host.editor;
+      const ids: ElementId[] = [];
+
+      for (const file of data.files) {
+        ids.push(
+          await editor.images.insert({
+            file,
+            source: 'paste',
+          }),
+        );
+      }
+
+      editor.selection.set(ids);
+      return { elementIds: ids, skipped: [], createdAssets: [] };
     }
 
     return this.#paste(undefined, { ...options, source: 'internal' });
   }
 }
-
-export type { ClipboardPayload, JsonValue };

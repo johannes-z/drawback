@@ -8,9 +8,9 @@ import {
   type ClipboardFallbackEvent,
   type ElementId,
   type ElementRecord,
-  type GroupId,
+  type LayerId,
 } from '../src/index.js';
-import { idGenerator, setupEditor } from './helpers.js';
+import { baseLayer, defined, idGenerator, setupEditor } from './helpers.js';
 
 function rect(editor: AnyEditor, x: number, y: number, extra: object = {}): ElementId {
   return editor.elements.create({ type: 'core.rectangle', x, y, w: 40, h: 40, ...extra });
@@ -45,13 +45,13 @@ describe('clipboard', () => {
     const ids = new Set(all(editor).map((element) => element.id));
     expect(ids.size).toBe(3);
     expect(first.elementIds[0]).not.toBe(a);
-    expect(editor.elements.get(first.elementIds[0]!)).toMatchObject({ x: 10, y: 10 });
-    expect(editor.elements.get(second.elementIds[0]!)).toMatchObject({ x: 20, y: 20 });
+    expect(editor.elements.get(defined(first.elementIds[0]))).toMatchObject({ x: 10, y: 10 });
+    expect(editor.elements.get(defined(second.elementIds[0]))).toMatchObject({ x: 20, y: 20 });
     expect(editor.selection.get()).toEqual(second.elementIds);
     expect(editor.history.entries().at(-1)?.label).toBe('Paste');
 
     const at = editor.clipboard.paste(undefined, { at: { x: 500, y: 500 } });
-    expect(editor.elements.get(at.elementIds[0]!)).toMatchObject({ x: 480, y: 480 });
+    expect(editor.elements.get(defined(at.elementIds[0]))).toMatchObject({ x: 480, y: 480 });
   });
 
   test('groups are recreated and partial selections expand to whole groups', () => {
@@ -61,11 +61,11 @@ describe('clipboard', () => {
     const outer = editor.groups.group([a, b]);
     const result = editor.clipboard.paste(editor.clipboard.serialize([a]));
     expect(result.elementIds).toHaveLength(2);
-    const pasted = result.elementIds.map((id) => editor.elements.get(id)!);
+    const pasted = result.elementIds.map((id) => defined(editor.elements.get(id)));
     const groupIds = new Set(pasted.map((element) => element.groupId));
     expect(groupIds.size).toBe(1);
-    expect([...groupIds][0]).not.toBe(outer as GroupId);
-    expect(editor.groups.get([...groupIds][0]!)).toBeDefined();
+    expect([...groupIds][0]).not.toBe(outer);
+    expect(editor.groups.get(defined([...groupIds][0]))).toBeDefined();
   });
 
   test('connectors keep internal bindings and drop external ones', () => {
@@ -89,19 +89,20 @@ describe('clipboard', () => {
     editor.bindings.bind(arrow, 'end', { elementId: b, mode: 'element', gap: 4 });
 
     const internal = editor.clipboard.paste(editor.clipboard.serialize([a, b, arrow]));
-    const copies = internal.elementIds.map((id) => editor.elements.get(id)!);
-    const copiedArrow = copies.find((element) => element.type === 'core.arrow')!;
-    const props = copiedArrow.props as { start: { binding: { elementId: string } | null } };
-    expect(internal.elementIds).toContain(props.start.binding?.elementId as ElementId);
+    const copies = internal.elementIds.map((id) => defined(editor.elements.get(id)));
+    const copiedArrow = defined(copies.find((element) => element.type === 'core.arrow'));
+    const props = copiedArrow.props as { start: { binding: { elementId: ElementId } | null } };
+    expect(internal.elementIds).toContain(defined(props.start.binding).elementId);
 
-    const before = linearWorldPoints(editor.elements.get(arrow)!);
+    const before = linearWorldPoints(defined(editor.elements.get(arrow)));
     const external = editor.clipboard.paste(editor.clipboard.serialize([arrow]), {
       at: { x: 120, y: 20 },
     });
-    const lone = editor.elements.get(external.elementIds[0]!)!;
+    const lone = defined(editor.elements.get(defined(external.elementIds[0])));
     expect((lone.props as { end: { binding: unknown } }).end.binding).toBeNull();
     const after = linearWorldPoints(lone);
-    expect(after.at(-1)!.x - after[0]!.x).toBeCloseTo(before.at(-1)!.x - before[0]!.x);
+    const span = (points: typeof before) => defined(points.at(-1)).x - defined(points[0]).x;
+    expect(span(after)).toBeCloseTo(span(before));
   });
 
   test('assets are reused by id or source instead of duplicated', () => {
@@ -119,7 +120,7 @@ describe('clipboard', () => {
       w: 10,
       h: 10,
       props: { assetId, naturalWidth: 10, naturalHeight: 10 },
-    } as never);
+    });
     const payload = source.clipboard.serialize([image]);
     expect(payload.assets).toHaveLength(1);
 
@@ -129,9 +130,10 @@ describe('clipboard', () => {
     const pasted = target.clipboard.paste(payload);
     target.clipboard.paste(payload);
     expect(target.assets.list()).toHaveLength(1);
-    expect((target.elements.get(pasted.elementIds[0]!)!.props as { assetId: string }).assetId).toBe(
-      assetId,
-    );
+    expect(
+      (defined(target.elements.get(defined(pasted.elementIds[0]))).props as { assetId: string })
+        .assetId,
+    ).toBe(assetId);
 
     const other = target.assets.register({ src: 'https://cdn.example.com/a.png' });
     expect(other).not.toBe(assetId);
@@ -142,21 +144,21 @@ describe('clipboard', () => {
     const notes = editor.layers.create({ name: 'Notes' });
     const id = rect(editor, 0, 0, { layerId: notes });
     const same = editor.clipboard.paste(editor.clipboard.serialize([id]));
-    expect(editor.elements.get(same.elementIds[0]!)?.layerId).toBe(notes);
+    expect(editor.elements.get(defined(same.elementIds[0]))?.layerId).toBe(notes);
 
     const { editor: other } = setupEditor({ idGenerator: idGenerator('other') });
     const pasted = other.clipboard.paste(editor.clipboard.serialize([id]));
-    expect(other.elements.get(pasted.elementIds[0]!)?.layerId).toBe(other.layers.active());
+    expect(other.elements.get(defined(pasted.elementIds[0]))?.layerId).toBe(other.layers.active());
 
     const forced = editor.clipboard.paste(editor.clipboard.serialize([id]), {
-      layerId: editor.layers.list()[0]!.id,
+      layerId: baseLayer(editor),
     });
-    expect(editor.elements.get(forced.elementIds[0]!)?.layerId).toBe(editor.layers.list()[0]!.id);
+    expect(editor.elements.get(defined(forced.elementIds[0]))?.layerId).toBe(baseLayer(editor));
   });
 
   test('a copied layer pastes as new layers with its nested layers and elements', () => {
     const { editor } = setupEditor();
-    const base = editor.layers.list()[0]!.id;
+    const base = baseLayer(editor);
     const top = editor.layers.create({ name: 'Top' });
     const map = editor.layers.create({ name: 'Map', after: base });
     const fog = editor.layers.create({ name: 'Fog', parentId: map, hidden: true });
@@ -169,19 +171,20 @@ describe('clipboard', () => {
     expect(payload.elements).toHaveLength(2);
 
     const result = editor.clipboard.paste(undefined, { layerId: map });
-    const [newMap, newFog] = result.layerIds ?? [];
-    expect(editor.layers.get(newMap!)).toMatchObject({ name: 'Map' });
-    expect(editor.layers.get(newMap!)?.parentId).toBeUndefined();
-    expect(editor.layers.get(newFog!)).toMatchObject({
+    const newMap = defined(result.layerIds?.[0]);
+    const newFog = defined(result.layerIds?.[1]);
+    expect(editor.layers.get(newMap)).toMatchObject({ name: 'Map' });
+    expect(editor.layers.get(newMap)?.parentId).toBeUndefined();
+    expect(editor.layers.get(newFog)).toMatchObject({
       name: 'Fog',
       parentId: newMap,
       hidden: true,
     });
     // Directly above the copied layer, below the one that was above it.
-    const order = (id: string) => editor.layers.get(id as never)!.order;
-    expect(order(newMap!) > order(map)).toBe(true);
-    expect(order(newMap!) < order(top)).toBe(true);
-    const pasted = result.elementIds.map((id) => editor.elements.get(id)!);
+    const order = (id: LayerId) => defined(editor.layers.get(id)).order;
+    expect(order(newMap) > order(map)).toBe(true);
+    expect(order(newMap) < order(top)).toBe(true);
+    const pasted = result.elementIds.map((id) => defined(editor.elements.get(id)));
     expect(pasted.map((element) => `${element.layerId}@${element.x},${element.y}`)).toEqual([
       `${newMap}@10,20`,
       `${newFog}@30,40`,
@@ -199,11 +202,12 @@ describe('clipboard', () => {
     expect(all(editor)).toHaveLength(0);
 
     const result = editor.clipboard.paste();
-    expect(editor.layers.get(result.layerIds![0]!)?.name).toBe('Map');
-    expect(all(editor).map((element) => element.layerId as string)).toEqual([result.layerIds![0]!]);
+    const pastedLayer = defined(result.layerIds?.[0]);
+    expect(editor.layers.get(pastedLayer)?.name).toBe('Map');
+    expect(all(editor).map((element) => element.layerId)).toEqual([pastedLayer]);
 
-    editor.clipboard.cutLayer(result.layerIds![0]!);
-    const last = editor.layers.list()[0]!.id;
+    editor.clipboard.cutLayer(pastedLayer);
+    const last = baseLayer(editor);
     expect(() => editor.clipboard.cutLayer(last)).toThrow();
     expect(editor.clipboard.current()?.copiedLayers?.[0]?.name).toBe('Map');
   });
@@ -211,7 +215,7 @@ describe('clipboard', () => {
   test('permissions, hooks and cut', () => {
     const { editor } = setupEditor();
     const a = rect(editor, 0, 0);
-    const locked = rect(editor, 100, 0, { locked: true });
+    rect(editor, 100, 0, { locked: true });
     const payload = editor.clipboard.serialize([a]);
     editor.modes.set('view');
     const count = all(editor).length;
@@ -232,7 +236,6 @@ describe('clipboard', () => {
     expect(result.deleted).toEqual([gone]);
     expect(result.kept).toEqual([keep]);
     expect(cut.elements.get(gone)).toBeUndefined();
-    expect(locked).toBeDefined();
   });
 
   test('custom element hooks sanitize copies and adjust pastes', () => {
@@ -259,7 +262,7 @@ describe('clipboard', () => {
     const payload = editor.clipboard.serialize([visible, hidden]);
     expect(payload.elements.map((element) => element.id)).toEqual([visible]);
     const pasted = editor.clipboard.paste(payload);
-    expect(editor.elements.get(pasted.elementIds[0]!)?.name).toBe('pasted');
+    expect(editor.elements.get(defined(pasted.elementIds[0]))?.name).toBe('pasted');
   });
 
   test('plain text paste and payload validation', async () => {
@@ -268,7 +271,7 @@ describe('clipboard', () => {
       at: { x: 100, y: 100 },
     });
     expect(result.kind).toBe('text');
-    const text = editor.elements.query({ type: 'core.text' })[0]!;
+    const text = defined(editor.elements.query({ type: 'core.text' })[0]);
     expect((text.props as { text: string }).text).toBe('Hello from the clipboard');
 
     const id = rect(editor, 0, 0);
@@ -313,5 +316,27 @@ describe('clipboard', () => {
     expect(fallbacks.at(-1)).toEqual({ operation: 'copy', reason: 'denied' });
     const text = await editor.clipboard.pasteFromSystem();
     expect('kind' in text ? text.kind : '').toBe('text');
+  });
+
+  test('a system payload that fails to paste rejects instead of pasting the internal buffer', async () => {
+    const { editor } = setupEditor();
+    const fallbacks: ClipboardFallbackEvent[] = [];
+    editor.events.on('clipboard.fallback', (event) => fallbacks.push(event));
+    editor.selection.set([rect(editor, 0, 0)]);
+    editor.clipboard.copy();
+    editor.clipboard.setSystemBridge({
+      write: async () => undefined,
+      read: async () => ({
+        payload: {
+          format: 'drawback/clipboard',
+          formatVersion: 1,
+          elements: [{ kind: 'element', id: 'x', type: 'core.rectangle' }],
+        } as never,
+      }),
+    });
+    const before = editor.elements.query().length;
+    await expect(editor.clipboard.pasteFromSystem()).rejects.toThrow(ValidationError);
+    expect(editor.elements.query()).toHaveLength(before);
+    expect(fallbacks).toEqual([]);
   });
 });

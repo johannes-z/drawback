@@ -13,6 +13,7 @@ import {
   intersectsBox,
   multiplyMatrix,
   shapeBounds,
+  shapeSubpaths,
 } from '../src/geometry/index.js';
 import { asElementId, asLayerId, asOrderKey } from '../src/index.js';
 import type { ElementRecord } from '../src/model/types.js';
@@ -196,5 +197,22 @@ describe('geometry', () => {
       maxX: 7,
       maxY: 8,
     });
+  });
+});
+
+describe('shapeSubpaths', () => {
+  test('small curves keep their minimum number of steps', () => {
+    const ellipse = shapeSubpaths({ kind: 'ellipse', cx: 0, cy: 0, rx: 1, ry: 1 });
+    const corners = shapeSubpaths({
+      kind: 'rect',
+      x: 0,
+      y: 0,
+      width: 10,
+      height: 10,
+      cornerRadius: 0.1,
+    });
+    // Sixteen steps plus the closing point; two steps (three points) per rounded corner.
+    expect(ellipse[0]?.points.length).toBe(17);
+    expect(corners[0]?.points.length).toBe(13);
   });
 });
