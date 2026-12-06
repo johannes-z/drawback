@@ -2,6 +2,16 @@
 
 The Playwright driver in `apps/bench` starts the Bun playground if needed, uses headless Chromium at 1440x900/DPR 1, and writes a timestamped JSON result under `bench-results/`. CI uploads this directory as a non-gating artifact. Results are a development-machine baseline, not a cross-machine performance guarantee.
 
+## Regression checks
+
+Three layers, from cheapest and strictest to slowest and loosest:
+
+- **Work counts** (`packages/core/test/work-scaling.test.ts`, part of `bun run test`): editing, undo/redo and remote changes must compute geometry and validate props for the same number of elements in a 500- and a 5,000-element document. Counts are deterministic, so this fails pull requests without timing noise.
+- **Bundle budgets** (`bun run size`, part of `bun run check`): brotli size of each package's `dist/*.mjs`. Raise a budget in the change that explains the growth. Every push to `main` also records the sizes on the `bench-data` branch, and the [pages workflow](../.github/workflows/pages.yml) publishes the history chart at <https://johannes-z.github.io/drawback/bench/>.
+- **Timing comparison** (`bun run bench:interaction -- old .`, `bun run bench:workload -- old .`, for example against a `git worktree` of the latest release): the checkouts run alternately on the same machine, so its speed cancels out, and the script reports medians with their median absolute deviation. A metric regresses when the last checkout's median is more than `--threshold` percent (default 10) worse and an exact one-sided Mann-Whitney test gives p < 0.05; the script then exits with 1. Use at least 4 runs per checkout: with 3 the test can never reach significance.
+
+The tables below are dated records and were taken with the earlier "fastest run" method.
+
 The scenes are deterministic and seeded. `applyChanges1kAt50k` loads a 50k-element scene before starting its timer, then includes JSON parsing and application of 1,000 geometry patches. Pan timings include one animation-frame wait per step. `mountDispose100` cycles one view through 100 mount/dispose pairs and verifies exactly one canvas root remains afterward; it is a DOM lifecycle check, not a JavaScript heap measurement.
 
 ## Recorded baseline
