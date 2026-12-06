@@ -60,7 +60,7 @@ export {
 } from './features/controls/controls.js';
 export { PropertiesPanel } from './features/properties/properties.js';
 export { CanvasPropertiesPanel } from './features/main-menu/canvas-properties.js';
-export { LinkDialog, LinkEditor } from './features/links/links.js';
+export { LinkEditor } from './features/links/links.js';
 export {
   CANVAS_PROPERTIES_COMMAND,
   COPY_AS_PNG_COMMAND,

@@ -159,10 +159,10 @@ export interface ElementQuery {
   readonly type?: string;
   readonly layerId?: LayerId;
   readonly includeHidden?: boolean;
-  /**
-   * @deprecated Has no effect: `query` is a raw data API and always includes elements hidden by
-   * `core.view` (ADR 0004). Use `inRenderOrder` for permission-filtered results.
-   */
+}
+
+export interface RenderOrderQuery extends ElementQuery {
+  /** Also returns elements hidden from the actor by `core.view` (ADR 0004). */
   readonly includeRestricted?: boolean;
 }
 
@@ -212,7 +212,7 @@ export interface ElementApi<Definitions extends readonly ElementDefinition[]> {
   geometryFor(element: ElementRecord): ElementGeometryResult;
   boundsFor(element: ElementRecord, kind?: BoundsKind): Box;
   query(filter?: ElementQuery): readonly ElementRecord[];
-  inRenderOrder(filter?: ElementQuery): readonly ElementRecord[];
+  inRenderOrder(filter?: RenderOrderQuery): readonly ElementRecord[];
   bounds(id: ElementId, kind?: BoundsKind): Box | undefined;
   contentBounds(options?: ContentBoundsOptions): Box | undefined;
   geometry(id: ElementId): ElementGeometryResult | undefined;
@@ -278,7 +278,6 @@ export interface DocumentApi {
   /** Snapshot for persistence; throws `PendingAssetsError` while uploads are pending (see `pendingAssets`). */
   serialize(options?: { readonly pendingAssets?: 'error' | 'omit' | 'keep' }): DocumentSnapshot;
   load(snapshot: unknown, options?: LoadOptions): void;
-  migrate(snapshot: unknown): DocumentSnapshot;
   get(kind: RecordKind, id: string): DocumentRecord | undefined;
   query(filter?: DocumentQuery): readonly DocumentRecord[];
   /** Shared canvas background color from the settings record, if set. */

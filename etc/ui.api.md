@@ -793,9 +793,6 @@ export interface LayerTreeSourceNode {
 // @public
 export const LINK_COMMAND = "ui.link.edit";
 
-// @public @deprecated (undocumented)
-export const LinkDialog: typeof LinkEditor;
-
 // @public
 export function LinkEditor(): ReactNode;
 

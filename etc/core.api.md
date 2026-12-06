@@ -1557,8 +1557,6 @@ export interface DocumentApi {
     // (undocumented)
     load(snapshot: unknown, options?: LoadOptions): void;
     // (undocumented)
-    migrate(snapshot: unknown): DocumentSnapshot;
-    // (undocumented)
     onChange(listener: (changeSet: ChangeSet) => void): () => void;
     // (undocumented)
     query(filter?: DocumentQuery): readonly DocumentRecord[];
@@ -1621,9 +1619,6 @@ export interface DocumentLoadEvent {
     // (undocumented)
     readonly snapshot: DocumentSnapshot;
 }
-
-// @public (undocumented)
-export type DocumentMigration = (file: JsonObject) => JsonObject;
 
 // @public (undocumented)
 export interface DocumentQuery {
@@ -2004,7 +1999,7 @@ export interface ElementApi<Definitions extends readonly ElementDefinition[]> {
     // (undocumented)
     hitTest(point: Point, options?: HitTestOptions): readonly ElementId[];
     // (undocumented)
-    inRenderOrder(filter?: ElementQuery): readonly ElementRecord[];
+    inRenderOrder(filter?: RenderOrderQuery): readonly ElementRecord[];
     // (undocumented)
     intersecting(box: Box, options?: IntersectingOptions): readonly ElementRecord[];
     // (undocumented)
@@ -2148,8 +2143,6 @@ export interface ElementDefinition<Type extends string = string, Schema extends 
     // (undocumented)
     readonly label?: ElementLabelHooks<ElementRecord<Type, JsonSchemaOutput<Schema>>>;
     // (undocumented)
-    readonly migrations?: Readonly<Record<number, (props: unknown) => unknown>>;
-    // (undocumented)
     readonly schema: Schema;
     snapTargets?(element: ElementRecord<Type, JsonSchemaOutput<Schema>>): readonly {
         readonly point: Point;
@@ -2264,8 +2257,6 @@ export type ElementProps<Type extends string> = Type extends keyof ElementTypes 
 export interface ElementQuery {
     // (undocumented)
     readonly includeHidden?: boolean;
-    // @deprecated (undocumented)
-    readonly includeRestricted?: boolean;
     // (undocumented)
     readonly layerId?: LayerId;
     // (undocumented)
@@ -3567,8 +3558,6 @@ export interface IoApi {
     parse(input: unknown): DocumentFile;
     // (undocumented)
     parseBundle(input: unknown): DocumentBundle;
-    // (undocumented)
-    registerDocumentMigration(fromVersion: number, migrate: DocumentMigration): () => void;
     // (undocumented)
     stringify(file: DocumentFile | DocumentBundle, options?: {
         readonly space?: number;
@@ -5001,6 +4990,11 @@ export interface RemotePreviewOptions {
     readonly interpolationDuration: number;
     // (undocumented)
     readonly timeout: number;
+}
+
+// @public (undocumented)
+export interface RenderOrderQuery extends ElementQuery {
+    readonly includeRestricted?: boolean;
 }
 
 // @public (undocumented)

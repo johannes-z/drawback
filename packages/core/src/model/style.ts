@@ -105,15 +105,6 @@ export const TEXT_STYLE_KEYS: readonly StyleKey[] = Object.freeze([
   'lineHeight',
 ]);
 
-/** Keys honored by elements that do not declare `style` (the legacy default). */
-export const LEGACY_STYLE_KEYS: readonly StyleKey[] = Object.freeze([
-  'strokeColor',
-  'strokeWidth',
-  'strokeStyle',
-  'fillColor',
-  'fillStyle',
-]);
-
 export const BUILTIN_ARROWHEADS: readonly BuiltinArrowhead[] = Object.freeze([
   'none',
   'arrow',

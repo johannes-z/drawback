@@ -67,7 +67,7 @@ export interface FreedrawProps {
   /** Flat `[x, y, pressure, …]` triples in element-local space. */
   readonly points: readonly number[];
   readonly simulatePressure: boolean;
-  /** Defaults to `variable`, which strokes drawn before constant width existed use. */
+  /** Defaults to `variable`. */
   readonly variability?: FreedrawVariability;
   readonly options?: FreedrawOptions;
 }

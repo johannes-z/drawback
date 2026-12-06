@@ -17,7 +17,7 @@ editor.io.importDocument(json, { applyView: true, applyPreferences: true });
 - `pendingAssets: 'error' | 'omit' | 'keep'` controls assets still uploading (default `'error'`, as for `document.serialize`).
 - A failed import throws and leaves the document unchanged.
 - `report.unknownTypes` lists element types without a definition; those elements are kept.
-- Register migrations for older file versions with `editor.io.registerDocumentMigration(fromVersion, migrate)`.
+- Only the current `formatVersion` is accepted.
 
 ## Bundles
 

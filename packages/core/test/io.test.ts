@@ -177,7 +177,7 @@ describe('document files', () => {
     ]);
   });
 
-  test('unknown element types survive and migrations upgrade old files', () => {
+  test('unknown element types survive and other file format versions are rejected', () => {
     const { editor } = setupEditor();
     const file = editor.io.exportDocument();
     const layerId = baseLayer(editor);
@@ -207,16 +207,7 @@ describe('document files', () => {
     expect(report.unknownTypes).toEqual(['example.mystery']);
     expect(editor.document.get('element', 'mystery')).toBeDefined();
 
-    const legacy = { format: 'drawback/file', formatVersion: 0, doc: file.document };
-    expect(() => editor.io.parse(legacy)).toThrow(ValidationError);
-    const stop = editor.io.registerDocumentMigration(0, (old) => ({
-      format: 'drawback/file',
-      formatVersion: 0,
-      document: old.doc ?? null,
-    }));
-    expect(editor.io.parse(legacy).document.id).toBe(file.document.id);
-    stop();
-    expect(() => editor.io.registerDocumentMigration(1, (old) => old)).toThrow(ValidationError);
+    expect(() => editor.io.parse({ ...file, formatVersion: 0 })).toThrow(ValidationError);
   });
 });
 

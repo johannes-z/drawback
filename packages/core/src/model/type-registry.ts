@@ -108,7 +108,7 @@ export class TypeRegistry {
 
     return (
       definition !== undefined &&
-      record.typeVersion <= definition.version &&
+      record.typeVersion === definition.version &&
       !this.#unresolved.has(recordKey('element', record.id))
     );
   }

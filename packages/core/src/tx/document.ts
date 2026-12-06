@@ -5,9 +5,8 @@ import type { EventHub } from '../events.js';
 import type { ElementDefinition } from '../model/elements.js';
 import { asAssetId } from '../model/ids.js';
 import { deepFreeze, freezeJson } from '../model/json.js';
-import { normalizeSnapshot, recordKey } from '../model/records.js';
+import { recordKey } from '../model/records.js';
 import { SETTINGS_ID } from '../model/settings.js';
-import type { TypeRegistry } from '../model/type-registry.js';
 import type { PermissionController } from '../permissions/permissions.js';
 import { projectChangeSet, projectRecords, type ProjectionHost } from '../sync/projection.js';
 import { stripPreviousValues } from './change-set.js';
@@ -18,14 +17,12 @@ import type { TransactionController } from './transactions.js';
 /** `editor.document` */
 export function createDocumentApi({
   store,
-  types,
   events,
   transactions,
   assets,
   projectionHost,
 }: {
   readonly store: DocumentStore;
-  readonly types: TypeRegistry;
   readonly events: EventHub;
   readonly transactions: TransactionController<readonly ElementDefinition[]>;
   readonly assets: AssetController;
@@ -78,7 +75,6 @@ export function createDocumentApi({
       transactions.assertIdle('A document cannot be loaded from inside a transaction.');
       store.load(snapshot, options);
     },
-    migrate: (snapshot) => normalizeSnapshot(snapshot, types.definitions),
     get: (kind, id) => {
       store.assertActive();
       return store.records.get(recordKey(kind, id));

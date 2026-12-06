@@ -152,7 +152,6 @@ export interface ElementDefinition<
   readonly version: number;
   readonly schema: Schema;
   readonly defaults: () => StandardSchemaOutput<Schema>;
-  readonly migrations?: Readonly<Record<number, (props: unknown) => unknown>>;
   readonly geometry?: ElementGeometry<ElementRecord<Type, JsonSchemaOutput<Schema>>>;
   capabilities?(
     element: ElementRecord<Type, JsonSchemaOutput<Schema>>,

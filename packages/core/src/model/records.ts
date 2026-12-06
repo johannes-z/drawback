@@ -145,34 +145,15 @@ function validateElementProps(
     return { version, props: base.props };
   }
 
-  let currentVersion = version;
-  let props: unknown = record.props;
-
-  while (currentVersion < definition.version) {
-    const nextVersion = currentVersion + 1;
-    const migration = definition.migrations?.[nextVersion];
-
-    if (migration === undefined) {
-      throw new ValidationError(
-        `Missing migration for element type "${type}" to version ${nextVersion}.`,
-      );
-    }
-
-    try {
-      props = migration(props);
-    } catch (error) {
-      throw new ValidationError(
-        `Migration for element type "${type}" to version ${nextVersion} failed.`,
-        error,
-      );
-    }
-
-    currentVersion = nextVersion;
+  if (version < definition.version) {
+    throw new ValidationError(
+      `${context} has element type "${type}" version ${version}; expected ${definition.version}.`,
+    );
   }
 
   return {
-    version: currentVersion,
-    props: parseStandardSchema(definition.schema, props, `${context}.props`) as JsonValue,
+    version,
+    props: parseStandardSchema(definition.schema, record.props, `${context}.props`) as JsonValue,
   };
 }
 

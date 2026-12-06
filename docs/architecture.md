@@ -434,7 +434,7 @@ interface ElementRecord<T extends string = string, P = unknown> {
   kind: 'element';
   id: ElementId;
   type: T;
-  typeVersion: number; // per-type schema version for migrations
+  typeVersion: number; // per-type schema version; must match the registered type
   layerId: LayerId;
   order: OrderKey; // fractional index within the layer
   groupId?: GroupId; // innermost group (groups may span layers)
@@ -538,7 +538,6 @@ export const tokenElement = defineElement({
   version: 2,
   schema: tokenPropsSchema, // any Standard Schema validator
   defaults: () => ({ disposition: 'neutral', health: { current: 10, max: 10 } }),
-  migrations: { 2: (props) => ({ ...props, disposition: props.disposition ?? 'neutral' }) },
   capabilities: (el) => ({
     move: true,
     resize: 'uniform',

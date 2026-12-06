@@ -4,7 +4,6 @@ import type { ElementDefinition } from '../model/elements.js';
 import type { ElementId } from '../model/ids.js';
 import { cloneJson, deepEqualJson } from '../model/json.js';
 import {
-  LEGACY_STYLE_KEYS,
   STYLE_KEYS,
   isNamespacedStyleKey,
   isStyleKey,
@@ -86,7 +85,7 @@ export interface StylesApi {
   setDefaults(partial: ElementStyleDefaults, scope?: StyleScope): void;
   defaults(scope?: StyleScope): ElementStyle;
   resetDefaults(scope?: StyleScope): void;
-  /** Style keys an element type supports; undeclared custom types use the legacy style keys. */
+  /** Style keys an element type supports; types that declare no `style` support none. */
   supportedKeys(type: string): readonly StyleKey[];
   get(ids?: readonly ElementId[]): StyleSummary;
   apply(
@@ -202,13 +201,7 @@ export class StylesController {
   }
 
   supportedKeys(type: string): readonly StyleKey[] {
-    const definition = this.#dependencies.definitionOf(type);
-
-    if (definition === undefined) {
-      return [];
-    }
-
-    return definition.style?.keys ?? LEGACY_STYLE_KEYS;
+    return this.#dependencies.definitionOf(type)?.style?.keys ?? [];
   }
 
   #setDefaults(partial: ElementStyleDefaults, scope: StyleScope = {}): void {

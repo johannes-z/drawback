@@ -256,6 +256,3 @@ export function LinkEditor(): ReactNode {
     </div>
   );
 }
-
-/** @deprecated Renamed to {@link LinkEditor}; links are edited in a popover now. */
-export const LinkDialog = LinkEditor;

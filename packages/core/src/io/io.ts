@@ -138,18 +138,15 @@ export interface BundleExportResult {
   }[];
 }
 
-export type DocumentMigration = (file: JsonObject) => JsonObject;
-
 export interface IoApi {
   exportDocument(options?: ExportDocumentOptions): DocumentFile;
   stringify(file: DocumentFile | DocumentBundle, options?: { readonly space?: number }): string;
-  /** Validates and migrates a file without changing the editor. */
+  /** Validates a file without changing the editor. */
   parse(input: unknown): DocumentFile;
   importDocument(input: unknown, options?: ImportOptions): ImportReport;
   exportBundle(options?: BundleExportOptions): Promise<BundleExportResult>;
   parseBundle(input: unknown): DocumentBundle;
   importBundle(input: unknown, options?: ImportOptions): Promise<ImportReport>;
-  registerDocumentMigration(fromVersion: number, migrate: DocumentMigration): () => void;
 }
 
 export interface IoImportEvent {
@@ -264,7 +261,7 @@ function base64Decode(data: string): Uint8Array {
 
 interface IoDependencies {
   readonly definitionOf: (type: string) => ElementDefinition | undefined;
-  readonly migrateSnapshot: (snapshot: unknown) => DocumentSnapshot;
+  readonly normalizeSnapshot: (snapshot: unknown) => DocumentSnapshot;
   readonly localFile: (id: AssetId) => PreparedFile | undefined;
   readonly attachFile: (id: AssetId, prepared: PreparedFile) => void;
 }
@@ -277,7 +274,6 @@ function countRecords(records: readonly DocumentRecord[]) {
 
 export class IoController {
   readonly api: IoApi;
-  readonly #migrations = new Map<number, DocumentMigration>();
 
   readonly #host: EditingHost<HostEditor, ExtensionEditor>;
   readonly #dependencies: IoDependencies;
@@ -294,20 +290,6 @@ export class IoController {
       exportBundle: (options) => this.#exportBundle(options),
       parseBundle: (input) => this.#parseBundle(input),
       importBundle: (input, options) => this.#importBundle(input, options),
-      registerDocumentMigration: (fromVersion, migrate) => {
-        if (!Number.isInteger(fromVersion) || fromVersion >= FILE_FORMAT_VERSION) {
-          throw new ValidationError(
-            `Migrations must start below the current format version ${FILE_FORMAT_VERSION}.`,
-          );
-        }
-
-        this.#migrations.set(fromVersion, migrate);
-        return () => {
-          if (this.#migrations.get(fromVersion) === migrate) {
-            this.#migrations.delete(fromVersion);
-          }
-        };
-      },
     };
   }
 
@@ -363,37 +345,6 @@ export class IoController {
     return meta as JsonObject;
   }
 
-  #migrate(file: Record<string, unknown>): Record<string, unknown> {
-    let current = file;
-    let version = current.formatVersion;
-
-    if (typeof version !== 'number' || !Number.isInteger(version)) {
-      throw new ValidationError('File formatVersion must be an integer.');
-    }
-
-    if (version > FILE_FORMAT_VERSION) {
-      throw new ValidationError(
-        `File format version ${version} is newer than supported version ${FILE_FORMAT_VERSION}.`,
-      );
-    }
-
-    while (version < FILE_FORMAT_VERSION) {
-      const migration = this.#migrations.get(version);
-
-      if (migration === undefined) {
-        throw new ValidationError(`No migration from file format version ${version}.`);
-      }
-
-      current = {
-        ...migration(current as JsonObject),
-        formatVersion: version + 1,
-      };
-      version += 1;
-    }
-
-    return current;
-  }
-
   /** `normalizeDocument: false` leaves record validation to `document.load` (replace imports). */
   #parse(input: unknown, normalizeDocument = true): DocumentFile {
     const value = parseJson(input, 'Document file');
@@ -402,33 +353,37 @@ export class IoController {
       throw new ValidationError('Not a canvas document file.');
     }
 
-    const migrated = this.#migrate(value);
+    if (value.formatVersion !== FILE_FORMAT_VERSION) {
+      throw new ValidationError(
+        `Unsupported file format version ${String(value.formatVersion)}; expected ${FILE_FORMAT_VERSION}.`,
+      );
+    }
 
-    for (const key of Object.keys(migrated)) {
+    for (const key of Object.keys(value)) {
       if (!['format', 'formatVersion', 'document', 'preferences', 'view', 'meta'].includes(key)) {
         throw new ValidationError(`Unknown document file field "${key}".`);
       }
     }
 
     const document = normalizeDocument
-      ? this.#dependencies.migrateSnapshot(migrated.document)
-      : migrated.document;
+      ? this.#dependencies.normalizeSnapshot(value.document)
+      : value.document;
     const file: Record<string, unknown> = {
       format: FILE_FORMAT,
       formatVersion: FILE_FORMAT_VERSION,
       document,
     };
 
-    if (migrated.preferences !== undefined) {
-      file.preferences = this.#validatePreferences(migrated.preferences);
+    if (value.preferences !== undefined) {
+      file.preferences = this.#validatePreferences(value.preferences);
     }
 
-    if (migrated.view !== undefined) {
-      file.view = this.#validateView(migrated.view);
+    if (value.view !== undefined) {
+      file.view = this.#validateView(value.view);
     }
 
-    if (migrated.meta !== undefined) {
-      file.meta = this.#validateMeta(migrated.meta);
+    if (value.meta !== undefined) {
+      file.meta = this.#validateMeta(value.meta);
     }
 
     return Object.freeze(file) as unknown as DocumentFile;

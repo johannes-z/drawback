@@ -10,6 +10,7 @@ import {
   defineElement,
   DOCUMENT_FORMAT,
   DOCUMENT_FORMAT_VERSION,
+  type EditorErrorEvent,
   type ElementProps,
   type ElementRecord,
 } from '../src/index.js';
@@ -206,11 +207,11 @@ describe('headless document engine', () => {
     editor.dispose();
   });
 
-  test('replays migrations when an older custom element type is registered', () => {
+  test('reports records of an older custom element type version instead of interpreting them', () => {
     const oldRecord: ElementRecord = {
       kind: 'element',
-      id: asElementId('legacy-1'),
-      type: 'test.legacy',
+      id: asElementId('old-1'),
+      type: 'test.versioned',
       typeVersion: 1,
       layerId: asLayerId('layer-1'),
       order: asOrderKey('a0'),
@@ -224,13 +225,13 @@ describe('headless document engine', () => {
       hidden: false,
       locked: false,
       opacity: 1,
-      props: { text: 'migrated' },
+      props: { text: 'old' },
     };
     const editor = createEditor({
       document: {
         format: DOCUMENT_FORMAT,
         formatVersion: DOCUMENT_FORMAT_VERSION,
-        id: 'document-legacy',
+        id: 'document-versioned',
         records: [
           {
             kind: 'layer',
@@ -244,32 +245,23 @@ describe('headless document engine', () => {
           oldRecord,
         ],
       },
-      idGenerator: idGenerator('migration'),
+      idGenerator: idGenerator('versioned'),
     });
-    const migratedElement = defineElement({
-      type: 'test.legacy',
-      version: 2,
-      schema: object({ text: string(), color: string() }),
-      defaults: () => ({ text: '', color: 'black' }),
-      migrations: {
-        2: (props) => {
-          if (props === null || typeof props !== 'object' || Array.isArray(props)) {
-            throw new TypeError('Expected object props.');
-          }
+    const errors: EditorErrorEvent[] = [];
+    editor.events.onError((event) => errors.push(event));
 
-          return { ...props, color: 'blue' };
-        },
-      },
-    });
+    editor.elements.registerType(
+      defineElement({
+        type: 'test.versioned',
+        version: 2,
+        schema: object({ text: string(), color: string() }),
+        defaults: () => ({ text: '', color: 'black' }),
+      }),
+    );
 
-    editor.elements.registerType(migratedElement);
-
-    expect(editor.elements.get(asElementId('legacy-1'))).toMatchObject({
-      typeVersion: 2,
-      props: { text: 'migrated', color: 'blue' },
-    });
-    expect(editor.document.revision).toBe(1);
-    expect(editor.sync.changesSince(0)[0]?.origin.kind).toBe('migration');
+    expect(errors.map((error) => error.context)).toEqual(['element type revival "test.versioned"']);
+    expect(editor.elements.get(asElementId('old-1'))).toEqual(oldRecord);
+    expect(editor.document.revision).toBe(0);
     editor.dispose();
   });
 
