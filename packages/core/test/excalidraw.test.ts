@@ -243,3 +243,87 @@ describe('Excalidraw files', () => {
     ]);
   });
 });
+
+describe('Excalidraw clipboard', () => {
+  // As copied from excalidraw.com: a rectangle with bound text.
+  const copied = JSON.stringify({
+    type: 'excalidraw/clipboard',
+    elements: [
+      rect('RA9X8193yecPFNCS3q0-D', {
+        x: 732.99609375,
+        y: 200.59765625,
+        width: 112.80078125,
+        height: 145.19921875,
+        roundness: { type: 3 },
+        boundElements: [{ type: 'text', id: 'fXy4t-cYrArVxKLzDWWZa' }],
+      }),
+      rect('fXy4t-cYrArVxKLzDWWZa', {
+        type: 'text',
+        x: 765.296516418457,
+        y: 260.697265625,
+        width: 48.19993591308594,
+        height: 25,
+        text: 'Test',
+        fontSize: 20,
+        fontFamily: 5,
+        textAlign: 'center',
+        verticalAlign: 'middle',
+        containerId: 'RA9X8193yecPFNCS3q0-D',
+        originalText: 'Test',
+        autoResize: true,
+        lineHeight: 1.25,
+      }),
+    ],
+    files: {},
+  });
+
+  test('pastes shapes with their text as labels, centered in view and selected', async () => {
+    const { editor } = setupEditor();
+    const pasted = await editor.clipboard.pasteText(copied);
+
+    expect(pasted.kind).toBe('elements');
+    const shapes = editor.elements.query();
+    expect(shapes).toHaveLength(1);
+    const [shape] = shapes;
+
+    if (shape === undefined) {
+      throw new Error('Nothing was pasted.');
+    }
+
+    expect(shape).toMatchObject({ type: 'core.rectangle', label: { text: 'Test' } });
+    expect(shape.w).toBeCloseTo(112.80078125);
+    expect(shape.layerId).toBe(editor.layers.active());
+    expect(editor.selection.get()).toEqual([shape.id]);
+    const visible = editor.viewport.visibleBounds();
+    expect(shape.x + shape.w / 2).toBeCloseTo((visible.minX + visible.maxX) / 2);
+
+    await editor.clipboard.pasteText(copied);
+    expect(new Set(editor.elements.query().map((element) => element.id)).size).toBe(2);
+  });
+
+  test('pastes images with their embedded bytes', async () => {
+    const { editor } = setupEditor();
+    await editor.clipboard.pasteText(
+      JSON.stringify({
+        type: 'excalidraw/clipboard',
+        elements: [rect('picture', { type: 'image', fileId: 'png' })],
+        files: { png: { dataURL: `data:image/png;base64,${PNG}` } },
+      }),
+    );
+
+    const [image] = editor.elements.query({ type: 'core.image' });
+    const [asset] = image === undefined ? [] : editor.assets.assetsOf(image);
+    expect(asset === undefined ? undefined : editor.assets.get(asset)).toMatchObject({
+      mime: 'image/png',
+    });
+    expect(asset === undefined ? undefined : await editor.assets.source(asset)).toBeDefined();
+  });
+
+  test('rejects broken Excalidraw clipboard data', async () => {
+    const { editor } = setupEditor();
+    await expect(editor.clipboard.pasteText('{"type":"excalidraw/clipboard",')).rejects.toThrow(
+      'not valid JSON',
+    );
+    expect(editor.elements.query()).toHaveLength(0);
+  });
+});

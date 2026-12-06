@@ -261,12 +261,24 @@ function shapeOf(source: Source, files: Source, bindable: ReadonlySet<string>) {
   }
 }
 
+const EXCALIDRAW_TYPES = new Set(['excalidraw', 'excalidraw/clipboard']);
+
+/** Whether pasted text looks like what Excalidraw puts on the clipboard. */
+export function isExcalidrawClipboardText(text: string): boolean {
+  const trimmed = text.trimStart();
+  return trimmed.startsWith('{') && trimmed.includes('"excalidraw/clipboard"');
+}
+
 /**
- * Turns the content of an Excalidraw file into a bundle for `io.importBundle`. Anything else is
- * returned as it is, so every opened file can pass through here.
+ * Turns the content of an Excalidraw file or clipboard into a bundle for `io.importBundle`.
+ * Anything else is returned as it is, so every opened file can pass through here.
  */
 export function convertExcalidraw(value: unknown): unknown {
-  if (!isSource(value) || value.type !== 'excalidraw' || !Array.isArray(value.elements)) {
+  if (
+    !isSource(value) ||
+    !EXCALIDRAW_TYPES.has(value.type as string) ||
+    !Array.isArray(value.elements)
+  ) {
     return value;
   }
 

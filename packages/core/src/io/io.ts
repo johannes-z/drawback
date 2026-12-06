@@ -193,6 +193,53 @@ function base64Encode(bytes: Uint8Array): string {
   return encode(binary);
 }
 
+/**
+ * Decodes a bundle's embedded assets into prepared files, keyed by the bundle's asset ids, and
+ * returns the document records with those assets turned pending with the files' details.
+ */
+export async function prepareBundle(
+  bundle: DocumentBundle,
+  prepareFile: (file: AssetBlob) => Promise<PreparedFile>,
+): Promise<{ records: DocumentRecord[]; files: Map<string, PreparedFile> }> {
+  const BlobConstructor = (
+    globalThis as {
+      Blob?: new (parts: unknown[], options?: { type?: string }) => AssetBlob;
+    }
+  ).Blob;
+
+  if (BlobConstructor === undefined) {
+    throw new ValidationError('Blob is unavailable in this environment.');
+  }
+
+  const files = new Map<string, PreparedFile>();
+
+  for (const [id, entry] of Object.entries(bundle.assets)) {
+    const bytes = base64Decode(entry.data);
+    files.set(id, await prepareFile(new BlobConstructor([bytes], { type: entry.mime })));
+  }
+
+  const records = bundle.file.document.records.map((record): DocumentRecord => {
+    const file = record.kind === 'asset' ? files.get(record.id) : undefined;
+
+    if (record.kind !== 'asset' || file === undefined) {
+      return record;
+    }
+
+    const { src: _src, hash: _hash, ...rest } = record;
+    void _src;
+    void _hash;
+    return {
+      ...rest,
+      status: 'pending',
+      mime: file.mime,
+      bytes: file.bytes,
+      ...(file.width === undefined ? {} : { width: file.width }),
+      ...(file.height === undefined ? {} : { height: file.height }),
+    } as AssetRecord;
+  });
+  return { records, files };
+}
+
 function base64Decode(data: string): Uint8Array {
   const decode = (globalThis as { atob?: (data: string) => string }).atob;
 
@@ -703,43 +750,9 @@ export class IoController {
 
   async #importBundle(input: unknown, options: ImportOptions = {}): Promise<ImportReport> {
     const bundle = this.#parseBundle(input);
-    const BlobConstructor = (
-      globalThis as {
-        Blob?: new (parts: unknown[], options?: { type?: string }) => AssetBlob;
-      }
-    ).Blob;
-
-    if (BlobConstructor === undefined) {
-      throw new ValidationError('Blob is unavailable in this environment.');
-    }
-
-    const prepared = new Map<string, PreparedFile>();
-
-    for (const [id, entry] of Object.entries(bundle.assets)) {
-      const bytes = base64Decode(entry.data);
-      const blob = new BlobConstructor([bytes], { type: entry.mime });
-      prepared.set(id, await this.#host.editor.assets.prepareFile(blob));
-    }
-
-    const records = bundle.file.document.records.map((record): DocumentRecord => {
-      const file = record.kind === 'asset' ? prepared.get(record.id) : undefined;
-
-      if (record.kind !== 'asset' || file === undefined) {
-        return record;
-      }
-
-      const { src: _src, hash: _hash, ...rest } = record;
-      void _src;
-      void _hash;
-      return {
-        ...rest,
-        status: 'pending',
-        mime: file.mime,
-        bytes: file.bytes,
-        ...(file.width === undefined ? {} : { width: file.width }),
-        ...(file.height === undefined ? {} : { height: file.height }),
-      } as AssetRecord;
-    });
+    const { records, files: prepared } = await prepareBundle(bundle, (file) =>
+      this.#host.editor.assets.prepareFile(file),
+    );
     const mode = options.mode ?? 'replace';
     const document: DocumentSnapshot = { ...bundle.file.document, records };
 
