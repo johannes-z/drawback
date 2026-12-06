@@ -1,6 +1,6 @@
 {
   "name": "@drawback/fonts",
-  "version": "0.4.0",
+  "version": "0.6.0",
   "description": "Self-hosted fonts (Inter, Architects Daughter, Inconsolata and extras) and descriptors for the interactive canvas engine",
   "keywords": [
     "canvas",

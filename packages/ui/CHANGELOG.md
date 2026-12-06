@@ -1,5 +1,126 @@
 # @drawback/ui
 
+## 0.6.0
+
+### Minor Changes
+
+- 8e9b8aa: Rounded corners adapt to the shape's size like Excalidraw's: `cornerRadius` is the largest radius, and a corner never takes more than a quarter of the shorter side (for diamonds, of the half width or height). The properties panel's "Round" edges now set `cornerRadius: 32` (`ROUND_CORNER_RADIUS`) instead of 12, so large shapes get Excalidraw's rounder corners and small ones stay in proportion. `cornerRadiusFor(element, side)` returns the radius drawn. Excalidraw files and clipboard data with rounded corners keep adapting when resized.
+
+  New rectangles and diamonds have round edges by default, as in Excalidraw: their type default is `cornerRadius: 32`. Shapes keep the corners they were created with, so existing documents do not change. For sharp new shapes, set `styles.setDefaults({ cornerRadius: 0 }, { type: 'core.rectangle' })` (and `core.diamond`).
+
+  Existing documents look slightly different where a radius was more than a quarter of the shape's shorter side: those corners are now smaller.
+
+- 9144722: New context menu items, as in Excalidraw:
+
+  - **Wrap selection in frame** puts the selected elements in a new frame with 16px padding, just below them (command `core.frame.wrap`, API `editor.frames.wrap(ids)`). It is shown when no frame is selected.
+  - **Select all elements in frame** and **Remove all elements from frame** show when one frame is selected (commands `core.frame.selectChildren` and `core.frame.removeChildren`). Selecting leaves locked elements out, like select all.
+  - **Copy to clipboard as text** copies the text of the selected text elements and labels, one per line (command `ui.copyAsText`, constant `COPY_AS_TEXT_COMMAND`). It is shown when the selection has text.
+  - **Unbind text** turns the labels of the selected shapes and arrows into text elements at the same place (command `core.text.unbind`, API `editor.text.unbindLabels(ids)` and `editor.text.canUnbindLabel(id)`).
+
+  The lock item reads "Lock" or "Unlock" depending on the selection instead of "Lock or unlock".
+
+### Patch Changes
+
+- 6dd6553: The minimap shows the drawing as large as possible: it fits the content and the visible area instead of keeping the visible area centered. The visible area is a light tint without an outline; set `colors.viewport` or `--db-color-minimap-viewport` to outline it.
+- 6dd6553: One blue everywhere: the selection, line points, zoom and history bars and the minimap toggle use the toolbar's blue instead of lilac. All floating buttons except the toolbar are the same flat bar (`.db-bar`), without gaps between active and hovered neighbors. Buttons that hosts add through `slots` get that look with `<Island className="db-bar">`; their position no longer adds it. `--db-color-bar-outline` is gone, as nothing draws that outline anymore. The help button is a `.db-bar` too; its `db-help` class is gone.
+- Updated dependencies [8e9b8aa]
+- Updated dependencies [9144722]
+- Updated dependencies [089768e]
+- Updated dependencies [4e13ae5]
+- Updated dependencies [deff6ca]
+- Updated dependencies [6dd6553]
+- Updated dependencies [dfa6560]
+- Updated dependencies [6dd6553]
+- Updated dependencies [2c3d15f]
+- Updated dependencies [1b876b5]
+  - @drawback/core@0.6.0
+  - @drawback/canvas@0.6.0
+  - @drawback/react@0.6.0
+
+## 0.5.0
+
+### Minor Changes
+
+- 93d8a0d: New theme tokens. `--db-color-bar-active-hover` is the hover of an active control in the zoom and history bars (the open zoom menu, the pressed minimap toggle); it follows `--db-color-bar-active` and `--db-color-primary` by default. Pressed buttons in those bars, such as the grid toggle, now keep their `--db-color-primary-soft-hover` on hover instead of turning neutral. The minimap's colors are tokens too: `--db-color-minimap-background`, `-minimap-element`, `-minimap-viewport` and `-minimap-viewport-fill`. They default to the surface and primary colors, so hosts that theme those get a matching minimap; the defaults draw as before.
+
+  The help button is a bar like zoom and history (class `db-help`): same height, padding and bar colors, so the bottom row reads as one.
+
+- 6c48b10: Right-clicking a layer row in the layers panel opens a layer menu instead of the canvas menu for the current selection: cut, copy and paste (whole layers; paste puts copied elements into the layer and a copied layer above it), duplicate, lock or unlock, hide or show, and delete layer. Their shortcuts (Mod+X/C/V, Mod+D, Mod+Shift+L, Mod+Shift+H, Delete) show in the menu and work while a layer row has focus, as do those of registered layer items. Context menu items choose their menu with `target: 'canvas' | 'layer'` (default `'canvas'`); layer items get the layer as `context.layer`.
+
+  Layer rows also get a delete button. Deleting removes the layer with its nested layers and all their elements in one undoable step, asks first when the layer is not empty, and is offered only where `core.delete` allows it and at least one layer would remain. Hide the button and menu item with `layers:delete`.
+
+- 345457a: Merge imports take `into`, a layer the file's layers nest inside (and its loose elements go into), and `reuseLayers`, which puts content into the document's layers of the same id instead of adding them again.
+
+  `DefaultEditor` and `MainMenu` take `onOpenFile`, so a host decides what opening a file does; its errors show in the menu's toast. The main menu's Save now uses `DefaultEditor`'s `fileName`.
+
+  The close button on error toasts keeps its icon visible on hover.
+
+- 10e5a81: "Save to file" in the main menu saves `.drawback` files and always includes the images. The separate "Save with images" entry and its `menu.exportBundle` text are gone. Images that could not be opened again are no longer embedded; they keep their URL.
+
+  The main menu also opens drawings from another popular whiteboard app, including their images. Opening a file asks before it replaces the current drawing.
+
+- 721c117: Commands take a `category`: the keyboard shortcuts dialog lists them in a section with that title, so hosts can add as many sections as they need. Host commands without one are listed under "Other".
+
+  The dialog also groups built-in shortcuts into Tools, View and Editor, shows every key separately, focuses the search field when it opens and keeps its size while searching.
+
+- dd994e4: View mode hides the toolbar and switches to the hand tool; leaving it brings back the tool used before. Modes can set their own `tool`.
+
+  Zen mode shows the toolbar and the zoom level without background, shadow and shortcut hints, and a button to leave it.
+
+### Patch Changes
+
+- 6e88361: Bulk edits, large documents, multiplayer previews and PNG exports take less time or no longer freeze the page. The exact repaint after panning a crowded scene is spread over several frames.
+
+  PNG exports contain images at full resolution, and no web worker is used.
+
+- d7c0e90: The properties panel shows "Crop image" only when a single image is selected, instead of disabling it for everything else.
+- 721c117: Shortcuts are shown with the keys of the user's keyboard layout, for example `Ctrl+Ä` instead of `Ctrl+'` on a German keyboard. Shortcuts with `/`, `\`, `;`, `,`, `.` or a backtick also work by physical key, so `Alt+/` can be pressed where `/` needs Shift.
+
+  `Mod++` zooms in on every layout, and `Mod+ArrowUp` and `Mod+ArrowDown` bring the selection forward and send it backward. Shortcuts keep working after clicking buttons, menus and dialogs: the canvas gets the focus back.
+
+  Editors created in a browser detect the platform when `createEditor` gets no `platform`, so Cmd shortcuts work on Macs without setting it.
+
+- a53b66b: The link popover no longer covers the properties and layers panels: it now sits below the editor controls.
+- d43557e: "Reset the canvas" also deletes locked and hidden elements and all layers, leaving one new empty layer. Layers and elements that `core.delete` protects stay.
+- 6990155: Fixes:
+
+  - Duplicating a layer binds copied arrows to the copied shapes and keeps aspect locks.
+  - An internal copy larger than 5 MB can be pasted again.
+  - Commit hooks run once for checked change sets applied while an event is dispatched.
+  - Writes that also change a group or layer reject unknown, non-namespaced style keys.
+  - A lower `presence.configureRemote({ timeout })` applies to peers that are already connected.
+  - HTML views are no longer re-attached on every repaint, so their iframes don't reload and their inputs keep focus.
+  - The link popover stays open when the layout switches between compact and regular.
+  - Layer thumbnails no longer flash a broken image while they update.
+
+  Faster:
+
+  - `document.snapshot()` and `serialize()` are about 4× faster on large documents. `snapshotFor()` no longer builds and discards a full snapshot.
+  - Creating an element no longer re-sorts the whole render order.
+  - Stale-peer checks use a timer when the scheduler supports `delay`, not a callback every frame.
+  - `useCommand` no longer re-checks on every pan or zoom frame.
+  - Setting unchanged canvas options, or a runtime change on one element, no longer repaints the whole scene.
+
+  `ElementQuery.includeRestricted` is deprecated. It never had an effect, because `elements.query` always includes elements hidden by `core.view`.
+
+- b04c9f5: The search field of the keyboard shortcuts dialog stays visible while scrolling.
+- Updated dependencies [d362bef]
+- Updated dependencies [fa368f4]
+- Updated dependencies [6e88361]
+- Updated dependencies [6c48b10]
+- Updated dependencies [9e9ef5a]
+- Updated dependencies [345457a]
+- Updated dependencies [461a44e]
+- Updated dependencies [721c117]
+- Updated dependencies [eedcc6e]
+- Updated dependencies [6990155]
+- Updated dependencies [10e5a81]
+- Updated dependencies [721c117]
+- Updated dependencies [dd994e4]
+  - @drawback/core@0.5.0
+  - @drawback/canvas@0.5.0
+  - @drawback/react@0.5.0
+
 ## 0.4.0
 
 ### Minor Changes
