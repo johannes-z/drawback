@@ -1,5 +1,34 @@
 # @drawback/canvas
 
+## 0.6.0
+
+### Minor Changes
+
+- 089768e: The serialized formats are named `drawback/<kind>`: documents are `drawback/document`, change sets `drawback/changes`, clipboard payloads `drawback/clipboard`, files `drawback/file` and bundles `drawback/bundle` (the exported constants such as `DOCUMENT_FORMAT` and `FILE_FORMAT` hold the new names). The HTML clipboard marker is `data-drawback-clipboard`.
+
+  Breaking: data written with the old `interactive-canvas-*` names is rejected. Hosts that store documents, change sets or files must rewrite the `format` field to the new name before loading them.
+
+### Patch Changes
+
+- 4e13ae5: Free-draw strokes keep their shape when you release the pointer. Mouse and touch strokes are also smoother and no longer show pixel steps. Strokes keep every recorded point instead of being simplified on release. Mouse and touch input records one point per pointer event, like Excalidraw, instead of every coalesced sample. Pens still record every sample for pressure detail. The stroke outline is drawn with curves instead of straight segments.
+
+  Free-draw strokes are now drawn at Excalidraw's weight: the pen is 2.125× the stroke width instead of 2.5×, with Excalidraw's sine pressure easing. Excalidraw stores freedraw widths at half the preset widths and draws them at 4.25×, so imported Excalidraw freedraw widths are now doubled. `freedrawSize` returns the new size.
+
+- deff6ca: - `sync.changesSince()` returns changes that a `document.load` listener made, instead of rejecting the loaded revision.
+  - Changing many elements at once is faster, most of all with many `elements.subscribe` listeners.
+  - `links.canOpen` is only asked for link badges that are on screen.
+- 6dd6553: The minimap shows the drawing as large as possible: it fits the content and the visible area instead of keeping the visible area centered. The visible area is a light tint without an outline; set `colors.viewport` or `--db-color-minimap-viewport` to outline it.
+- 6dd6553: One blue everywhere: the selection, line points, zoom and history bars and the minimap toggle use the toolbar's blue instead of lilac. All floating buttons except the toolbar are the same flat bar (`.db-bar`), without gaps between active and hovered neighbors. Buttons that hosts add through `slots` get that look with `<Island className="db-bar">`; their position no longer adds it. `--db-color-bar-outline` is gone, as nothing draws that outline anymore. The help button is a `.db-bar` too; its `db-help` class is gone.
+- Updated dependencies [8e9b8aa]
+- Updated dependencies [9144722]
+- Updated dependencies [089768e]
+- Updated dependencies [4e13ae5]
+- Updated dependencies [deff6ca]
+- Updated dependencies [dfa6560]
+- Updated dependencies [2c3d15f]
+- Updated dependencies [1b876b5]
+  - @drawback/core@0.6.0
+
 ## 0.5.0
 
 ### Minor Changes
