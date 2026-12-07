@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796673536866,
+  "lastUpdate": 1796674206217,
   "repoUrl": "https://github.com/johannes-z/drawback",
   "entries": {
     "Bundle size": [
@@ -121,6 +121,55 @@ window.BENCHMARK_DATA = {
           "url": "https://github.com/johannes-z/drawback/commit/dfa257a37be0153f96dddd49680b7090fe6bff82"
         },
         "date": 1796673536433,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "@drawback/core",
+            "value": 137.44,
+            "unit": "kB brotli"
+          },
+          {
+            "name": "@drawback/canvas",
+            "value": 46.77,
+            "unit": "kB brotli"
+          },
+          {
+            "name": "@drawback/ui",
+            "value": 51.27,
+            "unit": "kB brotli"
+          },
+          {
+            "name": "@drawback/react",
+            "value": 3.46,
+            "unit": "kB brotli"
+          },
+          {
+            "name": "@drawback/fonts",
+            "value": 1.76,
+            "unit": "kB brotli"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "johannes.zwirchmayr@gmail.com",
+            "name": "johannes",
+            "username": "johannes-z"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "8deb0abaae7829ef21838e7c35bb40787f0480bf",
+          "message": "Merge pull request #28 from johannes-z/release/v0.7.0\n\nchore: release v0.7.0",
+          "timestamp": "2026-12-07T21:09:44+01:00",
+          "tree_id": "3673feb47c450ba556578c0ea74e56e457128767",
+          "url": "https://github.com/johannes-z/drawback/commit/8deb0abaae7829ef21838e7c35bb40787f0480bf"
+        },
+        "date": 1796674205496,
         "tool": "customSmallerIsBetter",
         "benches": [
           {
