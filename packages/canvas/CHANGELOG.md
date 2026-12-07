@@ -1,5 +1,31 @@
 # @drawback/canvas
 
+## 0.7.0
+
+### Minor Changes
+
+- 00a3845: Free-draw strokes match Excalidraw's two pen modes. A new `variability` prop on `core.freedraw` is `'constant'` (one width, 1.4× the stroke width) or `'variable'` (pressure-sensitive, as before, and the default when the prop is missing). Like Excalidraw, the freedraw tool draws constant-width strokes until a pen is first used, which sets the tool's default `variability` to `'variable'`; set `variability` in the tool's default props to choose one. Excalidraw files keep their fixed-width strokes fixed-width and at Excalidraw's weight, instead of being drawn about 1.5× too thick. `freedrawSize(strokeWidth, variability?)` takes the mode, and `freedrawVariability(element)` reads it.
+- 00a3845: Images can be exported in dark mode, like Excalidraw: `exportImage({ theme: 'dark' })` renders through the view's dark-mode filter (background included) while images keep their colors, for PNG and SVG. The export dialog has a Dark mode switch that follows the editor theme until toggled.
+- 00a3845: Closed free-draw strokes take a background, like Excalidraw: when a stroke ends within 8 units of where it started, its inside is filled with the background color in the chosen fill style (hachure, cross-hatch or solid), and clicking inside selects it. `core.freedraw` now supports `fillColor`, `fillStyle` and `seed`, so the properties panel shows Background and Fill for strokes; open strokes ignore them, as in Excalidraw. `freedrawFillShape(element)` returns the filled area, or `undefined` for an open stroke.
+
+### Patch Changes
+
+- 6a45e4a: Failures that were silently ignored are now reported through `events.onError`: the export dialog's preview and download (an export without image data now fails instead of saving nothing or an empty SVG), layer thumbnails, and the color picker's eyedropper (cancelling with Escape is still ignored). Snap guides with malformed points are skipped instead of being drawn to the origin.
+- Updated dependencies [00a3845]
+- Updated dependencies [00a3845]
+- Updated dependencies [339a4d0]
+- Updated dependencies [00a3845]
+- Updated dependencies [00a3845]
+- Updated dependencies [00a3845]
+- Updated dependencies [ee289f0]
+- Updated dependencies [339a4d0]
+- Updated dependencies [339a4d0]
+- Updated dependencies [339a4d0]
+- Updated dependencies [00a3845]
+- Updated dependencies [339a4d0]
+- Updated dependencies [339a4d0]
+  - @drawback/core@0.7.0
+
 ## 0.6.0
 
 ### Minor Changes

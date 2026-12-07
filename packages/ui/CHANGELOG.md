@@ -1,5 +1,46 @@
 # @drawback/ui
 
+## 0.7.0
+
+### Minor Changes
+
+- 00a3845: Images can be exported in dark mode, like Excalidraw: `exportImage({ theme: 'dark' })` renders through the view's dark-mode filter (background included) while images keep their colors, for PNG and SVG. The export dialog has a Dark mode switch that follows the editor theme until toggled.
+- 00a3845: The properties panel matches Excalidraw for free-draw strokes: a new Pressure control switches the selected strokes and the freedraw tool between constant width and pressure-sensitive, and sloppiness is no longer offered, since strokes never used it (`core.freedraw` now supports only `strokeColor` and `strokeWidth`). Opacity can be set before drawing: `ToolDefaults` has an `opacity` that the shape, line, arrow, freedraw and text tools apply to new elements, and the panel shows it while such a tool is active. `text.startCreating()` takes an `opacity`. The panel is as tall as its content instead of the full height.
+- ee289f0: Migrations and legacy fallbacks are removed:
+
+  - Element types no longer take `migrations`. A record whose `typeVersion` is older than its registered type is rejected on load (and reported, staying uninterpreted, when its type is registered later); newer versions are still carried along unchanged.
+  - `io.registerDocumentMigration()` and the `DocumentMigration` type are removed: `io.parse()` and the imports accept only the current file `formatVersion`.
+  - `document.migrate()` is removed.
+  - Custom element types that declare no `style` support no style keys, instead of the stroke and fill keys.
+  - `ElementQuery.includeRestricted` is removed (it had no effect on `query`); `inRenderOrder` takes a `RenderOrderQuery`, which keeps it.
+  - The `LinkDialog` alias of `LinkEditor` is removed.
+
+- 00a3845: Opacity picked in the properties panel, with or without a selection, becomes the opacity of every tool that creates elements, like the other style options. The freedraw Pressure control always shows the mode the next stroke uses. `Choice` takes `segmented` for one framed control with a filled active option; the theme and grid settings and the export dialog's scale use it.
+
+### Patch Changes
+
+- 00a3845: Activating a tool that does not work on the selection (any tool but the selection tool, e.g. a shape, freedraw, text, hand or eraser) clears the selection, as in Excalidraw, so the properties panel shows that tool's defaults instead of the previous selection. The properties panel is 195px wide, like Excalidraw's.
+- 6a45e4a: Failures that were silently ignored are now reported through `events.onError`: the export dialog's preview and download (an export without image data now fails instead of saving nothing or an empty SVG), layer thumbnails, and the color picker's eyedropper (cancelling with Escape is still ignored). Snap guides with malformed points are skipped instead of being drawn to the origin.
+- 00a3845: `tools.setDefaults()` emits a new `tool.defaults.change` event (`{ tool, defaults }`), so UIs can follow tool defaults without polling. The line and arrow properties re-render from it instead of forcing a re-render after each change, so they also follow defaults set elsewhere.
+- Updated dependencies [00a3845]
+- Updated dependencies [00a3845]
+- Updated dependencies [339a4d0]
+- Updated dependencies [00a3845]
+- Updated dependencies [00a3845]
+- Updated dependencies [00a3845]
+- Updated dependencies [00a3845]
+- Updated dependencies [ee289f0]
+- Updated dependencies [339a4d0]
+- Updated dependencies [339a4d0]
+- Updated dependencies [6a45e4a]
+- Updated dependencies [339a4d0]
+- Updated dependencies [00a3845]
+- Updated dependencies [339a4d0]
+- Updated dependencies [339a4d0]
+  - @drawback/core@0.7.0
+  - @drawback/react@0.7.0
+  - @drawback/canvas@0.7.0
+
 ## 0.6.0
 
 ### Minor Changes
