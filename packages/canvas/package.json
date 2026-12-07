@@ -1,6 +1,6 @@
 {
   "name": "@drawback/canvas",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Browser Canvas 2D view for the API-first interactive canvas engine",
   "keywords": [
     "canvas",

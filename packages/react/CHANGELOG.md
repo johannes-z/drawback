@@ -1,5 +1,31 @@
 # @drawback/react
 
+## 0.7.0
+
+### Minor Changes
+
+- 00a3845: `commands.execute()` returns a promise when the command's `run` returns one, so `await editor.commands.execute('core.paste')` now waits until the paste is applied; synchronous commands still return `true` or `false`. `core.copy`, `core.cut` and `core.paste` return their clipboard promises and report failures through `events.onError`. `useCommand().run` has the same return type. Keyboard shortcuts and the context menu report rejected async commands instead of leaving them unhandled.
+
+### Patch Changes
+
+- Updated dependencies [00a3845]
+- Updated dependencies [00a3845]
+- Updated dependencies [339a4d0]
+- Updated dependencies [00a3845]
+- Updated dependencies [00a3845]
+- Updated dependencies [00a3845]
+- Updated dependencies [00a3845]
+- Updated dependencies [ee289f0]
+- Updated dependencies [339a4d0]
+- Updated dependencies [339a4d0]
+- Updated dependencies [6a45e4a]
+- Updated dependencies [339a4d0]
+- Updated dependencies [00a3845]
+- Updated dependencies [339a4d0]
+- Updated dependencies [339a4d0]
+  - @drawback/core@0.7.0
+  - @drawback/canvas@0.7.0
+
 ## 0.6.0
 
 ### Patch Changes

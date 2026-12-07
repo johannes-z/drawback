@@ -1,5 +1,34 @@
 # @drawback/core
 
+## 0.7.0
+
+### Minor Changes
+
+- 00a3845: `commands.execute()` returns a promise when the command's `run` returns one, so `await editor.commands.execute('core.paste')` now waits until the paste is applied; synchronous commands still return `true` or `false`. `core.copy`, `core.cut` and `core.paste` return their clipboard promises and report failures through `events.onError`. `useCommand().run` has the same return type. Keyboard shortcuts and the context menu report rejected async commands instead of leaving them unhandled.
+- 00a3845: Free-draw strokes match Excalidraw's two pen modes. A new `variability` prop on `core.freedraw` is `'constant'` (one width, 1.4× the stroke width) or `'variable'` (pressure-sensitive, as before, and the default when the prop is missing). Like Excalidraw, the freedraw tool draws constant-width strokes until a pen is first used, which sets the tool's default `variability` to `'variable'`; set `variability` in the tool's default props to choose one. Excalidraw files keep their fixed-width strokes fixed-width and at Excalidraw's weight, instead of being drawn about 1.5× too thick. `freedrawSize(strokeWidth, variability?)` takes the mode, and `freedrawVariability(element)` reads it.
+- 00a3845: Activating a tool that does not work on the selection (any tool but the selection tool, e.g. a shape, freedraw, text, hand or eraser) clears the selection, as in Excalidraw, so the properties panel shows that tool's defaults instead of the previous selection. The properties panel is 195px wide, like Excalidraw's.
+- 00a3845: Closed free-draw strokes take a background, like Excalidraw: when a stroke ends within 8 units of where it started, its inside is filled with the background color in the chosen fill style (hachure, cross-hatch or solid), and clicking inside selects it. `core.freedraw` now supports `fillColor`, `fillStyle` and `seed`, so the properties panel shows Background and Fill for strokes; open strokes ignore them, as in Excalidraw. `freedrawFillShape(element)` returns the filled area, or `undefined` for an open stroke.
+- 00a3845: The properties panel matches Excalidraw for free-draw strokes: a new Pressure control switches the selected strokes and the freedraw tool between constant width and pressure-sensitive, and sloppiness is no longer offered, since strokes never used it (`core.freedraw` now supports only `strokeColor` and `strokeWidth`). Opacity can be set before drawing: `ToolDefaults` has an `opacity` that the shape, line, arrow, freedraw and text tools apply to new elements, and the panel shows it while such a tool is active. `text.startCreating()` takes an `opacity`. The panel is as tall as its content instead of the full height.
+- ee289f0: Migrations and legacy fallbacks are removed:
+
+  - Element types no longer take `migrations`. A record whose `typeVersion` is older than its registered type is rejected on load (and reported, staying uninterpreted, when its type is registered later); newer versions are still carried along unchanged.
+  - `io.registerDocumentMigration()` and the `DocumentMigration` type are removed: `io.parse()` and the imports accept only the current file `formatVersion`.
+  - `document.migrate()` is removed.
+  - Custom element types that declare no `style` support no style keys, instead of the stroke and fill keys.
+  - `ElementQuery.includeRestricted` is removed (it had no effect on `query`); `inRenderOrder` takes a `RenderOrderQuery`, which keeps it.
+  - The `LinkDialog` alias of `LinkEditor` is removed.
+
+- 00a3845: `tools.setDefaults()` emits a new `tool.defaults.change` event (`{ tool, defaults }`), so UIs can follow tool defaults without polling. The line and arrow properties re-render from it instead of forcing a re-render after each change, so they also follow defaults set elsewhere.
+- 339a4d0: `SystemClipboardBridge.read()` now types pasted files as `readonly AssetBlob[]` instead of `readonly unknown[]`. Browser `File` objects already fit; a custom bridge that returned other values gets a type error instead of failing when the image is inserted.
+
+### Patch Changes
+
+- 339a4d0: Small ellipses and rounded corners keep their minimum tessellation detail again: ellipses use at least 16 segments and rounded corners at least 2 steps, so tiny shapes no longer turn into coarse polygons in hit testing and bounds.
+- 339a4d0: A connector whose binding update throws while pasting or importing is now reported through `events.onError` (context `clipboard bindings:<type>`) instead of being ignored; the pasted element keeps its original props as before.
+- 339a4d0: `editor.elements.describe` now reports an error thrown by an element type's `describe` hook through `events.onError` (context `describe:<type>`) instead of silently ignoring it; the description still falls back to the built-in or type label. `describeElement` takes an optional third argument, `report`, that receives such errors.
+- 339a4d0: `clipboard.pasteFromSystem()` falls back to the internal clipboard only when reading the system clipboard fails. When pasting what was read fails (for example an invalid payload, a permission error or a failing image insert), the promise now rejects with that error instead of pasting the internal clipboard in its place.
+- 339a4d0: `snapping.configure()` validates every setting (`enabled`, `objects`, `connectionPoints`, `guides` must be booleans; `gridTarget` one of `auto`, `intersection`, `center`) and ignores unknown keys, so snapping preferences from an imported file can no longer store invalid or extra values.
+
 ## 0.6.0
 
 ### Minor Changes
