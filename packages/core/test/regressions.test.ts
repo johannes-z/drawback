@@ -1,19 +1,15 @@
 import { describe, expect, test } from 'bun:test';
 import { number, object, string } from 'valibot';
 import {
+  createChangeSet,
   asElementId,
   createEditor,
   defineElement,
   type EditorErrorEvent,
   type ElementTypeChangeEvent,
-  type FrameScheduler,
   type ViewportChangeEvent,
 } from '../src/index.js';
-
-function createIdGenerator(prefix: string): () => string {
-  let next = 0;
-  return () => `${prefix}-${++next}`;
-}
+import { ManualScheduler, defined, idGenerator } from './helpers.js';
 
 const tokenElement = defineElement({
   type: 'test.token',
@@ -22,38 +18,10 @@ const tokenElement = defineElement({
   defaults: () => ({ characterId: 'unknown', health: 10 }),
 });
 
-class ManualFrameScheduler implements FrameScheduler {
-  private time = 0;
-  private callbacks: Array<(timestamp: number) => void> = [];
-
-  request(callback: (timestamp: number) => void): unknown {
-    this.callbacks.push(callback);
-    return callback;
-  }
-
-  cancel(handle: unknown): void {
-    this.callbacks = this.callbacks.filter((callback) => callback !== handle);
-  }
-
-  now(): number {
-    return this.time;
-  }
-
-  advance(milliseconds: number): void {
-    this.time += milliseconds;
-    const callbacks = this.callbacks;
-    this.callbacks = [];
-
-    for (const callback of callbacks) {
-      callback(this.time);
-    }
-  }
-}
-
 describe('change-set wire format', () => {
   test('replicates property removal through a JSON round trip', () => {
-    const source = createEditor({ idGenerator: createIdGenerator('source') });
-    const target = createEditor({ idGenerator: createIdGenerator('target') });
+    const source = createEditor({ idGenerator: idGenerator('source') });
+    const target = createEditor({ idGenerator: idGenerator('target') });
     target.document.load(source.document.serialize());
     const id = source.elements.create({
       type: 'core.rectangle',
@@ -95,13 +63,11 @@ describe('change-set wire format', () => {
   test('reports one result per operation when reference validation fails', () => {
     const editor = createEditor();
     const id = editor.elements.create({ type: 'core.rectangle', x: 0, y: 0, w: 1, h: 1 });
-    const result = editor.sync.applyChanges({
-      format: 'drawback/changes',
-      formatVersion: 1,
-      id: 'broken-reference',
-      origin: { kind: 'remote' },
-      ops: [{ op: 'patch', kind: 'element', id, set: { layerId: 'missing-layer' } }],
-    });
+    const result = editor.sync.applyChanges(
+      createChangeSet('broken-reference', { kind: 'remote' }, [
+        { op: 'patch', kind: 'element', id, set: { layerId: 'missing-layer' } },
+      ]),
+    );
 
     expect(result.status).toBe('rejected');
     expect(result.results.map((entry) => entry.index)).toEqual([0]);
@@ -131,19 +97,13 @@ describe('transactions', () => {
 
   test('creates a default layer when the document has none', () => {
     const editor = createEditor();
-    const layer = editor.layers.list()[0];
+    const layer = defined(editor.layers.list()[0]);
 
-    if (layer === undefined) {
-      throw new Error('Expected a default layer.');
-    }
-
-    editor.sync.applyChanges({
-      format: 'drawback/changes',
-      formatVersion: 1,
-      id: 'remove-layer',
-      origin: { kind: 'remote' },
-      ops: [{ op: 'delete', kind: 'layer', id: layer.id }],
-    });
+    editor.sync.applyChanges(
+      createChangeSet('remove-layer', { kind: 'remote' }, [
+        { op: 'delete', kind: 'layer', id: layer.id },
+      ]),
+    );
     expect(editor.layers.list()).toHaveLength(0);
 
     const id = editor.elements.create({ type: 'core.rectangle', x: 0, y: 0, w: 1, h: 1 });
@@ -277,7 +237,7 @@ describe('viewport', () => {
   });
 
   test('keeps the zoom anchor fixed throughout an animated zoom', async () => {
-    const scheduler = new ManualFrameScheduler();
+    const scheduler = new ManualScheduler();
     const editor = createEditor({ frameScheduler: scheduler });
     editor.viewport.setSize({ width: 800, height: 600 });
     const anchor = { x: 200, y: 150 };

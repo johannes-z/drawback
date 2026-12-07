@@ -5,11 +5,12 @@ import {
   type AnyEditor,
   type ChangeSet,
   type DocumentRecord,
+  type ElementCreateInput,
   type ElementId,
   type JsonValue,
   type LayerId,
 } from '../src/index.js';
-import { setupEditor } from './helpers.js';
+import { baseLayer, defined, setupEditor } from './helpers.js';
 
 type Actor = { readonly role: 'gm' | 'player'; readonly id: string };
 
@@ -17,14 +18,17 @@ const gm: Actor = { role: 'gm', id: 'gm' };
 const player: Actor = { role: 'player', id: 'p1' };
 
 function roleOf(actor: JsonValue | undefined): Actor | undefined {
-  return actor !== null && typeof actor === 'object' && !Array.isArray(actor)
-    ? (actor as unknown as Actor)
-    : undefined;
+  if (actor === null || typeof actor !== 'object' || !('role' in actor) || !('id' in actor)) {
+    return undefined;
+  }
+
+  const { role, id } = actor;
+  return (role === 'gm' || role === 'player') && typeof id === 'string' ? { role, id } : undefined;
 }
 
 function host() {
   const { editor } = setupEditor();
-  const base = editor.layers.list()[0]?.id as LayerId;
+  const base = baseLayer(editor);
   const secret = editor.layers.create({ name: 'GM', data: { 'test.gm': true } });
   editor.permissions.setResolver((target, computed, context) => {
     const actor = roleOf(context.actor);
@@ -56,7 +60,11 @@ function host() {
   return { editor, base, secret };
 }
 
-function rect(editor: AnyEditor, layerId: LayerId, extra: Record<string, unknown> = {}): ElementId {
+function rect(
+  editor: AnyEditor,
+  layerId: LayerId,
+  extra: Partial<Omit<ElementCreateInput, 'type' | 'layerId' | 'props'>> = {},
+): ElementId {
   return editor.elements.create({
     type: 'core.rectangle',
     layerId,
@@ -65,7 +73,7 @@ function rect(editor: AnyEditor, layerId: LayerId, extra: Record<string, unknown
     w: 10,
     h: 10,
     ...extra,
-  } as never);
+  });
 }
 
 function client(snapshot: unknown): AnyEditor {
@@ -162,7 +170,7 @@ describe('projection', () => {
       w: 10,
       h: 10,
       props: { assetId: asset, naturalWidth: 10, naturalHeight: 10 },
-    } as never);
+    });
     const viewer = client(editor.document.snapshotFor(player));
     expect(ids(viewer)).not.toContain(`element:${element}`);
     expect(ids(viewer)).not.toContain(`asset:${asset}`);
@@ -411,7 +419,7 @@ describe('create data', () => {
     editor.commands.execute('core.duplicate');
     const copy = editor.selection.get()[0];
     expect(copy).not.toBe(stamped);
-    expect(editor.elements.get(copy as ElementId)?.data?.['test.owner']).toBe('p1');
+    expect(editor.elements.get(defined(copy))?.data?.['test.owner']).toBe('p1');
     editor.elements.setCreateData(undefined);
     expect(editor.elements.get(rect(editor, base))?.data).toBeUndefined();
   });

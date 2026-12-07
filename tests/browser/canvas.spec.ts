@@ -1,4 +1,5 @@
 import { expect, test, type Page } from './fixtures.js';
+import { boxOf } from './ui-helpers.js';
 
 function parseWorldCoordinates(text: string | null): readonly [number, number] {
   const match = text?.match(/World (-?\d+\.\d+), (-?\d+\.\d+)/);
@@ -37,7 +38,7 @@ test('renders the scene and sizes backing stores for device pixel ratio', async 
     const context = canvas.getContext('2d');
 
     if (context === null) {
-      return 0;
+      throw new Error('2D context unavailable.');
     }
 
     const image = context.getImageData(0, 0, canvas.width, canvas.height);
@@ -80,12 +81,7 @@ test('makes HTML element views interactive when selected and repaints on runtime
   });
   const view = page.locator(`#canvas-a [data-canvas-element-id="${card.id}"]`);
   await expect(view).toHaveAttribute('data-canvas-interactive', 'false');
-  const host = await page.locator('#canvas-a').boundingBox();
-
-  if (host === null) {
-    throw new Error('Canvas host has no layout box.');
-  }
-
+  const host = await boxOf(page.locator('#canvas-a'));
   await page.mouse.click(host.x + card.center.x, host.y + card.center.y);
   await expect(view).toHaveAttribute('data-canvas-interactive', 'true');
   const button = view.locator('button');
@@ -97,13 +93,7 @@ test('makes HTML element views interactive when selected and repaints on runtime
 });
 
 test('supports wheel pan and cursor-centered modifier zoom', async ({ page }) => {
-  const host = page.locator('#canvas-a');
-  const bounds = await host.boundingBox();
-
-  if (bounds === null) {
-    throw new Error('Canvas host has no layout box.');
-  }
-
+  const bounds = await boxOf(page.locator('#canvas-a'));
   const cursorX = bounds.x + bounds.width * 0.6;
   const cursorY = bounds.y + bounds.height * 0.55;
   await page.mouse.move(cursorX, cursorY);
@@ -147,30 +137,34 @@ test('loads unknown elements and layer scenarios without losing the canvas view'
   await expect(page.locator('[data-testid="stats"]')).toContainText('drawn');
 });
 
-test('matches the mixed-shape visual baseline', async ({ page }, testInfo) => {
+test('matches the mixed-shape visual baseline', { tag: '@visual' }, async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'chromium', 'Visual baselines use Chromium at DPR 1.');
   const scene = page.locator('#canvas-a canvas[data-testid="canvas-scene"]');
 
-  await expect(scene).toHaveScreenshot('m2-shapes.png', { animations: 'disabled' });
+  await expect(scene).toHaveScreenshot('shapes.png', { animations: 'disabled' });
 });
 
-test('matches the layer visual baseline', async ({ page }, testInfo) => {
+test('matches the layer visual baseline', { tag: '@visual' }, async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'chromium', 'Visual baselines use Chromium at DPR 1.');
   const scene = page.locator('#canvas-a canvas[data-testid="canvas-scene"]');
   await page.locator('[data-testid="scene-select"]').selectOption('layers');
   await page.locator('[data-testid="load-scene"]').click();
 
-  await expect(scene).toHaveScreenshot('m2-layers.png', { animations: 'disabled' });
+  await expect(scene).toHaveScreenshot('layers.png', { animations: 'disabled' });
 });
 
-test('matches the custom-element visual baseline', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'chromium', 'Visual baselines use Chromium at DPR 1.');
-  const canvasRoot = page.locator('#canvas-a [data-testid="canvas-root"]');
+test(
+  'matches the custom-element visual baseline',
+  { tag: '@visual' },
+  async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chromium', 'Visual baselines use Chromium at DPR 1.');
+    const canvasRoot = page.locator('#canvas-a [data-testid="canvas-root"]');
 
-  await expect(canvasRoot).toHaveScreenshot('m2-custom-element.png', {
-    animations: 'disabled',
-  });
-});
+    await expect(canvasRoot).toHaveScreenshot('custom-element.png', {
+      animations: 'disabled',
+    });
+  },
+);
 
 interface ProbeScene {
   readonly layerHidden?: boolean;
@@ -322,13 +316,8 @@ test('positions, culls and unmounts HTML element views', async ({ page }) => {
   });
   const view = page.locator(`#canvas-a [data-canvas-element-id="${card.id}"]`);
   await expect(view).toHaveCount(1);
-  const hostBox = await page.locator('#canvas-a').boundingBox();
-  const viewBox = await view.boundingBox();
-
-  if (hostBox === null || viewBox === null) {
-    throw new Error('HTML view has no layout box.');
-  }
-
+  const hostBox = await boxOf(page.locator('#canvas-a'));
+  const viewBox = await boxOf(view);
   expect(Math.abs(viewBox.x + viewBox.width / 2 - hostBox.x - card.center.x)).toBeLessThan(1);
   expect(Math.abs(viewBox.y + viewBox.height / 2 - hostBox.y - card.center.y)).toBeLessThan(1);
 
@@ -356,12 +345,7 @@ async function viewportOf(page: Page, editor: 'editorA' | 'editorB') {
 }
 
 async function canvasPoint(page: Page): Promise<{ readonly x: number; readonly y: number }> {
-  const bounds = await page.locator('#canvas-a').boundingBox();
-
-  if (bounds === null) {
-    throw new Error('Canvas host has no layout box.');
-  }
-
+  const bounds = await boxOf(page.locator('#canvas-a'));
   return { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
 }
 

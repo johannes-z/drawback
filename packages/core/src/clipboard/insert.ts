@@ -17,7 +17,6 @@ import type {
   AssetRecord,
   ElementRecord,
   GroupRecord,
-  JsonObject,
   JsonValue,
   LayerRecord,
   OrderKey,
@@ -43,6 +42,7 @@ export interface InsertOptions {
   readonly sameDocument: boolean;
   readonly transaction?: TransactionOptions;
   readonly label?: string;
+  readonly report: (error: unknown, context: string) => void;
   /** Called with the asset id map before the transaction commits (e.g. to attach files). */
   readonly beforeCommit?: (maps: InsertMaps) => void;
 }
@@ -120,6 +120,7 @@ export function insertRecords(
 ): InsertResult {
   const assetMap = new Map<string, AssetId>();
   const newAssets: AssetCreateInput[] = [];
+  const createdAssets: AssetId[] = [];
   const existingAssets = editor.assets.list();
 
   for (const asset of records.assets) {
@@ -140,39 +141,41 @@ export function insertRecords(
 
     const id = asAssetId(sameId === undefined ? asset.id : generate());
     assetMap.set(asset.id, id);
-    const input: Record<string, unknown> = { ...asset, id };
-    delete input.kind;
-    newAssets.push(input as AssetCreateInput);
+    const { kind: _kind, ...input } = asset;
+    newAssets.push({ ...input, id });
+    createdAssets.push(id);
   }
 
   const layerMap = new Map<string, LayerId>();
   const layers = records.layers ?? [];
   const layerById = new Map(layers.map((layer) => [layer.id, layer]));
+  const newLayers = layers.map((layer) => ({ layer, id: asLayerId(generate()) }));
 
-  for (const layer of layers) {
-    layerMap.set(layer.id, asLayerId(generate()));
+  for (const { layer, id } of newLayers) {
+    layerMap.set(layer.id, id);
   }
 
   const groupById = new Map(records.groups.map((group) => [group.id, group]));
   const groupMap = new Map<string, GroupId>();
+  const newGroups = records.groups.map((group) => ({ group, id: asGroupId(generate()) }));
 
-  for (const group of records.groups) {
-    groupMap.set(group.id, asGroupId(generate()));
+  for (const { group, id } of newGroups) {
+    groupMap.set(group.id, id);
   }
 
   const elementMap = new Map<string, ElementId>();
   const skipped: { id: string; reason: 'unknown-type' | 'hook' }[] = [];
-  const pastable = records.elements.filter((element) => {
+  const pastable: { element: ElementRecord; id: ElementId }[] = [];
+
+  for (const element of records.elements) {
     if (definitionOf(element.type) === undefined) {
       skipped.push({ id: element.id, reason: 'unknown-type' });
-      return false;
+      continue;
     }
 
-    return true;
-  });
-
-  for (const element of pastable) {
-    elementMap.set(element.id, asElementId(generate()));
+    const id = asElementId(generate());
+    elementMap.set(element.id, id);
+    pastable.push({ element, id });
   }
 
   const idMap = new Map<string, string>(elementMap);
@@ -192,15 +195,15 @@ export function insertRecords(
   const inputs: ElementCreateInput[] = [];
   const elementIds: ElementId[] = [];
 
-  for (const element of pastable) {
-    const id = elementMap.get(element.id) as ElementId;
+  for (const { element, id } of pastable) {
     const layerId = layerMap.get(element.layerId) ?? options.layerFor(element);
     const definition = definitionOf(element.type);
     let props = remapAssetIds(element.props, assetMap);
 
     try {
       props = copiedConnectorProps(definition?.connector, { ...element, props }, idMap);
-    } catch {
+    } catch (error) {
+      options.report(error, `clipboard bindings:${element.type}`);
       props = element.props;
     }
 
@@ -220,18 +223,13 @@ export function insertRecords(
       // Children keep a copied frame; elsewhere they join whatever frame they land in.
       const frameId = idMap.get(element.frameId);
       const { frameId: _frame, ...rest } = record;
-      void _frame;
-      record =
-        frameId === undefined
-          ? (rest as ElementRecord)
-          : { ...rest, frameId: asElementId(frameId) };
+      record = frameId === undefined ? rest : { ...rest, frameId: asElementId(frameId) };
     }
 
     if (element.groupId !== undefined) {
       const groupId = groupMap.get(element.groupId);
       const { groupId: _dropped, ...rest } = record;
-      void _dropped;
-      record = groupId === undefined ? (rest as ElementRecord) : { ...rest, groupId };
+      record = groupId === undefined ? rest : { ...rest, groupId };
     }
 
     const hook = hooksOf(element.type)?.paste;
@@ -247,10 +245,8 @@ export function insertRecords(
       record = { ...next, id, layerId };
     }
 
-    const input: Record<string, unknown> = { ...record, order: nextOrder(layerId) };
-    delete input.kind;
-    delete input.typeVersion;
-    inputs.push(input as unknown as ElementCreateInput);
+    const { kind: _kind, typeVersion: _typeVersion, ...input } = record;
+    inputs.push({ ...input, order: nextOrder(layerId) });
     elementIds.push(id);
   }
 
@@ -290,13 +286,13 @@ export function insertRecords(
     lastChildOrder.set(parentId, order);
     return order;
   };
-  const sortedLayers = [...layers].sort(
+  const sortedLayers = newLayers.sort(
     (left, right) =>
-      depthOf(left, layerById) - depthOf(right, layerById) ||
-      (left.order < right.order ? -1 : left.order > right.order ? 1 : 0),
+      depthOf(left.layer, layerById) - depthOf(right.layer, layerById) ||
+      (left.layer.order < right.layer.order ? -1 : left.layer.order > right.layer.order ? 1 : 0),
   );
-  const sortedGroups = [...records.groups].sort(
-    (left, right) => depthOf(left, groupById) - depthOf(right, groupById),
+  const sortedGroups = newGroups.sort(
+    (left, right) => depthOf(left.group, groupById) - depthOf(right.group, groupById),
   );
 
   editor.transact(
@@ -305,13 +301,13 @@ export function insertRecords(
         transaction.assets.create(asset);
       }
 
-      for (const layer of sortedLayers) {
+      for (const { layer, id } of sortedLayers) {
         const newParent = layer.parentId === undefined ? undefined : layerMap.get(layer.parentId);
         const parentId = newParent ?? options.parentFor?.(layer);
         const order = newParent === undefined ? appendTo(parentId) : layer.order;
 
         transaction.layers.create({
-          id: layerMap.get(layer.id) as LayerId,
+          id,
           name: layer.name,
           order,
           hidden: layer.hidden,
@@ -323,23 +319,19 @@ export function insertRecords(
         });
       }
 
-      for (const group of sortedGroups) {
+      for (const { group, id } of sortedGroups) {
         const parentId = group.parentId === undefined ? undefined : groupMap.get(group.parentId);
         transaction.groups.create({
-          id: groupMap.get(group.id) as GroupId,
+          id,
           ...(group.name === undefined ? {} : { name: group.name }),
           ...(parentId === undefined ? {} : { parentId }),
           ...(group.locked ? { locked: true } : {}),
-          ...(group.permissions === undefined
-            ? {}
-            : { permissions: group.permissions as JsonObject }),
+          ...(group.permissions === undefined ? {} : { permissions: group.permissions }),
           ...(group.data === undefined ? {} : { data: group.data }),
         });
       }
 
-      for (const input of inputs) {
-        transaction.elements.create(input as never);
-      }
+      transaction.elements.createMany(inputs);
     },
     { label: options.label ?? 'Paste', ...options.transaction },
   );
@@ -347,7 +339,7 @@ export function insertRecords(
   return {
     ...maps,
     elementIds,
-    createdAssets: newAssets.map((asset) => asAssetId(asset.id as string)),
+    createdAssets,
     skipped,
   };
 }

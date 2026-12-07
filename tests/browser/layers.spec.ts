@@ -1,4 +1,5 @@
 import { expect, test, type Page } from './fixtures.js';
+import { origin, pixel } from './playground-helpers.js';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
@@ -65,35 +66,6 @@ test.beforeEach(async ({ page }) => {
     void hooks.editorA.viewport.set({ x: 0, y: 0, zoom: 1 });
   });
 });
-
-async function origin(page: Page) {
-  const bounds = await page.locator('#canvas-a').boundingBox();
-
-  if (bounds === null) {
-    throw new Error('Canvas host has no layout box.');
-  }
-
-  return bounds;
-}
-
-async function pixel(page: Page, x: number, y: number): Promise<readonly number[]> {
-  return page.evaluate(
-    async ([px, py]) => {
-      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      const canvas = document.querySelector('#canvas-a canvas[data-testid="canvas-scene"]');
-
-      if (!(canvas instanceof HTMLCanvasElement)) {
-        return [];
-      }
-
-      const ratio = canvas.width / canvas.clientWidth;
-      return [
-        ...(canvas.getContext('2d')?.getImageData(px * ratio, py * ratio, 1, 1).data ?? []),
-      ].slice(0, 3);
-    },
-    [x, y] as const,
-  );
-}
 
 async function selection(page: Page) {
   return page.evaluate(() =>

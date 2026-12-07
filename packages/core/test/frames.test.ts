@@ -1,6 +1,15 @@
 import { describe, expect, test } from 'bun:test';
-import { createEditor, type AnyEditor, type ElementId, type ElementRecord } from '../src/index.js';
-import { Pointer, idGenerator, setupEditor } from './helpers.js';
+import { FramesController } from '../src/frames/frames.js';
+import {
+  asElementId,
+  asLayerId,
+  asOrderKey,
+  createEditor,
+  type AnyEditor,
+  type ElementId,
+  type ElementRecord,
+} from '../src/index.js';
+import { Pointer, defined, idGenerator, setupEditor } from './helpers.js';
 
 function rect(editor: AnyEditor, x: number, y: number, w = 40, h = 40): ElementId {
   return editor.elements.create({ type: 'core.rectangle', x, y, w, h });
@@ -105,7 +114,7 @@ describe('frames', () => {
     const copyFrame = copies.find((copy) => editor.elements.get(copy)?.type === 'core.frame');
     const copyChild = copies.find((copy) => copy !== copyFrame);
     expect(copyFrame).toBeDefined();
-    expect(editor.elements.get(copyChild as ElementId)?.frameId).toBe(copyFrame);
+    expect(editor.elements.get(defined(copyChild))?.frameId).toBe(copyFrame);
     expect(editor.elements.get(child)?.frameId).toBe(id);
   });
 
@@ -120,7 +129,7 @@ describe('frames', () => {
       (pasted) => editor.elements.get(pasted)?.type === 'core.frame',
     );
     const pastedChild = result.elementIds.find((pasted) => pasted !== pastedFrame);
-    expect(editor.elements.get(pastedChild as ElementId)?.frameId).toBe(pastedFrame);
+    expect(editor.elements.get(defined(pastedChild))?.frameId).toBe(pastedFrame);
   });
 
   test('children outside the frame cannot be hit there', () => {
@@ -293,23 +302,30 @@ describe('frames', () => {
 });
 
 describe('frames controller in isolation', () => {
-  test('runs against a stub editor slice, without a full editor', async () => {
-    const { FramesController } = await import('../src/frames/frames.js');
+  test('runs against a stub editor slice, without a full editor', () => {
     const records = new Map<string, ElementRecord>();
-    const record = (id: string, x: number, frameId?: string): ElementRecord =>
-      ({
-        kind: 'element',
-        id,
-        type: frameId === undefined && id.startsWith('frame') ? 'core.frame' : 'core.rectangle',
-        x,
-        y: 0,
-        w: 10,
-        h: 10,
-        rotation: 0,
-        ...(frameId === undefined ? {} : { frameId }),
-      }) as unknown as ElementRecord;
+    const record = (id: string, x: number, frameId?: ElementId): ElementRecord => ({
+      kind: 'element',
+      id: asElementId(id),
+      type: frameId === undefined && id.startsWith('frame') ? 'core.frame' : 'core.rectangle',
+      typeVersion: 1,
+      layerId: asLayerId('layer'),
+      order: asOrderKey('a0'),
+      x,
+      y: 0,
+      w: 10,
+      h: 10,
+      rotation: 0,
+      flipX: false,
+      flipY: false,
+      hidden: false,
+      locked: false,
+      opacity: 1,
+      props: {},
+      ...(frameId === undefined ? {} : { frameId }),
+    });
     records.set('frame', record('frame', 0));
-    records.set('child', record('child', 2, 'frame'));
+    records.set('child', record('child', 2, asElementId('frame')));
     const events: string[] = [];
     const controller = new FramesController({
       editor: {
@@ -328,12 +344,12 @@ describe('frames controller in isolation', () => {
       report: () => undefined,
     });
     controller.rebuild(records.values());
-    expect(controller.api.children('frame' as ElementId)).toEqual(['child' as ElementId]);
+    expect(controller.api.children(asElementId('frame'))).toEqual([asElementId('child')]);
     const moved = controller.derivePreviews(
       new Map<ElementId, ElementRecord>([
-        ['frame' as ElementId, { ...records.get('frame')!, x: 5 }],
+        [asElementId('frame'), { ...defined(records.get('frame')), x: 5 }],
       ]),
     );
-    expect(moved.get('child' as ElementId)).toEqual({ x: 7, y: 0 });
+    expect(moved.get(asElementId('child'))).toEqual({ x: 7, y: 0 });
   });
 });

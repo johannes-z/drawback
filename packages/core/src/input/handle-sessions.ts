@@ -1,6 +1,5 @@
 import type { AnyEditor } from '../editor.js';
 import { applyMatrix, invertMatrix, elementMatrix } from '../geometry/matrix.js';
-import type { Box } from '../geometry/types.js';
 import type { InteractionsApi } from '../interactions/interactions.js';
 import type { PointerSession } from '../model/elements.js';
 import type { ElementRecord } from '../model/types.js';
@@ -14,11 +13,11 @@ import {
   scaleElements,
   snapAngle,
 } from '../transform/math.js';
-import { boxUnion } from '../geometry/boxes.js';
+import { boxCorners, boxFromPoints } from '../geometry/boxes.js';
 import type { ToolPointerEvent } from './types.js';
 
 /** What resize, rotate and custom handle drags need from the input router. */
-export interface HandleSessionDependencies {
+interface HandleSessionDependencies {
   readonly editor: AnyEditor;
   readonly selection: SelectionApi;
   readonly interactions: InteractionsApi;
@@ -38,15 +37,16 @@ export function startHandleSession(
 ): PointerSession | undefined {
   const editor = deps.editor;
   const records = deps.selection.elements();
+  const [first] = records;
 
-  if (records.length === 0) {
+  if (first === undefined) {
     return undefined;
   }
 
   const ids = records.map((element) => element.id);
 
   if (handle.kind === 'custom') {
-    return customHandleSession(deps, handle, down, records[0]);
+    return customHandleSession(deps, handle, down, first);
   }
 
   if (handle.kind === 'point' || handle.kind === 'midpoint') {
@@ -59,11 +59,9 @@ export function startHandleSession(
     toolId: deps.toolId(),
     pointerId: down.pointerId,
   });
-  let bounds: Box | undefined;
-
-  for (const element of records) {
-    bounds = boxUnion(bounds, editor.elements.boundsFor(element, 'geometric'));
-  }
+  const bounds = boxFromPoints(
+    records.flatMap((element) => boxCorners(editor.elements.boundsFor(element, 'geometric'))),
+  );
 
   const single = records.length === 1 ? records[0] : undefined;
   const uniform = records.some(
@@ -137,15 +135,9 @@ export function startHandleSession(
               }),
             ],
           ])
-        : scaleElements(
-            records,
-            bounds ?? { minX: 0, minY: 0, maxX: 0, maxY: 0 },
-            resizeHandle,
-            pointer,
-            {
-              fromCenter: event.modifiers.alt,
-            },
-          );
+        : scaleElements(records, bounds, resizeHandle, pointer, {
+            fromCenter: event.modifiers.alt,
+          });
 
     for (const [id, patch] of patches) {
       gesture.preview(id, patch);
@@ -172,7 +164,6 @@ export function startHandleSession(
         gesture.cancel();
       }
     },
-    onCancel: () => undefined,
   };
 }
 
@@ -180,15 +171,9 @@ function customHandleSession(
   deps: HandleSessionDependencies,
   handle: SelectionHandle,
   down: ToolPointerEvent,
-  element: ElementRecord | undefined,
+  element: ElementRecord,
 ): PointerSession | undefined {
-  const editor = deps.editor;
-
-  if (element === undefined) {
-    return undefined;
-  }
-
-  const definition = editor.elements.definitionOf(element.type);
+  const definition = deps.editor.elements.definitionOf(element.type);
   const custom = definition?.handles?.(element).find((candidate) => candidate.id === handle.id);
 
   if (custom === undefined) {

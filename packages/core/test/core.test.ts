@@ -10,9 +10,11 @@ import {
   defineElement,
   DOCUMENT_FORMAT,
   DOCUMENT_FORMAT_VERSION,
+  type EditorErrorEvent,
   type ElementProps,
   type ElementRecord,
 } from '../src/index.js';
+import { idGenerator } from './helpers.js';
 
 declare module '../src/index.js' {
   interface ElementTypes {
@@ -22,11 +24,6 @@ declare module '../src/index.js' {
 
 const augmentedProps: ElementProps<'test.augmented'> = { value: 'typed' };
 void augmentedProps;
-
-function createIdGenerator(prefix: string): () => string {
-  let next = 0;
-  return () => `${prefix}-${++next}`;
-}
 
 const tokenElement = defineElement({
   type: 'test.token',
@@ -40,7 +37,7 @@ const tokenElement = defineElement({
 
 describe('headless document engine', () => {
   test('exposes a headless public package entry point', () => {
-    const editor = createPublicEditor({ idGenerator: createIdGenerator('public') });
+    const editor = createPublicEditor({ idGenerator: idGenerator('public') });
 
     expect(editor.document.snapshot().records).toHaveLength(1);
     editor.dispose();
@@ -49,12 +46,12 @@ describe('headless document engine', () => {
   test('replicates create, update, and delete changes between editors', () => {
     const sender = createEditor({
       elements: [tokenElement],
-      idGenerator: createIdGenerator('sender'),
+      idGenerator: idGenerator('sender'),
     });
     const receiver = createEditor({
       elements: [tokenElement],
       document: sender.document.serialize(),
-      idGenerator: createIdGenerator('receiver'),
+      idGenerator: idGenerator('receiver'),
     });
     const stopSync = sender.document.onChange((changeSet) => {
       expect(receiver.sync.applyChanges(changeSet).status).toBe('applied');
@@ -83,7 +80,7 @@ describe('headless document engine', () => {
   });
 
   test('rejects invalid change sets atomically', () => {
-    const editor = createEditor({ idGenerator: createIdGenerator('atomic') });
+    const editor = createEditor({ idGenerator: idGenerator('atomic') });
     const id = editor.elements.create({
       type: 'core.rectangle',
       x: 1,
@@ -116,7 +113,7 @@ describe('headless document engine', () => {
   });
 
   test('rejects reused local transaction identifiers', () => {
-    const editor = createEditor({ idGenerator: createIdGenerator('duplicate-tx') });
+    const editor = createEditor({ idGenerator: idGenerator('duplicate-tx') });
     const id = editor.transact(
       (transaction) =>
         transaction.elements.create({
@@ -180,7 +177,7 @@ describe('headless document engine', () => {
     };
     const editor = createEditor({
       document: sourceSnapshot,
-      idGenerator: createIdGenerator('unknown'),
+      idGenerator: idGenerator('unknown'),
     });
 
     expect(editor.elements.unknown()).toHaveLength(1);
@@ -188,7 +185,7 @@ describe('headless document engine', () => {
     const serialized = editor.document.serialize();
     const reopened = createEditor({
       document: serialized,
-      idGenerator: createIdGenerator('reopened'),
+      idGenerator: idGenerator('reopened'),
     });
 
     expect(reopened.document.serialize()).toEqual(serialized);
@@ -210,11 +207,11 @@ describe('headless document engine', () => {
     editor.dispose();
   });
 
-  test('replays migrations when an older custom element type is registered', () => {
+  test('reports records of an older custom element type version instead of interpreting them', () => {
     const oldRecord: ElementRecord = {
       kind: 'element',
-      id: asElementId('legacy-1'),
-      type: 'test.legacy',
+      id: asElementId('old-1'),
+      type: 'test.versioned',
       typeVersion: 1,
       layerId: asLayerId('layer-1'),
       order: asOrderKey('a0'),
@@ -228,13 +225,13 @@ describe('headless document engine', () => {
       hidden: false,
       locked: false,
       opacity: 1,
-      props: { text: 'migrated' },
+      props: { text: 'old' },
     };
     const editor = createEditor({
       document: {
         format: DOCUMENT_FORMAT,
         formatVersion: DOCUMENT_FORMAT_VERSION,
-        id: 'document-legacy',
+        id: 'document-versioned',
         records: [
           {
             kind: 'layer',
@@ -248,37 +245,28 @@ describe('headless document engine', () => {
           oldRecord,
         ],
       },
-      idGenerator: createIdGenerator('migration'),
+      idGenerator: idGenerator('versioned'),
     });
-    const migratedElement = defineElement({
-      type: 'test.legacy',
-      version: 2,
-      schema: object({ text: string(), color: string() }),
-      defaults: () => ({ text: '', color: 'black' }),
-      migrations: {
-        2: (props) => {
-          if (props === null || typeof props !== 'object' || Array.isArray(props)) {
-            throw new TypeError('Expected object props.');
-          }
+    const errors: EditorErrorEvent[] = [];
+    editor.events.onError((event) => errors.push(event));
 
-          return { ...props, color: 'blue' };
-        },
-      },
-    });
+    editor.elements.registerType(
+      defineElement({
+        type: 'test.versioned',
+        version: 2,
+        schema: object({ text: string(), color: string() }),
+        defaults: () => ({ text: '', color: 'black' }),
+      }),
+    );
 
-    editor.elements.registerType(migratedElement);
-
-    expect(editor.elements.get(asElementId('legacy-1'))).toMatchObject({
-      typeVersion: 2,
-      props: { text: 'migrated', color: 'blue' },
-    });
-    expect(editor.document.revision).toBe(1);
-    expect(editor.sync.changesSince(0)[0]?.origin.kind).toBe('migration');
+    expect(errors.map((error) => error.context)).toEqual(['element type revival "test.versioned"']);
+    expect(editor.elements.get(asElementId('old-1'))).toEqual(oldRecord);
+    expect(editor.document.revision).toBe(0);
     editor.dispose();
   });
 
   test('defers mutations made during event dispatch until the current batch finishes', () => {
-    const editor = createEditor({ idGenerator: createIdGenerator('reentrant') });
+    const editor = createEditor({ idGenerator: idGenerator('reentrant') });
     const observed: number[] = [];
 
     editor.events.on('element.create', (event) => {
@@ -302,7 +290,7 @@ describe('headless document engine', () => {
   });
 
   test('emits subscribed element updates', () => {
-    const editor = createEditor({ idGenerator: createIdGenerator('element-update') });
+    const editor = createEditor({ idGenerator: idGenerator('element-update') });
     const id = editor.elements.create({
       type: 'core.rectangle',
       x: 0,
@@ -324,7 +312,7 @@ describe('headless document engine', () => {
   });
 
   test('rejects unsafe property paths without changing the document', () => {
-    const editor = createEditor({ idGenerator: createIdGenerator('unsafe') });
+    const editor = createEditor({ idGenerator: idGenerator('unsafe') });
     const id = editor.elements.create({
       type: 'core.rectangle',
       x: 0,
@@ -357,7 +345,7 @@ describe('headless document engine', () => {
   });
 
   test('rejects sparse change-set operation arrays', () => {
-    const editor = createEditor({ idGenerator: createIdGenerator('sparse') });
+    const editor = createEditor({ idGenerator: idGenerator('sparse') });
     const before = editor.document.snapshot();
     const operations = new Array<unknown>(1);
     const invalidChangeSet: unknown = {
@@ -374,7 +362,7 @@ describe('headless document engine', () => {
   });
 
   test('applies undefined change-set values as property removal', () => {
-    const editor = createEditor({ idGenerator: createIdGenerator('remove') });
+    const editor = createEditor({ idGenerator: idGenerator('remove') });
     const id = editor.elements.create({
       type: 'core.rectangle',
       x: 0,
@@ -398,7 +386,7 @@ describe('headless document engine', () => {
   });
 
   test('rejects element changes that reference a missing layer', () => {
-    const editor = createEditor({ idGenerator: createIdGenerator('missing-layer') });
+    const editor = createEditor({ idGenerator: idGenerator('missing-layer') });
     const id = editor.elements.create({
       type: 'core.rectangle',
       x: 0,
@@ -422,7 +410,7 @@ describe('headless document engine', () => {
   });
 
   test('rejects negative dimensions in geometry patches', () => {
-    const editor = createEditor({ idGenerator: createIdGenerator('negative-dimension') });
+    const editor = createEditor({ idGenerator: idGenerator('negative-dimension') });
     const id = editor.elements.create({
       type: 'core.rectangle',
       x: 0,

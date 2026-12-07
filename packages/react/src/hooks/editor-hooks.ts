@@ -200,8 +200,8 @@ export interface CommandState {
   readonly enabled: boolean;
   readonly label: string | undefined;
   readonly shortcuts: readonly string[];
-  /** Runs the command; returns whether it ran. */
-  readonly run: (args?: unknown) => boolean;
+  /** Runs the command; returns whether it ran, as a promise for async commands (see `commands.execute`). */
+  readonly run: (args?: unknown) => boolean | Promise<boolean>;
 }
 
 /** Events that re-check commands; high-frequency ones are left out, so `canRun` can't use them. */

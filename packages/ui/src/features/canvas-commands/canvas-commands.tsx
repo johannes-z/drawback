@@ -51,7 +51,11 @@ export function CanvasCommands(): ReactNode {
       const type = format === 'png' ? 'image/png' : 'text/plain';
       const blob = exported.then((result) => {
         if (format === 'svg') {
-          return new Blob([result.svg ?? ''], { type });
+          if (result.svg === undefined) {
+            throw new Error('SVG export produced no markup.');
+          }
+
+          return new Blob([result.svg], { type });
         }
 
         if (result.blob === undefined) {

@@ -52,7 +52,7 @@ function offset(point: Point, direction: Point | undefined, gap: number): Point 
     : { x: point.x + direction.x * gap, y: point.y + direction.y * gap };
 }
 
-export function connectorHooks(
+function connectorHooks(
   context: BindingContext,
   element: ElementRecord,
 ): ConnectorHooks | undefined {
@@ -159,7 +159,7 @@ export function pinSharedEnds(
 }
 
 /** True when the binding resolves to a point independent of the connector's other points. */
-export function isFixedBinding(binding: Binding): boolean {
+function isFixedBinding(binding: Binding): boolean {
   return binding.mode !== 'element';
 }
 
@@ -260,7 +260,7 @@ function targetBounds(context: BindingContext, binding: Binding): Box | undefine
     : shapeBounds(shape, elementMatrix(target));
 }
 
-export function resolveConnectorEnds(
+function resolveConnectorEnds(
   context: BindingContext,
   connector: ElementRecord,
 ): ResolvedConnectorEnds | undefined {

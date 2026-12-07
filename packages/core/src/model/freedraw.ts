@@ -10,9 +10,11 @@ import {
   number,
   object,
   optional,
+  picklist,
   pipe,
 } from 'valibot';
-import { distanceToOutline } from '../geometry/shapes.js';
+import { containsPoint, distanceToOutline } from '../geometry/shapes.js';
+import { simplifyPoints } from '../geometry/simplify.js';
 import type { Point, Shape } from '../geometry/types.js';
 import { defineElement } from './elements.js';
 import { mapPointsToBox } from './linear.js';
@@ -26,7 +28,7 @@ const unit = pipe(number(), finite(), minValue(0), maxValue(1));
 const signedUnit = pipe(number(), finite(), minValue(-1), maxValue(1));
 const taper = pipe(number(), finite(), minValue(0), maxValue(10_000));
 
-export const freedrawSchema = object({
+const freedrawSchema = object({
   points: pipe(
     array(pipe(number(), finite(), minValue(-1e7), maxValue(1e7))),
     minLength(3),
@@ -38,6 +40,7 @@ export const freedrawSchema = object({
     ),
   ),
   simulatePressure: optional(boolean(), true),
+  variability: optional(picklist(['constant', 'variable'])),
   options: optional(
     object({
       thinning: optional(signedUnit),
@@ -57,10 +60,15 @@ export interface FreedrawOptions {
   readonly taperEnd?: number;
 }
 
+/** `constant` strokes keep one width; `variable` ones follow (simulated) pressure. */
+export type FreedrawVariability = 'constant' | 'variable';
+
 export interface FreedrawProps {
   /** Flat `[x, y, pressure, …]` triples in element-local space. */
   readonly points: readonly number[];
   readonly simulatePressure: boolean;
+  /** Defaults to `variable`. */
+  readonly variability?: FreedrawVariability;
   readonly options?: FreedrawOptions;
 }
 
@@ -68,10 +76,23 @@ export interface FreedrawPoint extends Point {
   readonly pressure: number;
 }
 
+export function freedrawVariability(element: ElementRecord): FreedrawVariability {
+  const props = element.props;
+  return props !== null &&
+    typeof props === 'object' &&
+    Reflect.get(props, 'variability') === 'constant'
+    ? 'constant'
+    : 'variable';
+}
+
 /** Pen diameter for a stroke width; the canvas renders strokes at this size. */
-export function freedrawSize(strokeWidth: number): number {
-  // Excalidraw's 4.25 on its freedraw widths, which are half the preset widths.
-  return Math.max(1, strokeWidth * 2.125);
+export function freedrawSize(
+  strokeWidth: number,
+  variability: FreedrawVariability = 'variable',
+): number {
+  // Excalidraw's factors on its freedraw widths, which are half the preset widths: a 4.25 pen
+  // for pressure strokes and a 1.4 radius for constant ones.
+  return Math.max(1, strokeWidth * (variability === 'constant' ? 1.4 : 2.125));
 }
 
 function readFlat(element: ElementRecord): readonly number[] {
@@ -108,6 +129,30 @@ export function freedrawShape(element: ElementRecord): Shape {
   };
 }
 
+/** Excalidraw's `isPathALoop`: ends this close (in local units) close the stroke. */
+const CLOSE_DISTANCE = 8;
+
+/**
+ * The area a closed stroke fills with its background, like Excalidraw: the simplified centerline
+ * of a stroke whose ends meet; `undefined` for an open stroke.
+ */
+export function freedrawFillShape(element: ElementRecord): Shape | undefined {
+  const points = freedrawLocalPoints(element).map(({ x, y }) => ({ x, y }));
+  const first = points[0];
+  const last = points.at(-1);
+
+  if (
+    points.length < 3 ||
+    first === undefined ||
+    last === undefined ||
+    Math.hypot(last.x - first.x, last.y - first.y) > CLOSE_DISTANCE
+  ) {
+    return undefined;
+  }
+
+  return { kind: 'polyline', points: simplifyPoints(points, 0.75), closed: true };
+}
+
 export const freedrawElement = defineElement({
   type: FREEDRAW_TYPE,
   version: 1,
@@ -115,15 +160,20 @@ export const freedrawElement = defineElement({
   defaults: () => ({ points: [0, 0, 0.5], simulatePressure: true }),
   geometry: {
     shape: freedrawShape,
-    hitTest: (element, local, context) =>
-      distanceToOutline(freedrawShape(element), local) <=
-      context.tolerance + freedrawSize(resolveStyle(element).strokeWidth) / 2,
+    hitTest: (element, local, context) => {
+      const fill = context.filled ? freedrawFillShape(element) : undefined;
+      return (
+        (fill !== undefined && containsPoint(fill, local)) ||
+        distanceToOutline(freedrawShape(element), local) <=
+          context.tolerance +
+            freedrawSize(resolveStyle(element).strokeWidth, freedrawVariability(element)) / 2
+      );
+    },
     visualPadding: (element) => {
       const width = resolveStyle(element).strokeWidth;
-      return Math.max(0, freedrawSize(width) / 2 - width / 2);
+      return Math.max(0, freedrawSize(width, freedrawVariability(element)) / 2 - width / 2);
     },
-    filled: () => false,
   },
   capabilities: () => ({ bindable: false }),
-  style: { keys: ['strokeColor', 'strokeWidth', 'roughness', 'seed'] },
+  style: { keys: ['strokeColor', 'strokeWidth', 'fillColor', 'fillStyle', 'seed'] },
 });

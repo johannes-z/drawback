@@ -60,6 +60,8 @@ const DEFAULT_REQUEST: LevelRequest = { width: 1024, height: 1024 };
 const FULL_SIZE: LevelRequest = { width: Infinity, height: Infinity };
 const DEFAULT_BUDGET = 256 * 1024 * 1024;
 
+class HttpError extends Error {}
+
 function abortError(): Error {
   return new Error('The asset load was aborted.');
 }
@@ -125,9 +127,9 @@ function bytesOf(size: AssetDimensions, factor: number): number {
   return Math.ceil(size.width / factor) * Math.ceil(size.height / factor) * 4;
 }
 
-function closeLevel(level: Level): void {
-  if ('close' in level.source) {
-    level.source.close();
+function closeSource(source: Level['source']): void {
+  if ('close' in source) {
+    source.close();
   }
 }
 
@@ -166,7 +168,7 @@ export function createImageCache(document: Document, options: ImageCacheOptions 
 
     for (const level of entry.levels.values()) {
       totalBytes -= level.bytes;
-      closeLevel(level);
+      closeSource(level.source);
     }
 
     if (entry.objectUrl !== undefined) {
@@ -198,7 +200,7 @@ export function createImageCache(document: Document, options: ImageCacheOptions 
       } else if (entry.blob !== undefined || factor !== 1) {
         entry.levels.delete(factor);
         totalBytes -= level.bytes;
-        closeLevel(level);
+        closeSource(level.source);
       }
     }
   };
@@ -221,10 +223,7 @@ export function createImageCache(document: Document, options: ImageCacheOptions 
         delete entry.pending;
 
         if (entries.get(assetId) !== entry || entry.levels.has(factor)) {
-          if ('close' in source) {
-            source.close();
-          }
-
+          closeSource(source);
           return;
         }
 
@@ -279,16 +278,16 @@ export function createImageCache(document: Document, options: ImageCacheOptions 
       });
 
       if (!response.ok) {
-        throw new Error(`HTTP ${response.status} for ${url.href}`);
+        throw new HttpError(`HTTP ${response.status} for ${url.href}`);
       }
 
-      return await loadBlob((await response.blob()) as unknown as AssetBlob, signal);
+      return await loadBlob(await response.blob(), signal);
     } catch (error) {
       if (signal.aborted) {
         throw abortError();
       }
 
-      if (error instanceof Error && error.message.startsWith('HTTP ')) {
+      if (error instanceof HttpError) {
         throw error;
       }
 
@@ -337,10 +336,7 @@ export function createImageCache(document: Document, options: ImageCacheOptions 
     );
 
     if (aborted()) {
-      if ('close' in decoded.source) {
-        decoded.source.close();
-      }
-
+      closeSource(decoded.source);
       throw abortError();
     }
 
@@ -392,10 +388,7 @@ export function createImageCache(document: Document, options: ImageCacheOptions 
           }
 
           // Only image elements draw some formats, such as SVG served without its type.
-          const element = await loadBlobElement(
-            loaded.blob as unknown as AssetBlob,
-            request.signal,
-          );
+          const element = await loadBlobElement(loaded.blob, request.signal);
           return store(request.assetId, element, request.signal);
         },
       );

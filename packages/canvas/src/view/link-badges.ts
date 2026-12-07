@@ -8,6 +8,7 @@ import {
   type ViewportState,
 } from '@drawback/core';
 import type { MountCanvasOptions } from '../renderer.js';
+import { fitText } from '../text/fit-text.js';
 
 /** Hit box of a link badge in screen pixels; the icon is drawn centered inside it. */
 const LINK_BADGE_SIZE = 18;
@@ -48,28 +49,6 @@ function drawLinkBadge(
 const TOOLTIP_FONT = '12px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 const TOOLTIP_MAX_TEXT = 320;
 
-/** Shortens `text` with an ellipsis until it fits `maxWidth` in the context's current font. */
-function fitText(context: CanvasRenderingContext2D, text: string, maxWidth: number): string {
-  if (context.measureText(text).width <= maxWidth) {
-    return text;
-  }
-
-  let low = 0;
-  let high = text.length;
-
-  while (low < high) {
-    const middle = Math.ceil((low + high) / 2);
-
-    if (context.measureText(`${text.slice(0, middle)}…`).width <= maxWidth) {
-      low = middle;
-    } else {
-      high = middle - 1;
-    }
-  }
-
-  return `${text.slice(0, low)}…`;
-}
-
 /** Dark rounded tooltip with the link's URL, above the badge and kept inside the view. */
 function drawLinkTooltip(
   context: CanvasRenderingContext2D,
@@ -79,7 +58,7 @@ function drawLinkTooltip(
 ): void {
   context.save();
   context.font = TOOLTIP_FONT;
-  const text = fitText(context, url, TOOLTIP_MAX_TEXT);
+  const text = fitText(context, url, TOOLTIP_MAX_TEXT, '…');
   const paddingX = 10;
   const height = 28;
   const width = context.measureText(text).width + paddingX * 2;

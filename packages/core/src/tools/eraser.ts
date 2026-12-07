@@ -80,7 +80,7 @@ function toleranceOf(editor: AnyEditor): number {
     : DEFAULT_TOLERANCE;
 }
 
-function erasable(editor: AnyEditor, ids: readonly ElementId[]): readonly ElementId[] {
+function erasable(editor: AnyEditor, ids: readonly ElementId[]): ElementId[] {
   return editor.transform.eligible(ids, 'delete').map((element) => element.id);
 }
 
@@ -104,7 +104,7 @@ function sweptTargets(editor: AnyEditor, from: Point, to: Point, topmost: boolea
     }
   }
 
-  return [...erasable(editor, [...hits])];
+  return erasable(editor, [...hits]);
 }
 
 export function createEraserTool(): ToolDefinition {
@@ -199,13 +199,13 @@ export function createEraserTool(): ToolDefinition {
         return;
       }
 
-      endTrail(context.editor, current);
+      const editor = context.editor;
+      endTrail(editor, current);
 
       if (event.dragging) {
-        extend(context.editor, current, event.world, event.modifiers.alt);
+        extend(editor, current, event.world, event.modifiers.alt);
       }
 
-      const editor = context.editor;
       const ids = erasable(editor, [...current.marked]);
 
       if (ids.length === 0) {

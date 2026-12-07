@@ -12,6 +12,13 @@ export type GroupId = BrandedId<'group'>;
 export type AssetId = BrandedId<'asset'>;
 export type IdGenerator = () => string;
 
+const NAMESPACED_ID = /^[a-z][a-z0-9-]*(?:\.[a-z0-9-]+)+$/;
+
+/** Lowercase dotted id such as `fumble.tokens`, used for plugins, capabilities, masks and kinds. */
+export function isNamespacedId(value: string): boolean {
+  return NAMESPACED_ID.test(value);
+}
+
 export function hasControlCharacter(value: string): boolean {
   for (let index = 0; index < value.length; index += 1) {
     const code = value.charCodeAt(index);

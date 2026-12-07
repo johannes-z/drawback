@@ -51,7 +51,7 @@ registry.toolbar.register({
           w: 28,
           h: 28,
           props: { label: 'Pin' },
-        } as never);
+        });
         editor.selection.set([id]);
       }}
     >
@@ -129,7 +129,7 @@ window.__defaultEditor = { editor, secondEditor, registry };
 
 declare global {
   interface Window {
-    __defaultEditor?: {
+    __defaultEditor: {
       readonly editor: typeof editor;
       readonly secondEditor: typeof secondEditor;
       readonly registry: typeof registry;

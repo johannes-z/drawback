@@ -1,12 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 import {
+  asElementId,
   linearWorldPoints,
   type AnyEditor,
   type BindingChangeEvent,
   type ElementId,
-  type ElementRecord,
 } from '../src/index.js';
-import { setupEditor } from './helpers.js';
+import { defined, setupEditor } from './helpers.js';
 
 function scene(editor: AnyEditor) {
   const sharp = { cornerRadius: 0 };
@@ -43,8 +43,8 @@ function scene(editor: AnyEditor) {
 }
 
 function ends(editor: AnyEditor, id: ElementId) {
-  const points = linearWorldPoints(editor.elements.get(id) as ElementRecord);
-  return { start: points[0]!, end: points.at(-1)! };
+  const points = linearWorldPoints(defined(editor.elements.get(id)));
+  return { start: defined(points[0]), end: defined(points.at(-1)) };
 }
 
 describe('bindings', () => {
@@ -126,8 +126,8 @@ describe('bindings', () => {
     editor.bindings.bind(arrow, 'end', { elementId: b, mode: 'element', gap: 4 });
 
     const [copyA, copyArrow] = editor.transform.duplicate([a, arrow]);
-    const copied = editor.bindings.get(copyArrow!);
-    expect(copied.start?.elementId).toBe(copyA!);
+    const copied = editor.bindings.get(defined(copyArrow));
+    expect(copied.start?.elementId).toBe(copyA);
     expect(copied.end).toBeNull();
   });
 
@@ -156,7 +156,7 @@ describe('bindings', () => {
     ).toThrow();
     expect(() =>
       editor.bindings.bind(arrow, 'start', {
-        elementId: 'missing' as ElementId,
+        elementId: asElementId('missing'),
         mode: 'element',
         gap: 0,
       }),
@@ -206,15 +206,17 @@ describe('bindings', () => {
       rotation: Math.PI / 2,
       style: { cornerRadius: 0 },
     });
-    const { binding, point } = editor.bindings.candidate({ x: 104, y: -3 })!;
+    const { binding, point } = defined(editor.bindings.candidate({ x: 104, y: -3 }));
     expect(binding).toMatchObject({ elementId: sharp, mode: 'anchor', anchor: 'ne' });
     // The gap of 4 leads away from the corner diagonally.
     expect(point.x).toBeCloseTo(100 + 4 * Math.SQRT1_2);
     expect(point.y).toBeCloseTo(-4 * Math.SQRT1_2);
 
-    const corner = editor.bindings.anchors(round).find(({ id }) => id === 'se')!.point;
+    const { point: corner } = defined(editor.bindings.anchors(round).find(({ id }) => id === 'se'));
     expect(Math.hypot(corner.x - 380, corner.y - 80)).toBeCloseTo(20);
-    const rotated = editor.bindings.anchors(turned).find(({ id }) => id === 'nw')!.point;
+    const { point: rotated } = defined(
+      editor.bindings.anchors(turned).find(({ id }) => id === 'nw'),
+    );
     expect(rotated.x).toBeCloseTo(700);
     expect(rotated.y).toBeCloseTo(0);
   });

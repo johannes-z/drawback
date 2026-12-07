@@ -45,7 +45,7 @@ export interface SelectionHandle {
 }
 
 /** Replaces the box handles; `boxHandles(gap)` returns them, with the knobs `gap` pixels further out. */
-export type SelectionHandleOverride = (
+type SelectionHandleOverride = (
   records: readonly ElementRecord[],
   boxHandles: (gap: number) => readonly SelectionHandle[],
 ) => readonly SelectionHandle[] | undefined;
@@ -284,10 +284,6 @@ export class SelectionController {
       .filter((element): element is ElementRecord => element !== undefined);
   }
 
-  #isLocked(element: ElementRecord): boolean {
-    return this.#host.editor.elements.isLocked(element.id);
-  }
-
   #bounds(kind: BoundsKind): Box | undefined {
     let bounds: Box | undefined;
 
@@ -320,7 +316,8 @@ export class SelectionController {
   }
 
   #handles(): readonly SelectionHandle[] {
-    const records = this.#records().filter((element) => !this.#isLocked(element));
+    const editor = this.#host.editor;
+    const records = this.#records().filter((element) => !editor.elements.isLocked(element.id));
 
     if (records.length === 0 || records.length !== this.#ids.length) {
       return [];

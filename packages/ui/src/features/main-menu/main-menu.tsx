@@ -1,4 +1,4 @@
-import { convertExcalidraw, type AnyEditor } from '@drawback/core';
+import { convertExcalidraw, toError, type AnyEditor } from '@drawback/core';
 import { useEditor } from '@drawback/react';
 import { useRef, useState, type ReactNode } from 'react';
 import { useUi, type ThemeSetting } from '../../stores/ui-context.js';
@@ -53,9 +53,7 @@ export function MainMenu({ items, fileName = 'canvas', onOpenFile }: MainMenuPro
   const [error, setError] = useState<string | undefined>(undefined);
   const open = isOpen('mainMenu');
   const fail = (cause: unknown): void =>
-    setError(
-      t('error.import', { message: cause instanceof Error ? cause.message : String(cause) }),
-    );
+    setError(t('error.import', { message: toError(cause).message }));
   const replaceWith = async (file: File): Promise<void> => {
     if (
       editor.elements.query({ includeHidden: true }).length === 0 ||
@@ -174,6 +172,7 @@ export function MainMenu({ items, fileName = 'canvas', onOpenFile }: MainMenuPro
                 ]}
                 onChange={setTheme}
                 testId="theme"
+                segmented
               />
             </div>
           )}

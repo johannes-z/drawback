@@ -139,19 +139,19 @@ export function handleRovingKeys(
   orientation: 'horizontal' | 'vertical',
 ): void {
   const root = event.currentTarget;
-  const field = event.target as HTMLElement;
+  const field = event.target;
 
   // Arrow keys belong to text, number and select fields (menus can hold settings fields).
   if (
-    field.tagName === 'SELECT' ||
-    field.tagName === 'TEXTAREA' ||
+    field instanceof HTMLSelectElement ||
+    field instanceof HTMLTextAreaElement ||
     (field instanceof HTMLInputElement && !['checkbox', 'radio', 'button'].includes(field.type))
   ) {
     return;
   }
 
   const items = focusables(root);
-  const index = items.indexOf(document.activeElement as HTMLElement);
+  const index = items.findIndex((item) => item === document.activeElement);
   const next = orientation === 'horizontal' ? 'ArrowRight' : 'ArrowDown';
   const previous = orientation === 'horizontal' ? 'ArrowLeft' : 'ArrowUp';
   let target: number | undefined;
@@ -167,9 +167,11 @@ export function handleRovingKeys(
     target = items.length - 1;
   }
 
-  if (target !== undefined && items[target] !== undefined) {
+  const item = target === undefined ? undefined : items[target];
+
+  if (item !== undefined) {
     event.preventDefault();
-    items[target]?.focus();
+    item.focus();
   }
 }
 
@@ -185,7 +187,12 @@ function useDismiss(
 ): void {
   // Effect events read the latest refs and callback without re-subscribing on every render.
   const onPointer = useEffectEvent((event: PointerEvent): void => {
-    const target = event.target as Node;
+    const target = event.target;
+
+    if (!(target instanceof Node)) {
+      return;
+    }
+
     // Popovers opened from inside this one (a color picker in a menu) portal after it.
     const nested = (target instanceof Element ? target : target.parentElement)?.closest(
       '.db-popover',
@@ -284,7 +291,7 @@ export function Popover({
       return undefined;
     }
 
-    const previous = document.activeElement as HTMLElement | null;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     // Content can mark its preferred first focus (e.g. the active color) with data-autofocus.
     const preferred = ref.current?.querySelector<HTMLElement>('[data-autofocus]:not(:disabled)');
     (preferred ?? focusables(ref.current ?? document.body)[0])?.focus();
@@ -390,14 +397,14 @@ export function Dialog({ open, onClose, title, testId, wide, children }: DialogP
   const { t } = useUi();
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
-  const close = useEffectEvent(() => onClose());
+  const close = useEffectEvent(onClose);
 
   useEffect(() => {
     if (!open) {
       return undefined;
     }
 
-    const previous = document.activeElement as HTMLElement | null;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const root = ref.current ?? document.body;
     (root.querySelector<HTMLElement>('[data-autofocus]') ?? focusables(root)[0])?.focus();
     // Catch Escape outside the dialog too: Safari doesn't focus clicked buttons, downloads blur.
@@ -413,7 +420,7 @@ export function Dialog({ open, onClose, title, testId, wide, children }: DialogP
     document.addEventListener('keydown', onDocumentKey);
     return () => {
       document.removeEventListener('keydown', onDocumentKey);
-      previous?.focus?.();
+      previous?.focus();
     };
   }, [open]);
 
@@ -500,6 +507,7 @@ export function Choice<Value extends string | number>({
   onChange,
   testId,
   disabled,
+  segmented,
 }: {
   readonly label: string;
   readonly value: Value | undefined;
@@ -507,10 +515,12 @@ export function Choice<Value extends string | number>({
   readonly onChange: (value: Value) => void;
   readonly testId?: string;
   readonly disabled?: boolean | undefined;
+  /** One framed control with a filled active segment (settings), instead of separate buttons. */
+  readonly segmented?: boolean;
 }): ReactNode {
   return (
     <div
-      className="db-choice"
+      className={cx('db-choice', segmented === true && 'db-segmented')}
       role="radiogroup"
       aria-label={label}
       data-testid={testId}

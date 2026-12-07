@@ -334,11 +334,12 @@ export function mountMinimap(
       return;
     }
 
-    frame = window?.requestAnimationFrame(draw) ?? undefined;
-
     if (window === null) {
       draw();
+      return;
     }
+
+    frame = window.requestAnimationFrame(draw);
   };
 
   let drag:

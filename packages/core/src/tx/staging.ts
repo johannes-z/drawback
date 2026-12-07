@@ -16,9 +16,9 @@ export interface MutableRecordMap {
   delete(key: string): boolean;
 }
 
-export const deletedRecord = Symbol('deleted-record');
+const deletedRecord = Symbol('deleted-record');
 
-export type RecordDraftValue = DocumentRecord | typeof deletedRecord;
+type RecordDraftValue = DocumentRecord | typeof deletedRecord;
 
 export class RecordOverlay implements RecordCollectionView, MutableRecordMap {
   readonly #changes = new Map<string, RecordDraftValue>();

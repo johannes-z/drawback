@@ -60,6 +60,17 @@ const architect = 'M3 15.2c3-1.2 5.4-6 8.4-6s3 3.6 4.8 3.6 3-1.8 4.8-3.6';
 const cartoonist =
   'M3 14.6c1.2-.6 1.8-2.4 3-3.6s1.8.6 3-1.2 1.8-2.4 3-1.8 1.2 3 2.4 3 1.8-1.2 3-1.8 1.8-1.2 3.6-2.4';
 const dashed = { strokeDasharray: '2 3' };
+const square = (
+  <rect
+    x={4}
+    y={4}
+    width={16}
+    height={16}
+    rx={2}
+  />
+);
+const hatch = 'M4 10l6-6M4 16l12-12M6 20l14-14M12 20l8-8';
+const wave = 'M4 15c2-5 4-7 6-5s3 5 6 4 3-5 4-6';
 
 export const styleIcons: Readonly<Record<string, IconComponent>> = {
   ...arrowheadIcons,
@@ -86,6 +97,49 @@ export const styleIcons: Readonly<Record<string, IconComponent>> = {
       <path
         d="M3.6 17.6c1.8-1.2 2.4-3.6 4.2-4.2s1.2 1.2 3-.6 2.4-3 3.6-1.8.6 2.4 2.4 1.8 1.8-1.8 4.2-2.4"
         strokeWidth={1}
+      />
+    </>,
+  ),
+  // Fill styles, like Excalidraw's: a square hatched one way, both ways, or filled.
+  fillHachure: svg(
+    <>
+      {square}
+      <path
+        d={hatch}
+        strokeWidth={1.5}
+      />
+    </>,
+  ),
+  fillCrossHatch: svg(
+    <>
+      {square}
+      <path
+        d={`${hatch}M4 10l10 10M4 4l16 16M10 4l10 10`}
+        strokeWidth={1.5}
+      />
+    </>,
+  ),
+  fillSolid: svg(
+    <rect
+      x={4}
+      y={4}
+      width={16}
+      height={16}
+      rx={2}
+      fill="currentColor"
+    />,
+  ),
+  // Pressure: an even wave, and one that swells in the middle like a pen stroke.
+  pressureConstant: svg(<path d={wave} />),
+  pressureVariable: svg(
+    <>
+      <path
+        d={wave}
+        strokeWidth={1.5}
+      />
+      <path
+        d="M8 10c1.2-.6 1.8-.2 2.6.8s1.6 3 3.4 3.4"
+        strokeWidth={3.5}
       />
     </>,
   ),

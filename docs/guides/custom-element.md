@@ -1,6 +1,6 @@
 # Custom elements
 
-Custom elements are first-class document records with typed props, Standard Schema validation, versioned migrations, and change-set participation. M2 adds optional geometry and browser renderers; tools and selection hooks arrive with later milestones.
+Custom elements are first-class document records with typed props, Standard Schema validation, a type version, and change-set participation. M2 adds optional geometry and browser renderers; tools and selection hooks arrive with later milestones.
 
 ```ts
 import { createEditor, defineElement } from '@drawback/core';
@@ -46,7 +46,7 @@ editor.dispose();
 
 Definitions and validators are registered per editor instance. A custom type needs a namespaced identifier and cannot register under the reserved `core.` namespace.
 
-Use a `migrations` entry keyed by each target version to upgrade old records. Documents containing unregistered types preserve those records without interpreting their `props`; after registration, compatible records are validated and revived. Invalid or newer-version records remain unknown instead of being silently dropped.
+Records carry the `typeVersion` of the definition that wrote them; there are no migrations, so a record with an older version is rejected. Documents containing unregistered types preserve those records without interpreting their `props`; after registration, records of the current version are validated and revived. Invalid, older- or newer-version records remain unknown instead of being silently dropped.
 
 ## Geometry
 
@@ -116,7 +116,7 @@ Custom capabilities are not part of the editor defaults, so `allow` grants them 
 
 ## Styles, anchors and connectors (M6)
 
-- `style: { keys, defaults? }` declares which [style keys](../spec/style.md) the type honors; `editor.styles` only applies those keys and materializes their defaults on creation. Types without a declaration keep the M2 keys (`strokeColor`, `strokeWidth`, `strokeStyle`, `fillColor`, `fillStyle`).
+- `style: { keys, defaults? }` declares which [style keys](../spec/style.md) the type honors; `editor.styles` only applies those keys and materializes their defaults on creation. Types without a declaration support no style keys.
 - `geometry.anchors(element)` exposes named connection points in local coordinates for `anchor` bindings; `compassAnchors(element)` returns `n`/`e`/`s`/`w`/`center`. `capabilities.bindable: false` prevents arrows from binding to the type.
 - `connector: { endpoints, path, withEndpoints, withBindings }` turns a type into a connector that binds like `core.arrow`. See [connectors and bindings](./connectors-and-bindings.md).
 

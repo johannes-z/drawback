@@ -10,7 +10,7 @@ import {
   type GridChangeEvent,
 } from '../src/index.js';
 import { object } from 'valibot';
-import { Pointer, idGenerator, key, setupEditor } from './helpers.js';
+import { Pointer, defined, idGenerator, key, setupEditor } from './helpers.js';
 
 /** Object snapping (edges, centers, corners, alignment) is opt-in; these tests exercise it. */
 function setupObjectSnapping(): ReturnType<typeof setupEditor> {
@@ -105,6 +105,19 @@ describe('snapping engine', () => {
     expect(editor.snapping.snapPoint({ x: 333, y: 347 }).snapped).toBe(false);
   });
 
+  test('configure validates every setting and keeps only known keys', () => {
+    const { editor } = setupEditor();
+    const before = editor.snapping.settings();
+    expect(() => editor.snapping.configure({ objects: 'yes' } as never)).toThrow(ValidationError);
+    expect(() => editor.snapping.configure({ gridTarget: 'corner' } as never)).toThrow(
+      ValidationError,
+    );
+    expect(() => editor.snapping.configure({ tolerance: null } as never)).toThrow(ValidationError);
+    expect(editor.snapping.settings()).toEqual(before);
+    const next = editor.snapping.configure({ guides: false, extra: 1 } as never);
+    expect(next).toEqual({ ...before, guides: false });
+  });
+
   test('object snapping is off by default; grid and anchor snapping stay on', () => {
     const { editor } = setupEditor();
     rect(editor, 0, 0);
@@ -120,7 +133,7 @@ describe('snapping engine', () => {
   });
 
   test('prefers closer element points and breaks ties deterministically', () => {
-    const results: string[] = [];
+    const results: boolean[] = [];
 
     for (const order of [0, 1]) {
       const { editor } = setupObjectSnapping();
@@ -131,10 +144,10 @@ describe('snapping engine', () => {
       const result = editor.snapping.snapPoint({ x: 102, y: 3 });
       expect(result.point).toEqual({ x: 100, y: 0 });
       expect(result.matches[0]?.kind).toBe('corner');
-      results.push(String(result.matches[0]?.elementId === ids[1]));
+      results.push(result.matches[0]?.elementId === ids[1]);
     }
 
-    expect(results).toEqual(['true', 'true']);
+    expect(results).toEqual([true, true]);
   });
 
   test('tolerance is in screen pixels', () => {
@@ -150,8 +163,8 @@ describe('snapping engine', () => {
     const { editor } = setupObjectSnapping();
     const anchor = rect(editor, 0, 0);
     const moving = rect(editor, 300, 300);
-    const hidden = rect(editor, 500, 0, 100, 100, { hidden: true });
-    const locked = rect(editor, 0, 500, 100, 100, { locked: true });
+    rect(editor, 500, 0, 100, 100, { hidden: true });
+    rect(editor, 0, 500, 100, 100, { locked: true });
     const result = editor.snapping.snapBox(
       { minX: 104, minY: 3, maxX: 204, maxY: 103 },
       { exclude: [moving] },
@@ -167,7 +180,6 @@ describe('snapping engine', () => {
       editor.snapping.snapBox({ minX: 2, minY: 503, maxX: 52, maxY: 553 }, { exclude: [anchor] })
         .snapped,
     ).toBe(false);
-    expect([hidden, locked]).toHaveLength(2);
   });
 
   test('custom strategies, providers and the snapTargets hook', () => {
@@ -227,7 +239,7 @@ describe('tool integration', () => {
     const id = rect(editor, -20, -20, 40, 40);
     editor.selection.set([id]);
     new Pointer(editor).drag([0, 0], [55, 10]);
-    const element = editor.elements.get(id)!;
+    const element = defined(editor.elements.get(id));
     const center = { x: element.x + 20, y: element.y + 20 };
     const snapped = editor.grid.snapPoint(center, 'center');
     expect(center.x).toBeCloseTo(snapped.x);
@@ -252,17 +264,17 @@ describe('tool integration', () => {
     const pointer = new Pointer(editor);
     key(editor, 'r');
     pointer.drag([12, 13], [57, 44]);
-    const created = editor.elements.query({ type: 'core.rectangle' })[0]!;
+    const created = defined(editor.elements.query({ type: 'core.rectangle' })[0]);
     expect(created).toMatchObject({ x: 10, y: 10, w: 50, h: 30 });
 
     editor.selection.set([created.id]);
-    const east = editor.selection.handles().find((handle) => handle.id === 'e')!;
+    const east = defined(editor.selection.handles().find((handle) => handle.id === 'e'));
     pointer.drag([east.position.x, east.position.y], [east.position.x + 23, east.position.y]);
     expect(editor.elements.get(created.id)?.w).toBe(70);
 
     key(editor, 'l');
     pointer.drag([102, 103], [147, 103]);
-    const line = editor.elements.query({ type: 'core.line' })[0]!;
+    const line = defined(editor.elements.query({ type: 'core.line' })[0]);
     expect(line).toMatchObject({ x: 100, y: 100, w: 50 });
   });
 

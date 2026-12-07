@@ -1,16 +1,9 @@
 import { expect, test, type Page } from './fixtures.js';
+import { boxOf } from './ui-helpers.js';
 
 const URL = 'http://localhost:3001/';
 
-async function hostBox(page: Page, peer: string) {
-  const box = await page.locator(`[data-testid="canvas-${peer}"]`).boundingBox();
-
-  if (box === null) {
-    throw new Error(`Canvas ${peer} has no layout box.`);
-  }
-
-  return box;
-}
+const hostBox = (page: Page, peer: string) => boxOf(page.locator(`[data-testid="canvas-${peer}"]`));
 
 async function hashes(page: Page): Promise<readonly string[]> {
   return page.evaluate(() => [
@@ -237,29 +230,33 @@ test('synchronizes across browser tabs with BroadcastChannel', async ({
   await second.close();
 });
 
-test('matches the remote presence visual baseline', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'chromium', 'Visual baselines use Chromium at DPR 1.');
-  await page.evaluate(() => {
-    const editorB = window.__multiplayer?.peers()[1]?.editor;
-    const editorA = window.__multiplayer?.peers()[0]?.editor;
-    const id = editorA?.elements.query({ type: 'core.ellipse' })[0]?.id;
+test(
+  'matches the remote presence visual baseline',
+  { tag: '@visual' },
+  async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chromium', 'Visual baselines use Chromium at DPR 1.');
+    await page.evaluate(() => {
+      const editorB = window.__multiplayer?.peers()[1]?.editor;
+      const editorA = window.__multiplayer?.peers()[0]?.editor;
+      const id = editorA?.elements.query({ type: 'core.ellipse' })[0]?.id;
 
-    if (editorA === undefined || editorB === undefined || id === undefined) {
-      throw new Error('Editors unavailable.');
-    }
+      if (editorA === undefined || editorB === undefined || id === undefined) {
+        throw new Error('Editors unavailable.');
+      }
 
-    editorA.presence.configure({ track: { cursor: false } });
-    editorB.presence.update('a', {
-      cursor: { x: 200, y: 260 },
-      selection: [id],
-      name: 'Alice',
-      color: '#e8590c',
+      editorA.presence.configure({ track: { cursor: false } });
+      editorB.presence.update('a', {
+        cursor: { x: 200, y: 260 },
+        selection: [id],
+        name: 'Alice',
+        color: '#e8590c',
+      });
     });
-  });
-  await expect(
-    page.locator('[data-testid="canvas-b"] [data-testid="canvas-root"]'),
-  ).toHaveScreenshot('m5-remote-presence.png');
-});
+    await expect(
+      page.locator('[data-testid="canvas-b"] [data-testid="canvas-root"]'),
+    ).toHaveScreenshot('remote-presence.png');
+  },
+);
 
 test('streams bound arrows following a remote target drag before release', async ({ page }) => {
   const box = await hostBox(page, 'a');
@@ -268,7 +265,7 @@ test('streams bound arrows following a remote target drag before release', async
     const target = editor?.elements.query({ type: 'core.rectangle' })[0];
 
     if (editor === undefined || target === undefined) {
-      return '';
+      throw new Error('Editors unavailable.');
     }
 
     return editor.elements.create({

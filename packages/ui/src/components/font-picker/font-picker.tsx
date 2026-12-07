@@ -1,6 +1,7 @@
 import type { AnyEditor, FontCategory, FontDescriptor, FontId } from '@drawback/core';
 import { useEditor, useEditorValue } from '@drawback/react';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { Translate } from '../../lib/i18n.js';
 import { useUi } from '../../stores/ui-context.js';
 import { Icon } from '../icons.js';
 import { Choice, Popover, cx } from '../primitives.js';
@@ -19,8 +20,6 @@ const CATEGORY_ICONS: Readonly<Record<FontCategory, string>> = {
   hand: 'fontHand',
   display: 'fontDisplay',
 };
-
-type Translate = ReturnType<typeof useUi>['t'];
 
 /** Role name of a built-in id ("Hand-drawn"), else the font's own name. */
 export function fontRoleLabel(editor: AnyEditor, t: Translate, id: FontId): string {
@@ -67,8 +66,6 @@ export function FontPicker({ value, onChange }: FontPickerProps): ReactNode {
   const fonts = useEditorValue((current) => current.fonts.list(), { events: ['font.status'] });
   const used = useEditorValue((current) => current.fonts.used(), {
     events: ['document.change', 'document.load'],
-    equals: (left, right) =>
-      left.length === right.length && left.every((id, index) => id === right[index]),
   });
 
   // Load every listed font so the names render in their own faces.

@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom';
 
 interface PortalEntry {
   readonly id: number;
-  readonly key: object;
   readonly host: HTMLElement;
   readonly node: ReactNode;
 }
@@ -17,7 +16,7 @@ export class PortalRegistry {
 
   set(key: object, host: HTMLElement, node: ReactNode): void {
     const id = this.entries.get(key)?.id ?? (this.nextId += 1);
-    this.entries.set(key, { id, key, host, node });
+    this.entries.set(key, { id, host, node });
     this.publish();
   }
 
@@ -76,14 +75,5 @@ export function PortalHost({ registry }: { readonly registry: PortalRegistry }):
     registry.getSnapshot,
     registry.getSnapshot,
   );
-  return entries.map((entry) => (
-    <PortalSlot
-      key={entry.id}
-      entry={entry}
-    />
-  ));
-}
-
-function PortalSlot({ entry }: { readonly entry: PortalEntry }): ReactNode {
-  return createPortal(entry.node, entry.host);
+  return entries.map((entry) => createPortal(entry.node, entry.host, String(entry.id)));
 }

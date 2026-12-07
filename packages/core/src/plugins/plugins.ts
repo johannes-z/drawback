@@ -1,3 +1,4 @@
+import { isNamespacedId } from '../model/ids.js';
 import { DuplicateIdError, ValidationError } from '../errors.js';
 import type { EditingHost } from '../editing-host.js';
 import type { AnyEditor, CommitHook, CommitHookOptions } from '../editor.js';
@@ -11,7 +12,6 @@ import type { CapabilityRegistration } from '../permissions/capabilities.js';
 import type { ToolDefinition } from '../tools/tools.js';
 
 /** Plugin facets other packages add via declaration merging (`canvas`, `ui`). */
-// eslint-disable-next-line @typescript-eslint/no-empty-interface
 export interface PluginFacets {}
 
 /** A feature packaged as one unit: everything it registers is installed and removed together. */
@@ -26,7 +26,6 @@ export interface EditorPlugin extends Partial<PluginFacets> {
   readonly fonts?: readonly FontDescriptor[];
   readonly tools?: readonly ToolDefinition[];
   // Commands take any argument type; the registry stores them untyped.
-  // oxlint-disable-next-line no-explicit-any
   readonly commands?: readonly CommandDefinition<any>[];
   readonly keymap?: readonly {
     readonly shortcut: string;
@@ -56,11 +55,9 @@ export interface PluginsApi {
   list(): readonly EditorPlugin[];
 }
 
-const PLUGIN_ID = /^[a-z][a-z0-9-]*(?:\.[a-z0-9-]+)+$/;
-
 /** Validates and freezes a plugin definition. */
 export function definePlugin<const Plugin extends EditorPlugin>(plugin: Plugin): Plugin {
-  if (!PLUGIN_ID.test(plugin.id)) {
+  if (!isNamespacedId(plugin.id)) {
     throw new ValidationError(`Plugin id "${plugin.id}" must be namespaced, e.g. "app.feature".`);
   }
 

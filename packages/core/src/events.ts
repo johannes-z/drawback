@@ -1,3 +1,4 @@
+import type { HistoryMode } from './editor-api.js';
 import { toError } from './errors.js';
 import type { LinkOpenEvent } from './links/links.js';
 import type { IoExportEvent, IoImportEvent } from './io/io.js';
@@ -16,21 +17,20 @@ import type { PluginChangeEvent } from './plugins/plugins.js';
 import type { FontStatusEvent } from './fonts/fonts.js';
 import type { ChangeSet } from './tx/change-set.js';
 import type { DocumentSnapshot, ElementRecord } from './model/types.js';
-import type { ElementId, LayerId } from './model/ids.js';
+import type { ElementId, GroupId, LayerId } from './model/ids.js';
 import type { ViewportChangeEvent } from './viewport/types.js';
 import type { SelectionChangeEvent } from './selection/selection.js';
 import type {
   InteractionCommitEvent,
+  InteractionConflictEvent,
   InteractionEvent,
   InteractionPreviewEvent,
 } from './interactions/interactions.js';
 import type { CursorChangeEvent, HandleHoverEvent, PointerMoveEvent } from './input/types.js';
-import type { ToolChangeEvent } from './tools/tools.js';
+import type { ToolChangeEvent, ToolDefaultsChangeEvent } from './tools/tools.js';
 import type { HistoryChangeEvent, HistoryConflictEvent } from './history/history.js';
 import type { PermissionsChangeEvent } from './permissions/permissions.js';
 import type { ModeChangeEvent } from './modes/modes.js';
-import type { GroupId } from './model/ids.js';
-import type { InteractionConflictEvent } from './interactions/interactions.js';
 import type { RemotePreviewEvent } from './interactions/remote.js';
 import type { OverlayChangeEvent } from './overlays/overlays.js';
 import type { PresenceChangeEvent } from './presence/presence.js';
@@ -46,7 +46,7 @@ export interface DocumentChangeEvent {
 
 export interface TransactionCommitEvent extends DocumentChangeEvent {
   readonly label?: string;
-  readonly history?: 'record' | 'skip' | 'merge' | 'amend';
+  readonly history?: HistoryMode;
   readonly mergeKey?: string;
 }
 
@@ -162,6 +162,7 @@ export interface EditorEventMap {
   'interaction.cancel': InteractionEvent;
   'interaction.preview': InteractionPreviewEvent;
   'tool.change': ToolChangeEvent;
+  'tool.defaults.change': ToolDefaultsChangeEvent;
   'history.change': HistoryChangeEvent;
   'history.conflict': HistoryConflictEvent;
   'cursor.change': CursorChangeEvent;
@@ -295,7 +296,7 @@ export class EventHub implements EventApi {
     callback();
   }
 
-  dispatchBatch(events: readonly InternalEvent[], beforeEvents?: () => void): void {
+  dispatchBatch(events: readonly InternalEvent[]): void {
     if (this.#disposed) {
       return;
     }
@@ -307,10 +308,6 @@ export class EventHub implements EventApi {
     this.#dispatching = true;
 
     try {
-      if (beforeEvents !== undefined) {
-        this.#runCallback(beforeEvents, 'before event dispatch');
-      }
-
       for (const event of events) {
         this.#dispatchOne(event);
       }
@@ -377,7 +374,7 @@ export class EventHub implements EventApi {
       }
 
       try {
-        entry.callback(event.name, event.value as never);
+        entry.callback(event.name, event.value);
       } catch (error) {
         this.#dispatchError(error, 'any-event listener');
       }
@@ -409,8 +406,7 @@ export class EventHub implements EventApi {
       try {
         entry.callback({ error: normalizedError, context });
       } catch (listenerError) {
-        const reportedError = toError(listenerError);
-        surfaceUnhandledError(reportedError);
+        surfaceUnhandledError(toError(listenerError));
       }
     }
   }

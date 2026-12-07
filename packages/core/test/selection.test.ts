@@ -1,5 +1,10 @@
 import { describe, expect, test } from 'bun:test';
-import { NotFoundError, asElementId, type SelectionChangeEvent } from '../src/index.js';
+import {
+  createChangeSet,
+  NotFoundError,
+  asElementId,
+  type SelectionChangeEvent,
+} from '../src/index.js';
 import { Pointer, setupEditor } from './helpers.js';
 
 describe('selection', () => {
@@ -42,13 +47,9 @@ describe('selection', () => {
 
     editor.elements.update(b, { hidden: true });
     editor.sync.applyChanges(
-      {
-        format: 'drawback/changes',
-        formatVersion: 1,
-        id: 'remote-delete',
-        origin: { kind: 'remote' },
-        ops: [{ op: 'delete', kind: 'element', id: a }],
-      },
+      createChangeSet('remote-delete', { kind: 'remote' }, [
+        { op: 'delete', kind: 'element', id: a },
+      ]),
       { origin: { kind: 'remote' } },
     );
 

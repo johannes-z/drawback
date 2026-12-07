@@ -2,8 +2,9 @@ import { ValidationError } from '../errors.js';
 import type { EditingHost, EditorSlice } from '../editing-host.js';
 import type { ElementUpdate } from '../editor.js';
 import { asElementId, type ElementId } from '../model/ids.js';
-import { cloneJson, freezeJson } from '../model/json.js';
-import type { ElementRecord, JsonObject, JsonValue } from '../model/types.js';
+import { cloneJson, freezeJson, isJsonObject } from '../model/json.js';
+import { asOrderKey } from '../model/order.js';
+import type { ElementRecord, JsonValue } from '../model/types.js';
 import type { ChangeSet } from '../tx/change-set.js';
 
 /** The part of the editor this module uses. */
@@ -70,10 +71,8 @@ const PATCH_FIELDS = new Set([
 ]);
 const NUMERIC_FIELDS = ['x', 'y', 'w', 'h', 'rotation'] as const;
 const MAX_PREVIEW_ELEMENTS = 5_000;
-
-function isObject(value: JsonValue): value is JsonObject {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
+/** Order key of previewed creations; it sorts above every committed element. */
+const CREATION_ORDER = asOrderKey('\uffff');
 
 function finite(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
@@ -206,12 +205,7 @@ export class RemotePreviewStore {
     }
   }
 
-  list(): readonly {
-    readonly peerId: string;
-    readonly previewId: string;
-    readonly kind: string;
-    readonly records: readonly ElementRecord[];
-  }[] {
+  list(): readonly RemotePreview[] {
     return [...this.#peers].map(([peerId, entry]) => ({
       peerId,
       previewId: entry.previewId,
@@ -233,7 +227,7 @@ export class RemotePreviewStore {
   }
 
   #isCreation(entry: PeerPreview, id: ElementId): boolean {
-    return entry.targets.get(id)?.order === '￿';
+    return entry.targets.get(id)?.order === CREATION_ORDER;
   }
 
   #viewable(record: ElementRecord): boolean {
@@ -282,13 +276,16 @@ export class RemotePreviewStore {
       return target;
     }
 
-    const blended: Record<string, unknown> = { ...target };
-
-    for (const field of NUMERIC_FIELDS) {
-      blended[field] = from[field] + (target[field] - from[field]) * progress;
-    }
-
-    return Object.freeze(blended) as unknown as ElementRecord;
+    const mix = (field: (typeof NUMERIC_FIELDS)[number]): number =>
+      from[field] + (target[field] - from[field]) * progress;
+    return Object.freeze({
+      ...target,
+      x: mix('x'),
+      y: mix('y'),
+      w: mix('w'),
+      h: mix('h'),
+      rotation: mix('rotation'),
+    });
   }
 
   #buildTargets(preview: RemotePreviewInput): Map<ElementId, ElementRecord> {
@@ -321,7 +318,7 @@ export class RemotePreviewStore {
       ) {
         targets.set(
           creation.id,
-          freezeJson({ ...creation, order: '￿' }) as unknown as ElementRecord,
+          freezeJson({ ...creation, order: CREATION_ORDER }) as unknown as ElementRecord,
         );
       }
     }
@@ -332,7 +329,7 @@ export class RemotePreviewStore {
   #validate(input: unknown): RemotePreviewInput {
     const value = cloneJson(input, 'preview');
 
-    if (!isObject(value)) {
+    if (!isJsonObject(value)) {
       throw new ValidationError('Remote previews must be objects.');
     }
 
@@ -350,7 +347,7 @@ export class RemotePreviewStore {
       throw new ValidationError('Remote preview done flag is invalid.');
     }
 
-    if (patches === undefined || !isObject(patches)) {
+    if (patches === undefined || !isJsonObject(patches)) {
       throw new ValidationError('Remote preview patches must be an object.');
     }
 
@@ -369,7 +366,7 @@ export class RemotePreviewStore {
     const validatedPatches: Record<string, ElementUpdate> = {};
 
     for (const [id, patch] of Object.entries(patches)) {
-      if (!isObject(patch)) {
+      if (!isJsonObject(patch)) {
         throw new ValidationError('Remote preview patches must be objects.');
       }
 
@@ -384,7 +381,7 @@ export class RemotePreviewStore {
 
     const validatedCreations = creationList.map((creation) => {
       if (
-        !isObject(creation) ||
+        !isJsonObject(creation) ||
         creation.kind !== 'element' ||
         typeof creation.id !== 'string' ||
         typeof creation.type !== 'string' ||

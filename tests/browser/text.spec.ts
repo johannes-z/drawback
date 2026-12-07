@@ -1,4 +1,11 @@
 import { expect, test, type Page } from './fixtures.js';
+import { origin, pixel } from './playground-helpers.js';
+
+declare global {
+  interface Window {
+    recordPreview(text: string): void;
+  }
+}
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
@@ -31,16 +38,6 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-async function origin(page: Page): Promise<{ readonly x: number; readonly y: number }> {
-  const bounds = await page.locator('#canvas-a').boundingBox();
-
-  if (bounds === null) {
-    throw new Error('Canvas host has no layout box.');
-  }
-
-  return { x: bounds.x, y: bounds.y };
-}
-
 async function texts(page: Page): Promise<string[]> {
   return page.evaluate(() =>
     (window.__canvasPlayground?.editorA.elements.query({ type: 'core.text' }) ?? []).map(
@@ -53,25 +50,6 @@ async function record(page: Page, id: string) {
   return page.evaluate(
     (elementId) => window.__canvasPlayground?.editorA.elements.get(elementId as never),
     id,
-  );
-}
-
-async function pixel(page: Page, x: number, y: number): Promise<readonly number[]> {
-  return page.evaluate(
-    async ([px, py]) => {
-      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      const canvas = document.querySelector('#canvas-a canvas[data-testid="canvas-scene"]');
-
-      if (!(canvas instanceof HTMLCanvasElement)) {
-        return [];
-      }
-
-      const ratio = canvas.width / canvas.clientWidth;
-      return [
-        ...(canvas.getContext('2d')?.getImageData(px * ratio, py * ratio, 1, 1).data ?? []),
-      ].slice(0, 3);
-    },
-    [x, y] as const,
   );
 }
 
@@ -247,7 +225,7 @@ test('commits only the final text of an IME composition', async ({ page, browser
       const text = (event.creations[0]?.props as { text?: string } | undefined)?.text;
 
       if (text !== undefined) {
-        void (window as unknown as { recordPreview(text: string): void }).recordPreview(text);
+        window.recordPreview(text);
       }
     }),
   );
@@ -292,7 +270,7 @@ test('textarea line breaks match the layout engine', async ({ page }) => {
         const editor = window.__canvasPlayground?.editorA;
 
         if (editor === undefined) {
-          return [];
+          throw new Error('Editor unavailable.');
         }
 
         await editor.viewport.set({ x: 0, y: 0, zoom: scale });
@@ -331,7 +309,7 @@ test('loads the bundled fonts and falls back when a font fails', async ({ page }
     const editor = window.__canvasPlayground?.editorA;
 
     if (editor === undefined) {
-      return [];
+      throw new Error('Editor unavailable.');
     }
 
     editor.events.on('error', () => undefined);
@@ -357,13 +335,13 @@ test('loads the bundled fonts and falls back when a font fails', async ({ page }
   expect(await texts(page)).toEqual(['fallback']);
 });
 
-test('matches the text visual baseline', async ({ page }, testInfo) => {
+test('matches the text visual baseline', { tag: '@visual' }, async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'chromium', 'Visual baselines use Chromium at DPR 1.');
   await page.evaluate(() => {
     const editor = window.__canvasPlayground?.editorA;
 
     if (editor === undefined) {
-      return;
+      throw new Error('Editor unavailable.');
     }
 
     editor.text.create({ text: 'Sans regular', x: 20, y: 40 });
@@ -431,5 +409,5 @@ test('matches the text visual baseline', async ({ page }, testInfo) => {
   await page.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
   );
-  await expect(page.locator('#canvas-a')).toHaveScreenshot('m7-text.png');
+  await expect(page.locator('#canvas-a')).toHaveScreenshot('text.png');
 });

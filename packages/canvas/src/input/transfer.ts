@@ -1,15 +1,9 @@
 import { toError } from '@drawback/core';
 import type { AnyEditor, AssetBlob, ElementId, Point } from '@drawback/core';
+import { isEditable } from './editable-target.js';
 
 const IMAGE_URL = /^https?:\/\/\S+\.(?:png|jpe?g|gif|webp|avif|svg|bmp)(?:[?#]\S*)?$/i;
 const OFFSET = 24;
-
-function isEditable(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLElement &&
-    (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
-  );
-}
 
 function imageFiles(data: DataTransfer | null): File[] {
   if (data === null) {
@@ -63,11 +57,7 @@ async function insertAll(
 ): Promise<void> {
   const created: ElementId[] = [];
   const inputs =
-    files.length > 0
-      ? files.map((file) => ({ file: file as unknown as AssetBlob }))
-      : url === undefined
-        ? []
-        : [{ url }];
+    files.length > 0 ? files.map((file) => ({ file })) : url === undefined ? [] : [{ url }];
 
   for (const [index, input] of inputs.entries()) {
     try {
@@ -183,7 +173,7 @@ export function createFilePicker(
       input.dataset.testid = 'image-file-input';
       const finish = (files: readonly File[]): void => {
         input.remove();
-        resolve(files as unknown as readonly AssetBlob[]);
+        resolve(files);
       };
       input.addEventListener('change', () => finish([...(input.files ?? [])]), { once: true });
       input.addEventListener('cancel', () => finish([]), { once: true });

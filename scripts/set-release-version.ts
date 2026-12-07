@@ -40,11 +40,11 @@ for (const name of readdirSync(join(ROOT, 'packages'))) {
 
   const changelogPath = join(directory, 'CHANGELOG.md');
   const changelog = readFileSync(changelogPath, 'utf8');
-  const next = changelog.indexOf('\n## ', changelog.indexOf(`## ${prepared}`) + 1);
-  const end = next < 0 ? changelog.length : next;
   const start = changelog.indexOf(`## ${prepared}`);
 
   if (start >= 0) {
+    const next = changelog.indexOf('\n## ', start + 1);
+    const end = next < 0 ? changelog.length : next;
     const section = changelog
       .slice(start, end)
       .replace(`## ${prepared}`, `## ${target}`)

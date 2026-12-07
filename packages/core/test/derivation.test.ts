@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { asElementId, asLayerId, asOrderKey } from '../src/index.js';
 import type { ChangeOperation } from '../src/tx/change-set.js';
 import {
   runCommitDerivations,
@@ -6,11 +7,28 @@ import {
   type CommitDerivationContext,
 } from '../src/tx/derivation.js';
 
-const put = (id: string): ChangeOperation =>
-  ({
-    op: 'put',
-    record: { kind: 'element', id },
-  }) as unknown as ChangeOperation;
+const put = (id: string): ChangeOperation => ({
+  op: 'put',
+  record: {
+    kind: 'element',
+    id: asElementId(id),
+    type: 'core.rectangle',
+    typeVersion: 1,
+    layerId: asLayerId('layer'),
+    order: asOrderKey('a0'),
+    x: 0,
+    y: 0,
+    w: 1,
+    h: 1,
+    rotation: 0,
+    flipX: false,
+    flipY: false,
+    hidden: false,
+    locked: false,
+    opacity: 1,
+    props: {},
+  },
+});
 
 function harness(intended: readonly string[]) {
   const diffs: string[][] = [];
@@ -23,6 +41,7 @@ function harness(intended: readonly string[]) {
         diffs.push([...keys]);
         return keys.map((key) => put(key.slice('element:'.length)));
       },
+      // shortcut: the steps under test only read `operations`, a full context needs a live transaction, upgrade if steps read more
       context: (operations: readonly ChangeOperation[]) =>
         ({ operations }) as unknown as CommitDerivationContext,
     },

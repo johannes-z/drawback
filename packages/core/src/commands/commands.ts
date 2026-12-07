@@ -26,7 +26,8 @@ export interface CommandsApi {
     options?: { readonly replace?: boolean },
   ): () => void;
   unregister(id: string): boolean;
-  execute(id: string, args?: unknown): boolean;
+  /** `false` when `canRun` refuses; a command whose `run` returns a promise returns one that settles when it finishes. */
+  execute(id: string, args?: unknown): boolean | Promise<boolean>;
   canExecute(id: string, args?: unknown): boolean;
   has(id: string): boolean;
   list(): readonly CommandInfo[];
@@ -95,8 +96,8 @@ export class CommandRegistry {
           return false;
         }
 
-        command.run(args, context);
-        return true;
+        const result = command.run(args, context);
+        return result instanceof Promise ? result.then(() => true) : true;
       },
       canExecute: (id, args) => {
         const command = this.#commands.get(id);

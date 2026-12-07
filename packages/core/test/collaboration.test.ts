@@ -167,7 +167,7 @@ describe('remote previews', () => {
         .rendered()
         .map((record): string => record.id)
         .sort(),
-    ).toEqual(['ghost', id as string].sort());
+    ).toEqual(['ghost', id].sort());
 
     apply(200);
     scheduler.advance(40);

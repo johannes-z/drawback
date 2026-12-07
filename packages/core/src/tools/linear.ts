@@ -8,7 +8,7 @@ import type { Binding } from '../bindings/types.js';
 import type { BindingCandidate } from '../bindings/bindings.js';
 import type { AnyEditor } from '../editor.js';
 import type { Point } from '../geometry/types.js';
-import type { Modifiers, ToolPointerEvent } from '../input/types.js';
+import type { Modifiers } from '../input/types.js';
 import type { Gesture } from '../interactions/interactions.js';
 import { snapToAngle } from '../linear/linear.js';
 import { asElementId, type ElementId } from '../model/ids.js';
@@ -19,6 +19,7 @@ import {
   linearFromWorldPoints,
 } from '../model/linear.js';
 import type { ElementRecord, JsonObject } from '../model/types.js';
+import { isJsonObject } from '../model/json.js';
 import { defineTool, type ToolContext, type ToolDefinition } from './tools.js';
 
 interface Draft {
@@ -34,10 +35,6 @@ interface Draft {
 
 const CLOSE_DISTANCE = 8;
 const UNROTATED = { rotation: 0, flipX: false, flipY: false };
-
-function isObject(value: unknown): value is JsonObject {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
 
 /** Creation tool for `core.line` / `core.arrow`: drag for two points, click-click for more. */
 export function createLinearTool(options: {
@@ -103,7 +100,7 @@ export function createLinearTool(options: {
 
   const elbowDefault = (editor: AnyEditor, toolId: string): boolean => {
     const props = editor.tools.getDefaults(toolId).props;
-    return options.type === ARROW_TYPE && isObject(props) && props.elbowed === true;
+    return options.type === ARROW_TYPE && isJsonObject(props) && props.elbowed === true;
   };
 
   const worldPoints = (current: Draft): Point[] => {
@@ -128,7 +125,7 @@ export function createLinearTool(options: {
     const placement = linearFromWorldPoints(UNROTATED, world, 0.01);
     const props: Record<string, unknown> = {
       ...(options.type === LINE_TYPE ? { curved: true } : {}),
-      ...(isObject(defaults.props) ? defaults.props : {}),
+      ...(isJsonObject(defaults.props) ? defaults.props : {}),
       points: placement.points.map(([x, y]) => [x, y]),
     };
 
@@ -155,6 +152,7 @@ export function createLinearTool(options: {
       h: placement.h,
       props: props as JsonObject,
       ...(defaults.style === undefined ? {} : { style: defaults.style }),
+      ...(defaults.opacity === undefined ? {} : { opacity: defaults.opacity }),
     };
     const record = current.gesture.previewCreate(input);
     const snap = options.bind ? editor.bindings.derive(record) : undefined;
@@ -323,7 +321,7 @@ export function createLinearTool(options: {
       current.cursor = snapped(current, event.world, event.modifiers, context.editor);
       update(context.editor, context, current);
     },
-    onPointerUp(event: ToolPointerEvent, context) {
+    onPointerUp(event, context) {
       const current = draft;
 
       if (current === undefined) {

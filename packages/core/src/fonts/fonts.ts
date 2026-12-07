@@ -1,3 +1,4 @@
+import { urlScheme } from '../assets/url.js';
 import { ValidationError } from '../errors.js';
 import type { EditingHost, EditorSlice } from '../editing-host.js';
 import { isFontId, type FontId, type FontStyle } from '../model/style.js';
@@ -76,20 +77,22 @@ export interface FontsApi {
   css(font: { family: FontId; size: number; weight: number; style: FontStyle }): string;
 }
 
+const SANS_FONT: FontDescriptor = Object.freeze({
+  id: 'core.sans',
+  category: 'sans',
+  family: 'system-ui',
+  fallback: Object.freeze([
+    '-apple-system',
+    'Segoe UI',
+    'Roboto',
+    'Helvetica',
+    'Arial',
+    'sans-serif',
+  ]),
+});
+
 export const BUILTIN_FONT_DESCRIPTORS: readonly FontDescriptor[] = Object.freeze([
-  Object.freeze({
-    id: 'core.sans',
-    category: 'sans',
-    family: 'system-ui',
-    fallback: Object.freeze([
-      '-apple-system',
-      'Segoe UI',
-      'Roboto',
-      'Helvetica',
-      'Arial',
-      'sans-serif',
-    ]),
-  }),
+  SANS_FONT,
   Object.freeze({
     id: 'core.hand',
     category: 'hand',
@@ -123,6 +126,10 @@ const GENERIC_FAMILIES = new Set([
 ]);
 const FAMILY_NAME = /^[\p{L}\p{N} _-]{1,128}$/u;
 const FONT_CATEGORIES: readonly FontCategory[] = ['sans', 'serif', 'mono', 'hand', 'display'];
+
+function isFontCategory(value: unknown): value is FontCategory {
+  return FONT_CATEGORIES.some((category) => category === value);
+}
 const CSS_DESCRIPTOR = /^[a-zA-Z0-9 ,+?-]{1,1024}$/;
 
 function quoteFamily(family: string): string {
@@ -134,7 +141,7 @@ function validateUrl(url: unknown, allowData: boolean, context: string): string 
     throw new ValidationError(`${context}.url must be a non-empty string.`);
   }
 
-  const scheme = /^([a-zA-Z][a-zA-Z0-9+.-]*):/.exec(url)?.[1]?.toLowerCase();
+  const scheme = urlScheme(url);
 
   if (scheme === undefined) {
     return url;
@@ -276,15 +283,15 @@ export function validateFontDescriptor(
     );
   }
 
-  if (category !== undefined && !FONT_CATEGORIES.includes(category as FontCategory)) {
+  if (category !== undefined && !isFontCategory(category)) {
     throw new ValidationError(`${context}.category must be one of ${FONT_CATEGORIES.join(', ')}.`);
   }
 
   return Object.freeze({
     id,
     family,
-    ...(label === undefined ? {} : { label: label as string }),
-    ...(category === undefined ? {} : { category: category as FontCategory }),
+    ...(label === undefined ? {} : { label }),
+    ...(category === undefined ? {} : { category }),
     sources: Object.freeze(sources),
     fallback: Object.freeze(fallback),
     ...(metrics === undefined ? {} : { metrics }),
@@ -356,10 +363,10 @@ export class FontController {
   }
 
   #unregister(id: FontId): boolean {
-    if (BUILTIN_FONT_DESCRIPTORS.some((entry) => entry.id === id)) {
-      const builtin = BUILTIN_FONT_DESCRIPTORS.find((entry) => entry.id === id);
+    const builtin = BUILTIN_FONT_DESCRIPTORS.find((entry) => entry.id === id);
 
-      if (builtin !== undefined && this.#fonts.get(id) !== builtin) {
+    if (builtin !== undefined) {
+      if (this.#fonts.get(id) !== builtin) {
         this.#fonts.set(id, builtin);
         this.#statuses.delete(id);
         this.#bump();
@@ -397,7 +404,7 @@ export class FontController {
       );
     }
 
-    return this.#fonts.get('core.sans') ?? (BUILTIN_FONT_DESCRIPTORS[0] as FontDescriptor);
+    return this.#fonts.get('core.sans') ?? SANS_FONT;
   }
 
   #status(id: FontId): FontStatus {
@@ -501,7 +508,7 @@ export class FontController {
     };
   }
 
-  #css(font: { family: FontId; size: number; weight: number; style: FontStyle }): string {
+  #css(font: Parameters<FontsApi['css']>[0]): string {
     const descriptor = this.#resolve(font.family);
     const families = [descriptor.family, ...(descriptor.fallback ?? [])]
       .map(quoteFamily)

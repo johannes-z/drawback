@@ -18,6 +18,7 @@ import {
 import type { ComponentType, CSSProperties, ReactNode } from 'react';
 import type { PropertyEditorProps } from '../../lib/registry.js';
 import { GeometryFields } from './geometry-fields.js';
+import { FreedrawProperties } from './freedraw-properties.js';
 import { LinearProperties } from './linear-properties.js';
 import { LINK_COMMAND } from '../../lib/commands.js';
 import { useUi } from '../../stores/ui-context.js';
@@ -82,9 +83,18 @@ function useStyleTarget(): StyleTarget | undefined {
 
   return {
     keys: new Set(toolDefaults.keys),
-    values: toolDefaults.values as unknown as StyleValues,
+    values: toolDefaults.values,
     apply: (key, value) => stickToolDefaults(editor, key, value),
   };
+}
+
+/** Like Excalidraw's current item opacity: every tool that creates elements takes it. */
+function stickToolOpacity(editor: AnyEditor, opacity: number): void {
+  for (const { id } of editor.tools.list()) {
+    if (editor.elements.definitionOf(id) !== undefined) {
+      editor.tools.setDefaults(id, { ...editor.tools.getDefaults(id), opacity });
+    }
+  }
 }
 
 function stickToolDefaults(editor: AnyEditor, key: StyleKey, value: JsonValue): void {
@@ -138,25 +148,15 @@ function asNumber(value: JsonValue | undefined): number | undefined {
   return typeof value === 'number' ? value : undefined;
 }
 
-function OpacityField({ elements }: { readonly elements: readonly ElementRecord[] }): ReactNode {
-  const editor = useEditor();
+/** `value` in percent; `undefined` shows the mixed state. */
+function OpacitySlider({
+  value,
+  onChange,
+}: {
+  readonly value: number | undefined;
+  readonly onChange: (percent: number) => void;
+}): ReactNode {
   const { t } = useUi();
-  const values = new Set(elements.map((element) => element.opacity));
-  // Every change commits right away, so the slider shows the elements' opacity directly.
-  const value = values.size === 1 ? Math.round((elements[0]?.opacity ?? 1) * 100) : undefined;
-
-  const commit = (next: number): void => {
-    const opacity = Math.max(0, Math.min(1, next / 100));
-    editor.transact(
-      (transaction) => {
-        for (const element of elements) {
-          transaction.elements.update(element.id, { opacity });
-        }
-      },
-      { label: 'Change opacity', mergeKey: 'ui.opacity' },
-    );
-  };
-
   return (
     <label className="db-range">
       <input
@@ -168,10 +168,51 @@ function OpacityField({ elements }: { readonly elements: readonly ElementRecord[
         style={{ '--db-range-fill': `${value ?? 100}%` } as CSSProperties}
         aria-label={t('properties.opacity')}
         data-testid="opacity"
-        onChange={(event) => commit(Number(event.target.value))}
+        onChange={(event) => onChange(Number(event.target.value))}
       />
       <span>{value === undefined ? t('properties.mixed') : `${value}%`}</span>
     </label>
+  );
+}
+
+function toOpacity(percent: number): number {
+  return Math.max(0, Math.min(1, percent / 100));
+}
+
+function OpacityField({ elements }: { readonly elements: readonly ElementRecord[] }): ReactNode {
+  const editor = useEditor();
+  const values = new Set(elements.map((element) => element.opacity));
+  // Every change commits right away, so the slider shows the elements' opacity directly.
+  const value = values.size === 1 ? Math.round((elements[0]?.opacity ?? 1) * 100) : undefined;
+  return (
+    <OpacitySlider
+      value={value}
+      onChange={(percent) => {
+        editor.transact(
+          (transaction) => {
+            for (const element of elements) {
+              transaction.elements.update(element.id, { opacity: toOpacity(percent) });
+            }
+          },
+          { label: 'Change opacity', mergeKey: 'ui.opacity' },
+        );
+        stickToolOpacity(editor, toOpacity(percent));
+      }}
+    />
+  );
+}
+
+/** Opacity of the elements the active tool creates next. */
+function ToolOpacityField({ tool }: { readonly tool: string }): ReactNode {
+  const editor = useEditor();
+  const opacity = useEditorValue((current) => current.tools.getDefaults(tool).opacity ?? 1, {
+    events: ['tool.defaults.change'],
+  });
+  return (
+    <OpacitySlider
+      value={Math.round(opacity * 100)}
+      onChange={(percent) => stickToolOpacity(editor, toOpacity(percent))}
+    />
   );
 }
 
@@ -418,6 +459,7 @@ export function PropertiesPanel(): ReactNode {
     );
   const has = (key: StyleKey) => target?.keys.has(key) === true && (!TEXT_KEYS.has(key) || hasText);
   const value = (key: StyleKey) => target?.values[key];
+  const cornerRadius = asNumber(value('cornerRadius'));
   const set = (key: StyleKey) => (next: JsonValue) => target?.apply(key, next);
   const fillVisible = has('fillColor') && value('fillStyle') !== 'none';
 
@@ -486,9 +528,9 @@ export function PropertiesPanel(): ReactNode {
               label={t('properties.fill')}
               value={asString(value('fillStyle'))}
               options={[
-                { value: 'hachure', label: t('value.hachure') },
-                { value: 'cross-hatch', label: t('value.cross-hatch') },
-                { value: 'solid', label: t('value.solid') },
+                { value: 'hachure', label: t('value.hachure'), icon: 'fillHachure' },
+                { value: 'cross-hatch', label: t('value.cross-hatch'), icon: 'fillCrossHatch' },
+                { value: 'solid', label: t('value.solid'), icon: 'fillSolid' },
               ]}
               onChange={set('fillStyle')}
               testId="fill-style"
@@ -510,6 +552,7 @@ export function PropertiesPanel(): ReactNode {
             />
           </Section>
         )}
+        <FreedrawProperties />
         {has('strokeStyle') && (
           <Section title={t('properties.strokeStyle')}>
             <Choice
@@ -569,11 +612,7 @@ export function PropertiesPanel(): ReactNode {
             <Choice
               label={t('properties.cornerRadius')}
               value={
-                asNumber(value('cornerRadius')) === undefined
-                  ? undefined
-                  : (value('cornerRadius') as number) > 0
-                    ? ROUND_CORNER_RADIUS
-                    : 0
+                cornerRadius === undefined ? undefined : cornerRadius > 0 ? ROUND_CORNER_RADIUS : 0
               }
               options={[
                 { value: 0, label: t('value.sharp'), icon: 'edgeSharp' },
@@ -596,7 +635,7 @@ export function PropertiesPanel(): ReactNode {
                   value: head,
                   label: t(`value.${head}`),
                   // Start heads point left, end heads right, as on the arrow itself.
-                  icon: `arrowhead${key === 'startArrowhead' ? 'Start' : 'End'}${head[0]!.toUpperCase()}${head.slice(1)}`,
+                  icon: `arrowhead${key === 'startArrowhead' ? 'Start' : 'End'}${head.replace(/^./, (first) => first.toUpperCase())}`,
                 }))}
                 onChange={set(key)}
                 testId={key}
@@ -646,6 +685,11 @@ export function PropertiesPanel(): ReactNode {
               onChange={set('textAlign')}
               testId="text-align"
             />
+          </Section>
+        )}
+        {selected.length === 0 && (
+          <Section title={t('properties.opacity')}>
+            <ToolOpacityField tool={tool} />
           </Section>
         )}
         {selected.length > 0 && (

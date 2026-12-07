@@ -21,7 +21,7 @@ test('element context menu with keyboard navigation and custom items', async ({ 
   await expect(menu).toBeVisible();
   await expect(menu.getByTestId('menu-item-core.copy')).toBeVisible();
   await expect(menu.getByTestId('menu-item-core.delete')).toBeVisible();
-  expect(await page.evaluate(() => window.__defaultEditor!.editor.selection.get())).toEqual([id]);
+  expect(await page.evaluate(() => window.__defaultEditor.editor.selection.get())).toEqual([id]);
   await page.keyboard.press('End');
   await page.keyboard.press('Enter');
   await expect(menu).toHaveCount(0);
@@ -36,14 +36,14 @@ test('element context menu with keyboard navigation and custom items', async ({ 
     props: { label: 'C' },
   });
   await page.evaluate(
-    (cardId) => window.__defaultEditor!.editor.elements.runtime.set(cardId as never, { count: 5 }),
+    (cardId) => window.__defaultEditor.editor.elements.runtime.set(cardId as never, { count: 5 }),
     card,
   );
   await page.mouse.click(origin.x + 380, origin.y + 210, { button: 'right' });
   await page.getByTestId('menu-item-example.card.reset').click();
   expect(
     await page.evaluate(
-      (cardId) => window.__defaultEditor!.editor.elements.runtime.get(cardId as never),
+      (cardId) => window.__defaultEditor.editor.elements.runtime.get(cardId as never),
       card,
     ),
   ).toEqual({ count: 0 });
@@ -60,7 +60,7 @@ test('canvas context menu offers paste and select all; Escape closes', async ({ 
   await expect(menu).toHaveCount(0);
   await page.mouse.click(origin.x + 700, origin.y + 500, { button: 'right' });
   await menu.getByTestId('menu-item-core.selectAll').click();
-  expect(await page.evaluate(() => window.__defaultEditor!.editor.selection.get().length)).toBe(1);
+  expect(await page.evaluate(() => window.__defaultEditor.editor.selection.get().length)).toBe(1);
 });
 
 test('canvas context menu lists view toggles with check marks', async ({ page }) => {
@@ -102,9 +102,9 @@ test('canvas context menu lists view toggles with check marks', async ({ page })
     'true',
   );
   await snapObjects.click();
-  expect(
-    await page.evaluate(() => window.__defaultEditor!.editor.snapping.settings().objects),
-  ).toBe(true);
+  expect(await page.evaluate(() => window.__defaultEditor.editor.snapping.settings().objects)).toBe(
+    true,
+  );
   await open();
   await expect(snapObjects).toHaveAttribute('aria-checked', 'true');
   await page.keyboard.press('Escape');
@@ -174,7 +174,7 @@ test('element menu groups link actions and copies a link to the object', async (
   // without selecting it.
   await page.evaluate(
     ([sourceId, link]) => {
-      const editor = window.__defaultEditor!.editor;
+      const editor = window.__defaultEditor.editor;
       editor.links.set(sourceId as never, link);
       editor.selection.clear();
     },
@@ -183,13 +183,13 @@ test('element menu groups link actions and copies a link to the object', async (
   await page.mouse.click(origin.x + 140 + 4 + 9, origin.y + 60 - 4 - 9);
   const viewCenter = () =>
     page.evaluate(() => {
-      const editor = window.__defaultEditor!.editor;
+      const editor = window.__defaultEditor.editor;
       const { width, height } = editor.viewport.size();
       const center = editor.viewport.screenToWorld({ x: width / 2, y: height / 2 });
       return [Math.round(center.x), Math.round(center.y)];
     });
   await expect.poll(viewCenter).toEqual([360, 240]);
-  expect(await page.evaluate(() => window.__defaultEditor!.editor.selection.get())).toEqual([]);
+  expect(await page.evaluate(() => window.__defaultEditor.editor.selection.get())).toEqual([]);
 });
 
 test('copy to clipboard as PNG and SVG from the element menu', async ({
@@ -257,8 +257,8 @@ test('element menu: lock label, frame items, unbind and copy text', async ({
   await menu.getByTestId('menu-item-core.text.unbind').click();
   const texts = () =>
     page.evaluate(() =>
-      window
-        .__defaultEditor!.editor.elements.query()
+      window.__defaultEditor.editor.elements
+        .query()
         .filter((element) => element.type === 'core.text')
         .map((element) => (element.props as { text: string }).text),
     );
@@ -268,7 +268,7 @@ test('element menu: lock label, frame items, unbind and copy text', async ({
   await open();
   await expect(menu.getByTestId('menu-item-core.text.unbind')).toHaveCount(0);
   await menu.getByTestId('menu-item-core.frame.wrap').click();
-  const [frameId] = await page.evaluate(() => window.__defaultEditor!.editor.selection.get());
+  const [frameId] = await page.evaluate(() => window.__defaultEditor.editor.selection.get());
   expect((await elementOf(page, frameId ?? ''))?.type).toBe('core.frame');
   expect((await elementOf(page, id))?.frameId).toBe(frameId);
 
@@ -280,10 +280,10 @@ test('element menu: lock label, frame items, unbind and copy text', async ({
   await openFrame();
   await expect(menu.getByTestId('menu-item-core.frame.wrap')).toHaveCount(0);
   await menu.getByTestId('menu-item-core.frame.selectChildren').click();
-  expect(await page.evaluate(() => window.__defaultEditor!.editor.selection.get())).toContain(id);
+  expect(await page.evaluate(() => window.__defaultEditor.editor.selection.get())).toContain(id);
 
   await page.evaluate(
-    (frame) => window.__defaultEditor!.editor.selection.set([frame as never]),
+    (frame) => window.__defaultEditor.editor.selection.set([frame as never]),
     frameId,
   );
   await openFrame();
@@ -299,25 +299,47 @@ test('export dialog downloads PNG and SVG', async ({ page }) => {
   await expect(dialog.getByTestId('export-preview')).toBeVisible();
   const [png] = await Promise.all([
     page.waitForEvent('download'),
-    dialog.getByTestId('export-download').click(),
+    dialog.getByTestId('export-png').click(),
   ]);
   expect(png.suggestedFilename()).toBe('canvas.png');
   const bytes = await readFile((await png.path()) ?? '');
   expect([...bytes.subarray(0, 4)]).toEqual([0x89, 0x50, 0x4e, 0x47]);
-  await dialog.getByTestId('export-format').selectOption('svg');
+  await dialog.getByTestId('export-name').fill('my-drawing');
+  // Follows the light editor theme until switched.
+  await expect(dialog.getByTestId('export-dark')).not.toBeChecked();
+  await dialog.getByTestId('export-dark').click();
+  await expect(dialog.getByTestId('export-dark')).toBeChecked();
+  await dialog.getByTestId('export-scale').getByRole('radio', { name: '2×' }).click();
+  await expect(dialog.getByTestId('export-size')).toContainText('px');
   const [svg] = await Promise.all([
     page.waitForEvent('download'),
-    dialog.getByTestId('export-download').click(),
+    dialog.getByTestId('export-svg').click(),
   ]);
-  expect(svg.suggestedFilename()).toBe('canvas.svg');
-  expect((await readFile((await svg.path()) ?? '')).toString()).toContain('<svg');
+  expect(svg.suggestedFilename()).toBe('my-drawing.svg');
+  expect((await readFile((await svg.path()) ?? '')).toString()).toContain(
+    'style="filter: invert(93%) hue-rotate(180deg)"',
+  );
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
 });
 
+test('export dialog copies the image to the clipboard', async ({ page, context, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Only Chromium grants clipboard read access.');
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await createElement(page, { type: 'core.rectangle', x: 300, y: 200, w: 120, h: 80 });
+  await editorA(page).getByTestId('main-menu').click();
+  await page.getByTestId('menu-item-exportImage').click();
+  await page.getByTestId('export-dialog').getByTestId('export-copy').click();
+  await expect
+    .poll(() =>
+      page.evaluate(async () => (await navigator.clipboard.read()).flatMap((item) => item.types)),
+    )
+    .toContain('image/png');
+});
+
 test('save and open a document file', async ({ page }) => {
   await page.evaluate(async () => {
-    const editor = window.__defaultEditor!.editor;
+    const editor = window.__defaultEditor.editor;
     const assetId = await editor.assets.addUrl(
       new URL('/samples/quadrants.png', location.href).href,
     );
@@ -339,14 +361,14 @@ test('save and open a document file', async ({ page }) => {
   const json = await readFile((await saved.path()) ?? '');
   expect(Object.keys(JSON.parse(json.toString()).assets)).toHaveLength(1);
   await page.evaluate(() => {
-    const editor = window.__defaultEditor!.editor;
+    const editor = window.__defaultEditor.editor;
     editor.transform.delete(editor.elements.query().map((element) => element.id));
   });
   await editorA(page)
     .getByTestId('open-file')
     .setInputFiles({ name: 'canvas.drawback', mimeType: '', buffer: json });
   await expect
-    .poll(() => page.evaluate(() => window.__defaultEditor!.editor.elements.query().length))
+    .poll(() => page.evaluate(() => window.__defaultEditor.editor.elements.query().length))
     .toBe(1);
   // Opening replaces the drawing, so it asks first.
   const messages: string[] = [];
@@ -366,7 +388,7 @@ test('save and open a document file', async ({ page }) => {
       buffer: Buffer.from(JSON.stringify(empty)),
     });
   await expect.poll(() => messages).toEqual([expect.stringContaining('other.excalidraw')]);
-  expect(await page.evaluate(() => window.__defaultEditor!.editor.elements.query().length)).toBe(1);
+  expect(await page.evaluate(() => window.__defaultEditor.editor.elements.query().length)).toBe(1);
   page.once('dialog', (dialog) => void dialog.accept());
   await editorA(page)
     .getByTestId('open-file')
@@ -380,7 +402,7 @@ test('save and open a document file', async ({ page }) => {
 
 test('reset clears locked shapes and extra layers', async ({ page }) => {
   await page.evaluate(() => {
-    const { editor } = window.__defaultEditor!;
+    const { editor } = window.__defaultEditor;
     const outer = editor.layers.create({ name: 'Outer' });
     const layerId = editor.layers.create({ name: 'Inner', parentId: outer });
     editor.elements.create({
@@ -399,7 +421,7 @@ test('reset clears locked shapes and extra layers', async ({ page }) => {
   await expect
     .poll(() =>
       page.evaluate(() => {
-        const { editor } = window.__defaultEditor!;
+        const { editor } = window.__defaultEditor;
         return {
           elements: editor.elements.query({ includeHidden: true }).length,
           layers: editor.layers.list().map((layer) => layer.name),
@@ -423,7 +445,7 @@ test('opens Excalidraw files', async ({ page }) => {
     });
   await expect
     .poll(() =>
-      page.evaluate(() => window.__defaultEditor!.editor.elements.query().map(({ type }) => type)),
+      page.evaluate(() => window.__defaultEditor.editor.elements.query().map(({ type }) => type)),
     )
     .toEqual(['core.diamond']);
 });
@@ -476,16 +498,22 @@ async function openAttachedArrows(page: Page): Promise<void> {
       buffer: Buffer.from(JSON.stringify(file)),
     });
   await expect
-    .poll(() => page.evaluate(() => window.__defaultEditor!.editor.elements.query().length))
+    .poll(() => page.evaluate(() => window.__defaultEditor.editor.elements.query().length))
     .toBe(4);
-  await page.evaluate(() => window.__defaultEditor!.editor.viewport.set({ x: 0, y: 0, zoom: 1 }));
+  await page.evaluate(() => window.__defaultEditor.editor.viewport.set({ x: 0, y: 0, zoom: 1 }));
 }
 
 test('arrows in opened Excalidraw files follow the shapes they end inside', async ({ page }) => {
   await openAttachedArrows(page);
   const ends = (id: string) =>
     page.evaluate((arrowId) => {
-      const { start, end } = window.__defaultEditor!.editor.bindings.resolve(arrowId as never)!;
+      const resolved = window.__defaultEditor.editor.bindings.resolve(arrowId as never);
+
+      if (resolved === undefined) {
+        throw new Error(`Arrow ${arrowId} has no resolved ends.`);
+      }
+
+      const { start, end } = resolved;
       return [start.x, start.y, end.x, end.y].map(Math.round);
     }, id);
   expect(await ends('inside')).toEqual([380, 225, 620, 225]);
@@ -506,19 +534,23 @@ test('arrows in opened Excalidraw files follow the shapes they end inside', asyn
   await expect.poll(() => ends('inside')).toEqual([380, 225, 620, 225]);
 });
 
-test('matches the attached arrows visual baselines', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'chromium', 'Baselines are recorded in Chromium.');
-  await openAttachedArrows(page);
-  const origin = await canvasOrigin(page);
-  // Only the drawing: the surrounding UI depends on the system's fonts.
-  const clip = { x: origin.x + 300, y: origin.y + 180, width: 400, height: 240 };
-  await page.mouse.move(0, 0);
-  await expect(page).toHaveScreenshot('attached-arrows-opened.png', { clip });
-  await page.evaluate(() =>
-    window.__defaultEditor!.editor.elements.update('box' as never, { y: 300 }),
-  );
-  await expect(page).toHaveScreenshot('attached-arrows-moved.png', { clip });
-});
+test(
+  'matches the attached arrows visual baselines',
+  { tag: '@visual' },
+  async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chromium', 'Baselines are recorded in Chromium.');
+    await openAttachedArrows(page);
+    const origin = await canvasOrigin(page);
+    // Only the drawing: the surrounding UI depends on the system's fonts.
+    const clip = { x: origin.x + 300, y: origin.y + 180, width: 400, height: 240 };
+    await page.mouse.move(0, 0);
+    await expect(page).toHaveScreenshot('attached-arrows-opened.png', { clip });
+    await page.evaluate(() =>
+      window.__defaultEditor.editor.elements.update('box' as never, { y: 300 }),
+    );
+    await expect(page).toHaveScreenshot('attached-arrows-moved.png', { clip });
+  },
+);
 
 test('shortcut reference lists tools and commands and filters', async ({ page }) => {
   await editorA(page).getByTestId('main-menu').click();
@@ -546,7 +578,7 @@ test('shortcut reference lists tools and commands and filters', async ({ page })
 
 test('command categories are sections of the shortcut reference', async ({ page }) => {
   await page.evaluate(() => {
-    const { editor } = window.__defaultEditor!;
+    const { editor } = window.__defaultEditor;
     const commands = [
       ['app.roll', 'Roll dice', 'Dice', 'Alt+1'],
       ['app.reroll', 'Reroll', 'Dice', 'Alt+2'],
@@ -581,19 +613,15 @@ test('canvas settings in the main menu change grid and background', async ({ pag
   await editorA(page).getByTestId('main-menu').click();
   const dialog = page.getByTestId('main-menu-popover');
   await dialog.getByTestId('grid-type').locator('[data-value="hex-flat"]').click();
-  expect(await page.evaluate(() => window.__defaultEditor!.editor.grid.get().type)).toBe(
-    'hex-flat',
-  );
+  expect(await page.evaluate(() => window.__defaultEditor.editor.grid.get().type)).toBe('hex-flat');
   await dialog.getByTestId('grid-size').fill('32');
-  expect(await page.evaluate(() => window.__defaultEditor!.editor.grid.get().size)).toBe(32);
+  expect(await page.evaluate(() => window.__defaultEditor.editor.grid.get().size)).toBe(32);
   await dialog.getByTestId('canvas-background').locator('[data-value="#fffce8"]').click();
-  expect(await page.evaluate(() => window.__defaultEditor!.editor.document.background())).toBe(
+  expect(await page.evaluate(() => window.__defaultEditor.editor.document.background())).toBe(
     '#fffce8',
   );
   await dialog.getByTestId('grid-color').locator('[data-value="#343a40"]').click();
-  expect(await page.evaluate(() => window.__defaultEditor!.editor.grid.get().color)).toBe(
-    '#343a40',
-  );
+  expect(await page.evaluate(() => window.__defaultEditor.editor.grid.get().color)).toBe('#343a40');
 });
 
 test('toolbar overflow menu holds image and laser tools', async ({ page }) => {
@@ -605,7 +633,7 @@ test('toolbar overflow menu holds image and laser tools', async ({ page }) => {
   await expect(menu.getByTestId('menu-item-core.image')).toBeVisible();
   await menu.getByTestId('menu-item-core.laser').click();
   await expect(menu).toHaveCount(0);
-  expect(await page.evaluate(() => window.__defaultEditor!.editor.tools.active())).toBe(
+  expect(await page.evaluate(() => window.__defaultEditor.editor.tools.active())).toBe(
     'core.laser',
   );
   await expect(toolbar.getByTestId('tool-overflow')).toHaveAttribute('aria-pressed', 'true');
@@ -633,12 +661,12 @@ test('help button opens the shortcut reference', async ({ page }) => {
 
 test('the grid step accepts 1 (no major lines)', async ({ page }) => {
   await page.evaluate(() =>
-    window.__defaultEditor!.editor.grid.set({ type: 'square', majorEvery: 5 }),
+    window.__defaultEditor.editor.grid.set({ type: 'square', majorEvery: 5 }),
   );
   await editorA(page).getByTestId('main-menu').click();
   const field = page.getByTestId('main-menu-popover').getByLabel('Major lines every');
   await field.fill('1');
-  expect(await page.evaluate(() => window.__defaultEditor!.editor.grid.get().majorEvery)).toBe(1);
+  expect(await page.evaluate(() => window.__defaultEditor.editor.grid.get().majorEvery)).toBe(1);
 });
 
 test('separators keep their height when the context menu scrolls', async ({ page }) => {

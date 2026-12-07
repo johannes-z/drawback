@@ -34,7 +34,7 @@ export type PresenceKey = keyof PresenceState;
 
 const numeric = (data: JsonObject, key: string): number | undefined => {
   const value = data[key];
-  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+  return finite(value) ? value : undefined;
 };
 
 /** Where an interpolated remote cursor overlay is drawn at `now`. */
@@ -142,6 +142,24 @@ function finite(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
+function field(value: unknown, key: string): unknown {
+  return value !== null && typeof value === 'object' ? Reflect.get(value, key) : undefined;
+}
+
+function validateViewport(value: unknown): PresenceViewport {
+  const x = field(value, 'x');
+  const y = field(value, 'y');
+  const zoom = field(value, 'zoom');
+  const width = field(value, 'width');
+  const height = field(value, 'height');
+
+  if (!finite(x) || !finite(y) || !finite(zoom) || !finite(width) || !finite(height) || zoom <= 0) {
+    throw new ValidationError('Presence viewport is invalid.');
+  }
+
+  return Object.freeze({ x, y, zoom, width, height });
+}
+
 function validateLaser(value: unknown): LaserStroke | null {
   if (value === null) {
     return null;
@@ -151,20 +169,19 @@ function validateLaser(value: unknown): LaserStroke | null {
     throw new ValidationError('Presence laser must be an object or null.');
   }
 
-  const read = (key: string): unknown => Reflect.get(value, key);
-  const points = read('points');
+  const points = field(value, 'points');
 
   if (!Array.isArray(points) || points.length > 512) {
     throw new ValidationError('Presence laser points must be an array of at most 512 points.');
   }
 
-  const id = read('id');
-  const color = read('color');
-  const width = read('width');
-  const opacity = read('opacity');
-  const trailDuration = read('trailDuration');
-  const fadeDuration = read('fadeDuration');
-  const done = read('done');
+  const id = field(value, 'id');
+  const color = field(value, 'color');
+  const width = field(value, 'width');
+  const opacity = field(value, 'opacity');
+  const trailDuration = field(value, 'trailDuration');
+  const fadeDuration = field(value, 'fadeDuration');
+  const done = field(value, 'done');
 
   if (
     typeof id !== 'string' ||
@@ -198,12 +215,9 @@ function validateLaser(value: unknown): LaserStroke | null {
     done,
     points: Object.freeze(
       points.map((point: unknown) => {
-        const x: unknown =
-          point !== null && typeof point === 'object' ? Reflect.get(point, 'x') : undefined;
-        const y: unknown =
-          point !== null && typeof point === 'object' ? Reflect.get(point, 'y') : undefined;
-        const t: unknown =
-          point !== null && typeof point === 'object' ? Reflect.get(point, 't') : undefined;
+        const x = field(point, 'x');
+        const y = field(point, 'y');
+        const t = field(point, 't');
 
         if (!finite(x) || !finite(y) || !finite(t)) {
           throw new ValidationError('Presence laser points must contain finite x, y and t.');
@@ -274,27 +288,7 @@ export function validatePresence(partial: unknown): Partial<PresenceState> {
         result.selection = Object.freeze(value.map((id: string) => asElementId(id)));
         break;
       case 'viewport':
-        if (value === null) {
-          result.viewport = null;
-        } else if (
-          value !== undefined &&
-          typeof value === 'object' &&
-          ['x', 'y', 'zoom', 'width', 'height'].every((field) =>
-            finite(Reflect.get(value, field)),
-          ) &&
-          (Reflect.get(value, 'zoom') as number) > 0
-        ) {
-          result.viewport = Object.freeze({
-            x: Reflect.get(value, 'x'),
-            y: Reflect.get(value, 'y'),
-            zoom: Reflect.get(value, 'zoom'),
-            width: Reflect.get(value, 'width'),
-            height: Reflect.get(value, 'height'),
-          });
-        } else {
-          throw new ValidationError('Presence viewport is invalid.');
-        }
-
+        result.viewport = value === null ? null : validateViewport(value);
         break;
       case 'laser':
         result.laser = validateLaser(value);

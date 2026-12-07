@@ -1,13 +1,13 @@
 import { ValidationError } from '../errors.js';
 import type { EditingHost, EditorSlice } from '../editing-host.js';
 import type { ElementUpdate, TransactionOptions } from '../editor.js';
-import { boxUnion, expandBox } from '../geometry/boxes.js';
+import { boxContains, boxUnion, expandBox } from '../geometry/boxes.js';
 import type { Box } from '../geometry/types.js';
 import { FRAME_TYPE, isFrame } from '../model/frame.js';
 import type { ElementId } from '../model/ids.js';
 import { orderKeyBetween } from '../model/order.js';
 import type { DocumentRecord, ElementRecord } from '../model/types.js';
-import type { ChangeOperation, ChangeSet } from '../tx/change-set.js';
+import { operationElementId, type ChangeOperation, type ChangeSet } from '../tx/change-set.js';
 
 /** The part of the editor this module uses. */
 type HostEditor = EditorSlice<{
@@ -71,14 +71,6 @@ const GEOMETRY_FIELDS = ['x', 'y', 'w', 'h', 'rotation', 'props'] as const;
 /** Gap between wrapped elements and the frame border, as in Excalidraw. */
 const WRAP_PADDING = 16;
 
-function operationElementId(operation: ChangeOperation): ElementId | undefined {
-  if (operation.op === 'put') {
-    return operation.record.kind === 'element' ? operation.record.id : undefined;
-  }
-
-  return operation.kind === 'element' ? (operation.id as ElementId) : undefined;
-}
-
 /** Moved without being resized or rotated. */
 function translation(before: Box4 & { rotation: number }, after: Box4 & { rotation: number }) {
   if (
@@ -100,15 +92,6 @@ function frameBox(frame: Box4): Box {
     maxX: frame.x + frame.w,
     maxY: frame.y + frame.h,
   };
-}
-
-function contains(outer: Box, inner: Box): boolean {
-  return (
-    inner.minX >= outer.minX &&
-    inner.minY >= outer.minY &&
-    inner.maxX <= outer.maxX &&
-    inner.maxY <= outer.maxY
-  );
 }
 
 function overlaps(left: Box, right: Box): boolean {
@@ -377,7 +360,7 @@ export class FramesController {
 
       for (const frame of frames) {
         if (
-          contains(frameBox(frame), bounds) &&
+          boxContains(frameBox(frame), bounds) &&
           (target === undefined ||
             frame.w * frame.h < target.w * target.h ||
             (frame.w * frame.h === target.w * target.h && frame.id < target.id))
@@ -568,5 +551,3 @@ export class FramesController {
     }
   }
 }
-
-export { FRAME_TYPE };

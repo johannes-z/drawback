@@ -28,15 +28,15 @@ Never written: selection, interactions, previews, presence, overlays, runtime st
 
 ### Import
 
-- `parse(input)` validates and migrates without touching the editor.
+- `parse(input)` validates without touching the editor.
 - `importDocument(input, { mode: 'replace' })` (default) needs `core.manage-layers` and performs one atomic `document.load`; history is cleared unless `keepHistory: true`.
 - `importDocument(input, { mode: 'merge' })` inserts the file's records into the current document in one transaction with clipboard remapping (new ids, layers added on top, assets reused). The file's grid is applied only with `mergeSettings: true`.
 - Failures throw `ValidationError` or `PermissionDeniedError` and leave the document unchanged.
 - The `ImportReport` lists counts, unknown element types (kept as unknown elements), skipped records and pending assets.
 
-### Migrations
+### Versions
 
-`io.registerDocumentMigration(fromVersion, migrate)` registers a step from `fromVersion` to `fromVersion + 1` for versions below the current one. Files are migrated step by step before validation. Files with a newer version are rejected. Element type migrations still run per record.
+Only the current `formatVersion` is accepted; there are no migrations. Element records must match their registered type's version.
 
 ## Bundle
 

@@ -13,7 +13,7 @@ import {
   shapeBounds,
   transformBox,
 } from '../geometry/index.js';
-import type { Box, BoundsKind, Point, Shape } from '../geometry/types.js';
+import type { Box, BoundsKind, Matrix2D, Point, Shape } from '../geometry/types.js';
 import { ValidationError, toError } from '../errors.js';
 import type { ElementDefinition } from '../model/elements.js';
 import { asElementId, type ElementId, type LayerId } from '../model/ids.js';
@@ -47,7 +47,7 @@ export interface IntersectingOptions {
 
 export interface ElementGeometryResult {
   readonly shape: Shape;
-  readonly matrix: ReturnType<typeof elementMatrix>;
+  readonly matrix: Matrix2D;
 }
 
 export interface SceneOptions {
@@ -57,6 +57,13 @@ export interface SceneOptions {
   /** Local-space box of a label placed outside the element shape (connector labels). */
   readonly getLabelBox?: (element: ElementRecord) => Box | undefined;
   readonly reportError?: (error: Error, context: string) => void;
+}
+
+interface RenderOrderFilter {
+  readonly type?: string;
+  readonly layerId?: LayerId;
+  readonly includeHidden?: boolean;
+  readonly includeRestricted?: boolean;
 }
 
 function isElementRecord(record: DocumentRecord | undefined): record is ElementRecord {
@@ -236,64 +243,31 @@ export class SceneIndex {
     return element === undefined ? undefined : this.#boundsOf(element, kind);
   }
 
-  contentBounds(
-    options: {
-      readonly includeHidden?: boolean;
-      readonly includeRestricted?: boolean;
-    } = {},
-  ): Box | undefined {
+  contentBounds(options: Omit<RenderOrderFilter, 'type' | 'layerId'> = {}): Box | undefined {
     return this.memoized(
       `content:${options.includeHidden === true}:${options.includeRestricted === true}`,
       () => this.#computeContentBounds(options),
     );
   }
 
-  #computeContentBounds(options: {
-    readonly includeHidden?: boolean;
-    readonly includeRestricted?: boolean;
-  }): Box | undefined {
-    const elements = this.inRenderOrder(options);
+  #computeContentBounds(options: Omit<RenderOrderFilter, 'type' | 'layerId'>): Box | undefined {
+    let bounds: Box | undefined;
 
-    if (elements.length === 0) {
-      return undefined;
+    for (const element of this.inRenderOrder(options)) {
+      bounds = boxUnion(bounds, this.#boundsOf(element, 'visual'));
     }
 
-    let minX = Infinity;
-    let minY = Infinity;
-    let maxX = -Infinity;
-    let maxY = -Infinity;
-
-    for (const element of elements) {
-      const bounds = this.#boundsOf(element, 'visual');
-      minX = Math.min(minX, bounds.minX);
-      minY = Math.min(minY, bounds.minY);
-      maxX = Math.max(maxX, bounds.maxX);
-      maxY = Math.max(maxY, bounds.maxY);
-    }
-
-    return { minX, minY, maxX, maxY };
+    return bounds;
   }
 
-  inRenderOrder(
-    filter: {
-      readonly type?: string;
-      readonly layerId?: LayerId;
-      readonly includeHidden?: boolean;
-      readonly includeRestricted?: boolean;
-    } = {},
-  ): readonly ElementRecord[] {
+  inRenderOrder(filter: RenderOrderFilter = {}): readonly ElementRecord[] {
     return this.memoized(
       `order:${filter.type ?? ''}:${filter.layerId ?? ''}:${filter.includeHidden === true}:${filter.includeRestricted === true}`,
       () => Object.freeze(this.#computeRenderOrder(filter)),
     );
   }
 
-  #computeRenderOrder(filter: {
-    readonly type?: string;
-    readonly layerId?: LayerId;
-    readonly includeHidden?: boolean;
-    readonly includeRestricted?: boolean;
-  }): ElementRecord[] {
+  #computeRenderOrder(filter: RenderOrderFilter): ElementRecord[] {
     this.#sorted ??= [...this.#records.values()]
       .filter(isElementRecord)
       .sort((left, right) => this.layers.compareElements(left, right));

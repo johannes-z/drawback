@@ -3,7 +3,10 @@ import {
   type AnyEditor,
   type CreateEditorOptions,
   type ElementDefinition,
+  type ElementId,
+  type ElementRecord,
   type FrameScheduler,
+  type LayerId,
   type Modifiers,
 } from '../src/index.js';
 
@@ -134,4 +137,19 @@ export function key(
     ...(code === undefined ? {} : { code }),
     modifiers,
   });
+}
+
+export function defined<T>(value: T | null | undefined, what = 'value'): T {
+  if (value === undefined || value === null) {
+    throw new Error(`Expected ${what} to be defined`);
+  }
+  return value;
+}
+
+export function baseLayer(editor: AnyEditor): LayerId {
+  return defined(editor.layers.list()[0], 'base layer').id;
+}
+
+export function elementOf(editor: AnyEditor, id: ElementId): ElementRecord {
+  return defined(editor.elements.get(id), `element ${id}`);
 }

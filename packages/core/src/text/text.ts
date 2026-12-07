@@ -3,23 +3,23 @@ import type { EditingHost, EditorSlice } from '../editing-host.js';
 import type { ElementUpdate, TransactionOptions } from '../editor.js';
 import { boxContainsPoint, expandBox } from '../geometry/boxes.js';
 import { applyMatrix, elementMatrix, invertMatrix } from '../geometry/matrix.js';
-import { shapeSubpaths } from '../geometry/shapes.js';
+import { clamp, shapeSubpaths } from '../geometry/shapes.js';
 import type { Box, Point } from '../geometry/types.js';
 import type { Gesture } from '../interactions/interactions.js';
 import { asElementId, type ElementId } from '../model/ids.js';
 import { labelText, normalizeText } from '../model/label.js';
 import { orderKeyBetween } from '../model/order.js';
-import { resolveStyle, type ElementStyle, type FontId } from '../model/style.js';
+import { isFontId, resolveStyle, type ElementStyle, type FontId } from '../model/style.js';
 import { readTextProps, TEXT_TYPE } from '../model/text.js';
-import type { ElementRecord, JsonObject, JsonValue } from '../model/types.js';
-import { layoutText } from './layout.js';
+import type { ElementRecord, JsonObject } from '../model/types.js';
+import { layoutText, type TextLayout } from './layout.js';
 import {
   cachedMeasurer,
   createApproximateMeasurer,
   type FontSpec,
   type TextMeasurer,
 } from './measure.js';
-import { clamp, pointAlong, readLabel, textStyleChanged } from './label-geometry.js';
+import { pointAlong, readLabel, textStyleChanged } from './label-geometry.js';
 import type {
   ElementTextLayout,
   TextApi,
@@ -206,14 +206,7 @@ export class TextController {
       );
       const frame = { minX: 0, minY: 0, maxX: element.w, maxY: element.h };
       const top = this.#verticalOffset(style, frame, layout.height);
-      return Object.freeze({
-        target: 'text',
-        text,
-        layout,
-        font,
-        css: this.#dependencies.fonts.css(font),
-        color: style.textColor,
-        align: style.textAlign,
+      return this.#textLayout('text', text, layout, style, {
         frame,
         box: { minX: 0, minY: top, maxX: element.w, maxY: top + layout.height },
         placement: 'box',
@@ -256,14 +249,7 @@ export class TextController {
         maxX: center.x + layout.width / 2,
         maxY: center.y + layout.height / 2,
       };
-      return Object.freeze({
-        target: 'label',
-        text,
-        layout,
-        font,
-        css: this.#dependencies.fonts.css(font),
-        color: style.textColor,
-        align: style.textAlign,
+      return this.#textLayout('label', text, layout, style, {
         frame: box,
         box,
         placement: 'path',
@@ -282,22 +268,30 @@ export class TextController {
       this.#current,
     );
     const top = this.#verticalOffset(style, textBox, layout.height);
+    return this.#textLayout('label', text, layout, style, {
+      frame: textBox,
+      box: { minX: textBox.minX, minY: top, maxX: textBox.maxX, maxY: top + layout.height },
+      placement: 'box',
+    });
+  }
+
+  #textLayout(
+    target: TextTarget,
+    text: string,
+    layout: TextLayout,
+    style: ElementStyle,
+    placed: Pick<ElementTextLayout, 'frame' | 'box' | 'placement'>,
+  ): ElementTextLayout {
+    const font = this.#fontOf(style);
     return Object.freeze({
-      target: 'label',
+      target,
       text,
       layout,
       font,
       css: this.#dependencies.fonts.css(font),
       color: style.textColor,
       align: style.textAlign,
-      frame: textBox,
-      box: {
-        minX: textBox.minX,
-        minY: top,
-        maxX: textBox.maxX,
-        maxY: top + layout.height,
-      },
-      placement: 'box',
+      ...placed,
     });
   }
 
@@ -391,7 +385,7 @@ export class TextController {
     force: boolean,
   ): ElementUpdate | undefined {
     let record = after;
-    const patch: Record<string, JsonValue> = {};
+    const patch: { -readonly [Key in keyof ElementUpdate]: ElementUpdate[Key] } = {};
     let { sizing } = readTextProps(after);
 
     if (before !== undefined && before.type === TEXT_TYPE && !force) {
@@ -405,12 +399,14 @@ export class TextController {
         const style = this.#styleOf(before);
         const ratio = after.w / before.w;
         const fontSize = clamp(style.fontSize * ratio, 1, 1000);
-        patch.style = { ...(after.style ?? {}), fontSize };
-        record = { ...record, style: patch.style as JsonObject };
+        const resized = { ...(after.style ?? {}), fontSize };
+        patch.style = resized;
+        record = { ...record, style: resized };
       } else if (sameContent && widthChanged && !heightChanged && sizing === 'auto') {
         sizing = 'fixed';
-        patch.props = { ...(after.props as JsonObject), sizing };
-        record = { ...record, props: patch.props };
+        const props = { ...(after.props as JsonObject), sizing };
+        patch.props = props;
+        record = { ...record, props };
       }
     }
 
@@ -446,7 +442,7 @@ export class TextController {
       patch.h = height;
     }
 
-    return Object.keys(patch).length === 0 ? undefined : (patch as ElementUpdate);
+    return Object.keys(patch).length === 0 ? undefined : patch;
   }
 
   /** Top-level fields of `after` that equal what local normalization would derive. */
@@ -464,7 +460,7 @@ export class TextController {
       w: before.w,
       h: before.h,
     };
-    const patch = this.normalize(before, reverted) as Record<string, unknown> | undefined;
+    const patch = this.normalize(before, reverted);
 
     if (patch === undefined) {
       return [];
@@ -515,7 +511,7 @@ export class TextController {
       (transaction) =>
         transaction.elements.create({
           type: TEXT_TYPE,
-          ...(input.id === undefined ? {} : { id: input.id }),
+          ...(input.id === undefined ? {} : { id: asElementId(input.id) }),
           ...(input.layerId === undefined ? {} : { layerId: input.layerId }),
           x: input.x,
           y: input.y,
@@ -523,9 +519,9 @@ export class TextController {
           h: MIN_TEXT_SIZE,
           props: { text: normalizeText(input.text), sizing },
           ...(input.style === undefined ? {} : { style: input.style }),
-        } as never),
+        }),
       { label: 'Create text', ...options },
-    ) as ElementId;
+    );
   }
 
   #canEdit(id: ElementId, target?: TextTarget): boolean {
@@ -643,9 +639,7 @@ export class TextController {
     const create = { ...options, layerId };
     const elementId = asElementId(this.#host.nextId());
     const family = create.style?.fontFamily;
-    void this.#dependencies.fonts.load(
-      typeof family === 'string' ? (family as FontId) : this.#styleChainFont(),
-    );
+    void this.#dependencies.fonts.load(isFontId(family) ? family : this.#styleChainFont());
     return this.#open(
       {
         id: '',
@@ -725,7 +719,8 @@ export class TextController {
         h: MIN_TEXT_SIZE,
         props: { text: state.value, sizing },
         ...(create.style === undefined ? {} : { style: create.style }),
-      } as never);
+        ...(create.opacity === undefined ? {} : { opacity: create.opacity }),
+      });
       return;
     }
 
@@ -740,14 +735,10 @@ export class TextController {
 
   #contentPatch(element: ElementRecord, value: string): ElementUpdate {
     if (this.#session?.state.target === 'text' || element.type === TEXT_TYPE) {
-      return {
-        props: { ...(element.props as JsonObject), text: value },
-      } as ElementUpdate;
+      return { props: { ...(element.props as JsonObject), text: value } };
     }
 
-    return {
-      label: { ...(readLabel(element) ?? {}), text: value },
-    } as ElementUpdate;
+    return { label: { ...(readLabel(element) ?? {}), text: value } };
   }
 
   #update(value: string, state: TextUpdateState = {}): void {
@@ -835,9 +826,7 @@ export class TextController {
           gesture.commit({
             label,
             apply: (transaction) =>
-              transaction.elements.update(state.elementId, {
-                label: undefined,
-              } as ElementUpdate),
+              transaction.elements.update(state.elementId, { label: undefined }),
           });
         } else {
           this.#applyPreview();

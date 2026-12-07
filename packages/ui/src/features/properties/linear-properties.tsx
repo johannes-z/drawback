@@ -10,9 +10,16 @@ import {
   type ElementRecord,
   type JsonObject,
 } from '@drawback/core';
-import { useActiveTool, useEditor, useSelectedElements } from '@drawback/react';
-import { useState, type ReactNode } from 'react';
+import {
+  deepEqual,
+  useActiveTool,
+  useEditor,
+  useEditorValue,
+  useSelectedElements,
+} from '@drawback/react';
+import type { ReactNode } from 'react';
 import { useUi } from '../../stores/ui-context.js';
+import { isJsonObject } from './json.js';
 import { Choice, Section } from '../../components/primitives.js';
 
 type Edge = 'sharp' | 'round';
@@ -25,9 +32,7 @@ function uniform<Value>(values: readonly Value[]): Value | undefined {
 
 function toolProps(editor: AnyEditor, toolId: string): JsonObject {
   const props = editor.tools.getDefaults(toolId).props;
-  return props !== null && typeof props === 'object' && !Array.isArray(props)
-    ? (props as JsonObject)
-    : {};
+  return isJsonObject(props) ? props : {};
 }
 
 function setToolProps(editor: AnyEditor, toolId: string, patch: JsonObject): void {
@@ -56,7 +61,10 @@ export function LinearProperties(): ReactNode {
   const { t } = useUi();
   const selected = useSelectedElements();
   const tool = useActiveTool();
-  const [, refresh] = useState(0);
+  const toolDefaults = useEditorValue(
+    (current) => ({ line: toolProps(current, LINE_TYPE), arrow: toolProps(current, ARROW_TYPE) }),
+    { events: ['tool.defaults.change'], equals: deepEqual },
+  );
   const editable = selected.filter(
     (element) =>
       !editor.elements.isLocked(element.id) && editor.permissions.can('core.resize', element.id),
@@ -75,12 +83,12 @@ export function LinearProperties(): ReactNode {
   }
 
   const edge: Edge | undefined = toolMode
-    ? toolProps(editor, LINE_TYPE).curved === false
+    ? toolDefaults.line.curved === false
       ? 'sharp'
       : 'round'
     : uniform(lines.map((element) => (isLinearCurved(element) ? 'round' : 'sharp')));
   const arrowType: ArrowType | undefined = toolMode
-    ? toolArrowType(toolProps(editor, ARROW_TYPE))
+    ? toolArrowType(toolDefaults.arrow)
     : uniform(arrows.map(arrowTypeOf));
   const outline: Outline | undefined = uniform(
     lines.map((element) => (isLinearClosed(element) ? 'closed' : 'open')),
@@ -108,7 +116,6 @@ export function LinearProperties(): ReactNode {
               }
 
               setToolProps(editor, LINE_TYPE, { curved });
-              refresh((count) => count + 1);
             }}
             testId="line-edges"
           />
@@ -155,7 +162,6 @@ export function LinearProperties(): ReactNode {
                 curved: next === 'curved',
                 elbowed: next === 'elbow',
               });
-              refresh((count) => count + 1);
             }}
             testId="arrow-type"
           />

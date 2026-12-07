@@ -16,9 +16,15 @@ import type { TypeRegistry } from '../model/type-registry.js';
 import type { DocumentRecord, DocumentSnapshot, ElementRecord } from '../model/types.js';
 import type { ElementRuntimeStore } from '../runtime/element-runtime.js';
 import { ChangeLog } from './change-log.js';
-import { normalizeOrigin, operationId, operationKind, type ChangeSet } from './change-set.js';
+import {
+  createDerivedChangeSet,
+  normalizeOrigin,
+  operationId,
+  operationKind,
+  type ChangeSet,
+} from './change-set.js';
 import { makeElementEvents } from './element-events.js';
-import { createDerivedChangeSet, makeRecordDiff, sortRecords } from './record-diff.js';
+import { makeRecordDiff, sortRecords } from './record-diff.js';
 import { RecordOverlay, type RecordMap } from './staging.js';
 
 /** How history records a commit. */

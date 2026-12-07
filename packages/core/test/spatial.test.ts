@@ -1,14 +1,10 @@
 import { describe, expect, test } from 'bun:test';
-import { asLayerId, createEditor } from '../src/index.js';
-
-function createIdGenerator(): () => string {
-  let next = 0;
-  return () => `spatial-${++next}`;
-}
+import { createChangeSet, asLayerId, createEditor } from '../src/index.js';
+import { defined, idGenerator } from './helpers.js';
 
 describe('spatial queries', () => {
   test('uses shape geometry and returns hit results in reverse render order', () => {
-    const editor = createEditor({ idGenerator: createIdGenerator() });
+    const editor = createEditor({ idGenerator: idGenerator('spatial') });
     const rectangle = editor.elements.create({
       type: 'core.rectangle',
       x: 0,
@@ -62,7 +58,7 @@ describe('spatial queries', () => {
   });
 
   test('updates index bounds after commits, remote changes, loads, and unknown revival', () => {
-    const editor = createEditor({ idGenerator: createIdGenerator() });
+    const editor = createEditor({ idGenerator: idGenerator('spatial') });
     const id = editor.elements.create({
       type: 'core.rectangle',
       x: 0,
@@ -76,13 +72,9 @@ describe('spatial queries', () => {
     expect(editor.elements.hitTest({ x: 10, y: 10 }, { tolerance: 0 })).toEqual([]);
     expect(editor.elements.hitTest({ x: 210, y: 10 }, { tolerance: 0 })).toEqual([id]);
 
-    const update = {
-      format: 'drawback/changes',
-      formatVersion: 1,
-      id: 'remote-move',
-      origin: { kind: 'remote' },
-      ops: [{ op: 'patch', kind: 'element', id, set: { x: 400 } }],
-    };
+    const update = createChangeSet('remote-move', { kind: 'remote' }, [
+      { op: 'patch', kind: 'element', id, set: { x: 400 } },
+    ]);
 
     expect(editor.sync.applyChanges(update).status).toBe('applied');
     expect(editor.elements.hitTest({ x: 410, y: 10 }, { tolerance: 0 })).toEqual([id]);
@@ -135,7 +127,7 @@ describe('spatial queries', () => {
         },
       ],
     };
-    const editor = createEditor({ document: snapshot, idGenerator: createIdGenerator() });
+    const editor = createEditor({ document: snapshot, idGenerator: idGenerator('spatial') });
     const hiddenId = editor.elements.create({
       type: 'core.rectangle',
       layerId: asLayerId('child-hidden'),
@@ -157,11 +149,7 @@ describe('spatial queries', () => {
 
     expect(editor.layers.tree()).toHaveLength(2);
     expect(editor.layers.tree()[0]?.children).toHaveLength(1);
-    const hiddenLayer = editor.layers.get(asLayerId('child-hidden'));
-
-    if (hiddenLayer === undefined) {
-      throw new Error('Expected the hidden layer to be present.');
-    }
+    const hiddenLayer = defined(editor.layers.get(asLayerId('child-hidden')));
 
     expect(editor.layers.effective(hiddenLayer.id)).toEqual({
       hidden: true,

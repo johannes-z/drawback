@@ -1,4 +1,4 @@
-import type { ViewportState } from '@drawback/core';
+import type { Matrix2D, ViewportState } from '@drawback/core';
 
 /** Size of the mounted view in CSS pixels; updated in place when it resizes. */
 export interface Display {
@@ -20,4 +20,8 @@ export function setCanvasStyle(canvas: HTMLCanvasElement, zIndex: number): void 
   canvas.style.display = 'block';
   canvas.style.zIndex = String(zIndex);
   canvas.style.pointerEvents = 'none';
+}
+
+export function matrixCss(matrix: Matrix2D): string {
+  return `matrix(${matrix.a},${matrix.b},${matrix.c},${matrix.d},${matrix.e},${matrix.f})`;
 }

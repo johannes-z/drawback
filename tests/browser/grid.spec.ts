@@ -1,4 +1,5 @@
-import { expect, test, type Page } from './fixtures.js';
+import { expect, test } from './fixtures.js';
+import { origin, pixel } from './playground-helpers.js';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
@@ -29,35 +30,6 @@ test.beforeEach(async ({ page }) => {
     void hooks.editorA.viewport.set({ x: 0, y: 0, zoom: 1 });
   });
 });
-
-async function origin(page: Page): Promise<{ readonly x: number; readonly y: number }> {
-  const bounds = await page.locator('#canvas-a').boundingBox();
-
-  if (bounds === null) {
-    throw new Error('Canvas host has no layout box.');
-  }
-
-  return { x: bounds.x, y: bounds.y };
-}
-
-async function pixel(page: Page, x: number, y: number): Promise<readonly number[]> {
-  return page.evaluate(
-    async ([px, py]) => {
-      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      const canvas = document.querySelector('#canvas-a canvas[data-testid="canvas-scene"]');
-
-      if (!(canvas instanceof HTMLCanvasElement)) {
-        return [];
-      }
-
-      const ratio = canvas.width / canvas.clientWidth;
-      return [
-        ...(canvas.getContext('2d')?.getImageData(px * ratio, py * ratio, 1, 1).data ?? []),
-      ].slice(0, 3);
-    },
-    [x, y] as const,
-  );
-}
 
 const WHITE = [255, 255, 255];
 const isWhite = (value: readonly number[]) =>
@@ -174,7 +146,7 @@ test('hex tokens land on cell centers', async ({ page }) => {
   expect(Math.round(result.center.x)).not.toBe(Math.round(cx));
 });
 
-test('matches the grid visual baselines', async ({ page }, testInfo) => {
+test('matches the grid visual baselines', { tag: '@visual' }, async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'chromium', 'Visual baselines use Chromium at DPR 1.');
   const root = page.locator('#canvas-a [data-testid="canvas-root"]');
   const configs = [
@@ -195,7 +167,7 @@ test('matches the grid visual baselines', async ({ page }, testInfo) => {
     await page.evaluate(
       () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
     );
-    await expect(root).toHaveScreenshot(`m9-grid-${name}.png`, { animations: 'disabled' });
+    await expect(root).toHaveScreenshot(`grid-${name}.png`, { animations: 'disabled' });
   }
 
   await page.evaluate(() => {
@@ -217,6 +189,6 @@ test('matches the grid visual baselines', async ({ page }, testInfo) => {
   await page.mouse.down();
   await page.mouse.move(base.x + 250, base.y + 150, { steps: 4 });
   await page.mouse.move(base.x + 203, base.y + 142, { steps: 4 });
-  await expect(root).toHaveScreenshot('m9-snap-guides.png', { animations: 'disabled' });
+  await expect(root).toHaveScreenshot('snap-guides.png', { animations: 'disabled' });
   await page.mouse.up();
 });

@@ -1,6 +1,7 @@
 import { AnimationCancelledError, NotFoundError, ValidationError, toError } from '../errors.js';
-import { boxIntersects } from '../geometry/boxes.js';
+import { boxIntersects, boxUnion } from '../geometry/boxes.js';
 import { applyMatrix, invertMatrix, viewportMatrix } from '../geometry/matrix.js';
+import { clamp } from '../geometry/shapes.js';
 import { isBoxValid } from '../scene/scene.js';
 import { asElementId, type ElementId } from '../model/ids.js';
 import type { Box, Point } from '../geometry/types.js';
@@ -50,37 +51,11 @@ type ViewportConstraintsState = Required<
   readonly bounds?: Box;
 };
 
-function isFiniteNumber(value: number): boolean {
-  return Number.isFinite(value);
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
-}
-
 function sameState(left: ViewportState, right: ViewportState): boolean {
   return left.x === right.x && left.y === right.y && left.zoom === right.zoom;
 }
 
-function unionBoxes(boxes: readonly Box[]): Box | undefined {
-  let result: Box | undefined;
-
-  for (const box of boxes) {
-    result =
-      result === undefined
-        ? box
-        : {
-            minX: Math.min(result.minX, box.minX),
-            minY: Math.min(result.minY, box.minY),
-            maxX: Math.max(result.maxX, box.maxX),
-            maxY: Math.max(result.maxY, box.maxY),
-          };
-  }
-
-  return result;
-}
-
-export function interpolateViewport(
+function interpolateViewport(
   from: ViewportState,
   to: ViewportState,
   progress: number,
@@ -112,7 +87,7 @@ export function interpolateViewport(
   return { x: worldX - anchorX / zoom, y: worldY - anchorY / zoom, zoom };
 }
 
-function defaultFrameScheduler(): FrameScheduler {
+export function createDefaultFrameScheduler(): FrameScheduler {
   const requestFrame = Reflect.get(globalThis, 'requestAnimationFrame');
   const cancelFrame = Reflect.get(globalThis, 'cancelAnimationFrame');
   const setTimeoutFunction = Reflect.get(globalThis, 'setTimeout');
@@ -199,7 +174,7 @@ export class ViewportController {
   #disposed = false;
 
   constructor(options: ViewportControllerOptions) {
-    this.#scheduler = options.frameScheduler ?? defaultFrameScheduler();
+    this.#scheduler = options.frameScheduler ?? createDefaultFrameScheduler();
     this.#getContentBounds = options.getContentBounds;
     this.#getElementBounds = options.getElementBounds;
     this.#publish = options.emit;
@@ -262,8 +237,8 @@ export class ViewportController {
     this.#assertActive();
 
     if (
-      !isFiniteNumber(size.width) ||
-      !isFiniteNumber(size.height) ||
+      !Number.isFinite(size.width) ||
+      !Number.isFinite(size.height) ||
       size.width < 0 ||
       size.height < 0
     ) {
@@ -338,7 +313,7 @@ export class ViewportController {
     this.#assertActive();
     this.#cancelAnimation();
 
-    if (!isFiniteNumber(zoom) || zoom <= 0) {
+    if (!Number.isFinite(zoom) || zoom <= 0) {
       throw new ValidationError('Viewport zoom must be a positive finite number.');
     }
 
@@ -373,7 +348,7 @@ export class ViewportController {
     factor: number,
     options: ViewportSetOptions & { readonly around?: Point } = {},
   ): Promise<void> {
-    if (!isFiniteNumber(factor) || factor <= 0) {
+    if (!Number.isFinite(factor) || factor <= 0) {
       throw new ValidationError('Zoom factor must be a positive finite number.');
     }
 
@@ -405,7 +380,7 @@ export class ViewportController {
 
     const padding = options.padding ?? 40;
 
-    if (!isFiniteNumber(padding) || padding < 0) {
+    if (!Number.isFinite(padding) || padding < 0) {
       throw new ValidationError('Viewport padding must be a non-negative finite number.');
     }
 
@@ -440,10 +415,10 @@ export class ViewportController {
 
   #zoomToElements(ids: readonly ElementId[], options: ZoomToBoundsOptions = {}): Promise<void> {
     this.#assertActive();
-    const boxes = ids
-      .map((id) => this.#getElementBounds(id))
-      .filter((bounds): bounds is Box => bounds !== undefined);
-    const bounds = unionBoxes(boxes);
+    const bounds = ids.reduce<Box | undefined>(
+      (union, id) => boxUnion(union, this.#getElementBounds(id)),
+      undefined,
+    );
     return bounds === undefined ? Promise.resolve() : this.#zoomToBounds(bounds, options);
   }
 
@@ -514,8 +489,8 @@ export class ViewportController {
     };
 
     if (
-      !isFiniteNumber(next.minZoom) ||
-      !isFiniteNumber(next.maxZoom) ||
+      !Number.isFinite(next.minZoom) ||
+      !Number.isFinite(next.maxZoom) ||
       next.minZoom <= 0 ||
       next.maxZoom < next.minZoom ||
       (next.bounds !== undefined && !isBoxValid(next.bounds))
@@ -613,7 +588,7 @@ export class ViewportController {
     this.#cancelAnimation();
     const duration = options.duration ?? 250;
 
-    if (!isFiniteNumber(duration) || duration < 0) {
+    if (!Number.isFinite(duration) || duration < 0) {
       throw new ValidationError('Viewport animation duration must be non-negative.');
     }
 
@@ -688,9 +663,9 @@ export class ViewportController {
 
   #validateState(state: ViewportState): void {
     if (
-      !isFiniteNumber(state.x) ||
-      !isFiniteNumber(state.y) ||
-      !isFiniteNumber(state.zoom) ||
+      !Number.isFinite(state.x) ||
+      !Number.isFinite(state.y) ||
+      !Number.isFinite(state.zoom) ||
       state.zoom <= 0
     ) {
       throw new ValidationError(
@@ -700,7 +675,7 @@ export class ViewportController {
   }
 
   #validateDelta(dx: number, dy: number): void {
-    if (!isFiniteNumber(dx) || !isFiniteNumber(dy)) {
+    if (!Number.isFinite(dx) || !Number.isFinite(dy)) {
       throw new ValidationError('Viewport pan deltas must be finite.');
     }
   }
@@ -710,8 +685,4 @@ export class ViewportController {
       throw new ValidationError('The viewport has been disposed.');
     }
   }
-}
-
-export function createDefaultFrameScheduler(): FrameScheduler {
-  return defaultFrameScheduler();
 }

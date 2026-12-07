@@ -475,10 +475,7 @@ export class LinearController {
         const tip =
           point === undefined ? undefined : { x: point.x + delta.x, y: point.y + delta.y };
         const bound =
-          tip !== undefined &&
-          draggedEnd !== undefined &&
-          connector !== undefined &&
-          candidateAt(tip, event) !== undefined;
+          tip !== undefined && draggedEnd !== undefined && candidateAt(tip, event) !== undefined;
 
         if (tip !== undefined && point !== undefined && !bound) {
           const snap = editor.snapping.snapPoint(tip, {
@@ -500,7 +497,7 @@ export class LinearController {
         patch = { ...patch, props: { ...(patch.props as JsonObject), curved: true } };
       }
 
-      if (draggedEnd !== undefined && connector !== undefined) {
+      if (draggedEnd !== undefined) {
         const tip = moved[draggedEnd === 'start' ? 0 : last] ?? event.world;
         const candidate = candidateAt(tip, event);
         showBindingCandidate(editor, candidate);

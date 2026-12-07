@@ -1,4 +1,4 @@
-import type { AnyEditor, ElementId } from '@drawback/core';
+import { toError, type AnyEditor, type ElementId } from '@drawback/core';
 import { useEditor } from '@drawback/react';
 import {
   useCallback,
@@ -34,7 +34,6 @@ import { layerMenuItems } from '../../lib/layers.js';
 import { byOrder, type ContextMenuContext, type ContextMenuItem } from '../../lib/registry.js';
 
 function command(
-  id: string,
   commandId: string,
   label: ContextMenuItem['label'],
   order: number,
@@ -49,7 +48,7 @@ function command(
   } = {},
 ): ContextMenuItem {
   return {
-    id,
+    id: commandId,
     order,
     group,
     label,
@@ -61,7 +60,9 @@ function command(
       context.editor.commands.has(commandId) &&
       context.editor.commands.canExecute(commandId, options.args),
     run: (context) => {
-      void context.editor.commands.execute(commandId, options.args);
+      void Promise.resolve(context.editor.commands.execute(commandId, options.args)).catch(
+        (error: unknown) => context.editor.events.reportError(toError(error), commandId),
+      );
     },
   };
 }
@@ -102,156 +103,114 @@ export function builtinContextMenuItems(
 ): readonly ContextMenuItem[] {
   const snapping = (context: ContextMenuContext) => context.editor.snapping.settings();
   return [
-    command('core.cut', 'core.cut', t('action.cut'), 100, 'clipboard', {
+    command('core.cut', t('action.cut'), 100, 'clipboard', {
       when: onElement,
       shortcut: 'Mod+X',
     }),
-    command('core.copy', 'core.copy', t('action.copy'), 110, 'clipboard', {
+    command('core.copy', t('action.copy'), 110, 'clipboard', {
       when: onElement,
       shortcut: 'Mod+C',
     }),
-    command('core.paste', 'core.paste', t('action.paste'), 120, 'clipboard', {
+    command('core.paste', t('action.paste'), 120, 'clipboard', {
       shortcut: 'Mod+V',
     }),
-    command(
-      'core.frame.selectChildren',
-      'core.frame.selectChildren',
-      t('action.selectFrameChildren'),
-      124,
-      'frame',
-      { when: onFrame },
-    ),
-    command(
-      'core.frame.removeChildren',
-      'core.frame.removeChildren',
-      t('action.removeFrameChildren'),
-      126,
-      'frame',
-      { when: onFrame },
-    ),
-    command('core.frame.wrap', 'core.frame.wrap', t('action.wrapInFrame'), 130, 'frame', {
+    command('core.frame.selectChildren', t('action.selectFrameChildren'), 124, 'frame', {
+      when: onFrame,
+    }),
+    command('core.frame.removeChildren', t('action.removeFrameChildren'), 126, 'frame', {
+      when: onFrame,
+    }),
+    command('core.frame.wrap', t('action.wrapInFrame'), 130, 'frame', {
       when: whenRunnable('core.frame.wrap'),
     }),
-    command(COPY_AS_PNG_COMMAND, COPY_AS_PNG_COMMAND, t('action.copyAsPng'), 150, 'export'),
-    command(COPY_AS_SVG_COMMAND, COPY_AS_SVG_COMMAND, t('action.copyAsSvg'), 160, 'export'),
-    command(COPY_AS_TEXT_COMMAND, COPY_AS_TEXT_COMMAND, t('action.copyAsText'), 165, 'export', {
+    command(COPY_AS_PNG_COMMAND, t('action.copyAsPng'), 150, 'export'),
+    command(COPY_AS_SVG_COMMAND, t('action.copyAsSvg'), 160, 'export'),
+    command(COPY_AS_TEXT_COMMAND, t('action.copyAsText'), 165, 'export', {
       when: whenRunnable(COPY_AS_TEXT_COMMAND),
     }),
-    command('core.selectAll', 'core.selectAll', t('action.selectAll'), 170, 'select', {
+    command('core.selectAll', t('action.selectAll'), 170, 'select', {
       when: onCanvas,
     }),
-    command('core.style.copy', 'core.style.copy', t('action.copyStyles'), 200, 'styles', {
+    command('core.style.copy', t('action.copyStyles'), 200, 'styles', {
       when: onElement,
     }),
-    command('core.style.paste', 'core.style.paste', t('action.pasteStyles'), 210, 'styles', {
+    command('core.style.paste', t('action.pasteStyles'), 210, 'styles', {
       when: onElement,
     }),
-    command('core.text.unbind', 'core.text.unbind', t('action.unbindText'), 250, 'text', {
+    command('core.text.unbind', t('action.unbindText'), 250, 'text', {
       when: whenRunnable('core.text.unbind'),
     }),
-    command('core.group', 'core.group', t('action.group'), 300, 'group', { when: onElement }),
-    command('core.ungroup', 'core.ungroup', t('action.ungroup'), 310, 'group', {
+    command('core.group', t('action.group'), 300, 'group', { when: onElement }),
+    command('core.ungroup', t('action.ungroup'), 310, 'group', {
       when: onElement,
     }),
-    command('core.sendBackward', 'core.sendBackward', t('action.sendBackward'), 400, 'order', {
+    command('core.sendBackward', t('action.sendBackward'), 400, 'order', {
       when: onElement,
     }),
-    command('core.bringForward', 'core.bringForward', t('action.bringForward'), 410, 'order', {
+    command('core.bringForward', t('action.bringForward'), 410, 'order', {
       when: onElement,
     }),
-    command('core.sendToBack', 'core.sendToBack', t('action.sendToBack'), 420, 'order', {
+    command('core.sendToBack', t('action.sendToBack'), 420, 'order', {
       when: onElement,
     }),
-    command('core.bringToFront', 'core.bringToFront', t('action.bringToFront'), 430, 'order', {
+    command('core.bringToFront', t('action.bringToFront'), 430, 'order', {
       when: onElement,
     }),
-    command(
-      'core.flipHorizontal',
-      'core.flipHorizontal',
-      t('action.flipHorizontal'),
-      500,
-      'transform',
-      { when: onElement },
-    ),
-    command('core.flipVertical', 'core.flipVertical', t('action.flipVertical'), 510, 'transform', {
+    command('core.flipHorizontal', t('action.flipHorizontal'), 500, 'transform', {
       when: onElement,
     }),
-    command(LINK_COMMAND, LINK_COMMAND, t('link.edit'), 600, 'link', {
+    command('core.flipVertical', t('action.flipVertical'), 510, 'transform', {
+      when: onElement,
+    }),
+    command(LINK_COMMAND, t('link.edit'), 600, 'link', {
       when: (context) => context.selection.length === 1,
     }),
-    command(
-      COPY_ELEMENT_LINK_COMMAND,
-      COPY_ELEMENT_LINK_COMMAND,
-      t('action.copyElementLink'),
-      605,
-      'link',
-      { when: (context) => context.selection.length === 1 },
-    ),
-    command('core.duplicate', 'core.duplicate', t('action.duplicate'), 610, 'edit', {
+    command(COPY_ELEMENT_LINK_COMMAND, t('action.copyElementLink'), 605, 'link', {
+      when: (context) => context.selection.length === 1,
+    }),
+    command('core.duplicate', t('action.duplicate'), 610, 'edit', {
       when: onElement,
     }),
     command(
-      'core.lock.toggle',
       'core.lock.toggle',
       (context) => (allLocked(context) ? t('action.unlockSelection') : t('action.lockSelection')),
       620,
       'edit',
       { when: onElement },
     ),
-    command('core.grid.toggle', 'core.grid.toggle', t('grid.toggle'), 700, 'view', {
+    command('core.grid.toggle', t('grid.toggle'), 700, 'view', {
       when: onCanvas,
       checked: (context) => context.editor.grid.visible(),
     }),
-    command(
-      'core.snapping.objects.toggle',
-      'core.snapping.objects.toggle',
-      t('snapping.enabled'),
-      710,
-      'view',
-      {
-        when: onCanvas,
-        checked: (context) => snapping(context).enabled && snapping(context).objects,
-      },
-    ),
-    command('core.bindings.toggle', 'core.bindings.toggle', t('bindings.toggle'), 720, 'view', {
+    command('core.snapping.objects.toggle', t('snapping.enabled'), 710, 'view', {
+      when: onCanvas,
+      checked: (context) => snapping(context).enabled && snapping(context).objects,
+    }),
+    command('core.bindings.toggle', t('bindings.toggle'), 720, 'view', {
       when: onCanvas,
       checked: (context) => context.editor.bindings.options().enabled,
     }),
-    command(
-      'core.snapping.midpoints.toggle',
-      'core.snapping.midpoints.toggle',
-      t('snapping.midpoints'),
-      730,
-      'view',
-      {
-        when: onCanvas,
-        checked: (context) => snapping(context).enabled && snapping(context).connectionPoints,
-      },
-    ),
-    command('core.zen.toggle', 'core.zen.toggle', t('zen.enter'), 740, 'view', {
+    command('core.snapping.midpoints.toggle', t('snapping.midpoints'), 730, 'view', {
+      when: onCanvas,
+      checked: (context) => snapping(context).enabled && snapping(context).connectionPoints,
+    }),
+    command('core.zen.toggle', t('zen.enter'), 740, 'view', {
       when: onCanvas,
       checked: (context) => context.editor.modes.presentation().zen,
     }),
-    command('core.view.toggle', 'core.view.toggle', t('view.mode'), 750, 'view', {
+    command('core.view.toggle', t('view.mode'), 750, 'view', {
       when: onCanvas,
       checked: (context) => context.editor.modes.current() === 'view',
     }),
-    command(MINIMAP_COMMAND, MINIMAP_COMMAND, t('minimap.label'), 760, 'view', {
+    command(MINIMAP_COMMAND, t('minimap.label'), 760, 'view', {
       when: (context) => onCanvas(context) && ui?.compact !== true,
       ...(ui === undefined ? {} : { checked: () => ui.isOpen('minimap') }),
     }),
-    command(
-      CANVAS_PROPERTIES_COMMAND,
-      CANVAS_PROPERTIES_COMMAND,
-      t('action.canvasProperties'),
-      770,
-      'view',
-      {
-        when: (context) =>
-          onCanvas(context) && context.editor.commands.canExecute(CANVAS_PROPERTIES_COMMAND),
-      },
-    ),
-    command('core.delete', 'core.delete', t('action.delete'), 900, 'danger', {
+    command(CANVAS_PROPERTIES_COMMAND, t('action.canvasProperties'), 770, 'view', {
+      when: (context) =>
+        onCanvas(context) && context.editor.commands.canExecute(CANVAS_PROPERTIES_COMMAND),
+    }),
+    command('core.delete', t('action.delete'), 900, 'danger', {
       when: onElement,
       danger: true,
     }),
@@ -340,7 +299,7 @@ export function ContextMenu(): ReactNode {
     }
 
     const onPointer = (event: PointerEvent): void => {
-      if (!ref.current?.contains(event.target as Node)) {
+      if (!(event.target instanceof Node && ref.current?.contains(event.target))) {
         openContextMenu(undefined);
       }
     };

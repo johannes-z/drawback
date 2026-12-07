@@ -1,3 +1,4 @@
+import { isNamespacedId } from './ids.js';
 import { ValidationError } from '../errors.js';
 import type { ElementRecord, JsonObject, JsonValue } from './types.js';
 
@@ -42,7 +43,7 @@ export interface ElementStyle {
   readonly cornerRadius: number;
   readonly startArrowhead: Arrowhead;
   readonly endArrowhead: Arrowhead;
-  /** Stored for hand-drawn rendering; M6 renders clean geometry. */
+  /** Hand-drawn wobble; `0` renders clean geometry. */
   readonly roughness: number;
   readonly seed: number;
   readonly fontFamily: FontId;
@@ -102,15 +103,6 @@ export const TEXT_STYLE_KEYS: readonly StyleKey[] = Object.freeze([
   'textAlign',
   'verticalAlign',
   'lineHeight',
-]);
-
-/** Keys honored by elements that do not declare `style` (M2 tolerant behavior). */
-export const LEGACY_STYLE_KEYS: readonly StyleKey[] = Object.freeze([
-  'strokeColor',
-  'strokeWidth',
-  'strokeStyle',
-  'fillColor',
-  'fillStyle',
 ]);
 
 export const BUILTIN_ARROWHEADS: readonly BuiltinArrowhead[] = Object.freeze([
@@ -175,7 +167,6 @@ export function cornerRadiusFor(element: Pick<ElementRecord, 'style'>, side: num
 
 export const MAX_STYLE_BYTES = 4096;
 const MAX_COLOR_LENGTH = 64;
-const NAMESPACED_ID = /^[a-z][a-z0-9-]*(?:\.[a-z0-9-]+)+$/;
 const NAMESPACED_KEY = /^[a-zA-Z][a-zA-Z0-9-]*(?:\.[a-zA-Z0-9-]+)+$/;
 const HEX_COLOR = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 const FUNCTION_COLOR = /^(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([^;{}()]*\)$/i;
@@ -215,7 +206,7 @@ const VALIDATORS: { readonly [Key in StyleKey]: (value: unknown) => boolean } = 
   lineJoin: (value) => isOneOf(['miter', 'round', 'bevel'], value),
   fillColor: isColor,
   fillStyle: (value) =>
-    isOneOf(BUILTIN_FILL_STYLES, value) || (typeof value === 'string' && NAMESPACED_ID.test(value)),
+    isOneOf(BUILTIN_FILL_STYLES, value) || (typeof value === 'string' && isNamespacedId(value)),
   fillWeight: (value) => isNumberIn(value, 0, 64),
   hachureGap: (value) => isNumberIn(value, 0, 256),
   hachureAngle: (value) => isNumberIn(value, -360, 360),
@@ -237,13 +228,11 @@ const VALIDATORS: { readonly [Key in StyleKey]: (value: unknown) => boolean } = 
 
 /** Font ids are namespaced (`core.sans`, `example.serif`). */
 export function isFontId(value: unknown): value is FontId {
-  return typeof value === 'string' && value.length <= 128 && NAMESPACED_ID.test(value);
+  return typeof value === 'string' && value.length <= 128 && isNamespacedId(value);
 }
 
 function isArrowhead(value: unknown): boolean {
-  return (
-    isOneOf(BUILTIN_ARROWHEADS, value) || (typeof value === 'string' && NAMESPACED_ID.test(value))
-  );
+  return isOneOf(BUILTIN_ARROWHEADS, value) || (typeof value === 'string' && isNamespacedId(value));
 }
 
 export function isValidStyleValue<Key extends StyleKey>(
@@ -350,7 +339,6 @@ export function mergeStyleDefaults(
   return Object.freeze(result) as unknown as ElementStyle;
 }
 
-/** Valid stored values, then `defaults`, then {@link DEFAULT_ELEMENT_STYLE}. */
 const NO_DEFAULTS: ElementStyleDefaults = Object.freeze({});
 const NO_STYLE = Object.freeze({});
 /** Resolved styles by defaults object, then style object; both are immutable in practice. */
@@ -359,7 +347,10 @@ const resolvedStyles = new WeakMap<
   { readonly base: ElementStyle; readonly byStyle: WeakMap<object, ElementStyle> }
 >();
 
-/** Full style over `defaults`, cached per (defaults, style) pair and frozen: never mutate. */
+/**
+ * Valid stored values, then `defaults`, then {@link DEFAULT_ELEMENT_STYLE}. Cached per
+ * (defaults, style) pair and frozen: never mutate.
+ */
 export function resolveStyle(
   element: Pick<ElementRecord, 'style'>,
   defaults: ElementStyleDefaults = NO_DEFAULTS,

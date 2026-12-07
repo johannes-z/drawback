@@ -1,15 +1,16 @@
 import { describe, expect, test } from 'bun:test';
 import {
+  createChangeSet,
   PermissionDeniedError,
   type ElementId,
   type HistoryConflictEvent,
   type LayerId,
 } from '../src/index.js';
-import { Pointer, key, setupEditor } from './helpers.js';
+import { Pointer, baseLayer, key, setupEditor } from './helpers.js';
 
 function scene() {
   const { editor, scheduler } = setupEditor();
-  const base = editor.layers.list()[0]?.id as LayerId;
+  const base = baseLayer(editor);
   const gm = editor.layers.create({ name: 'GM', permissions: { deny: ['core.view'] } });
   const tokens = editor.layers.create({ name: 'Tokens' });
   const inner = editor.layers.create({
@@ -187,13 +188,9 @@ describe('permission enforcement', () => {
     const conflicts: HistoryConflictEvent[] = [];
     editor.events.on('history.conflict', (event) => conflicts.push(event));
     editor.sync.applyChanges(
-      {
-        format: 'drawback/changes',
-        formatVersion: 1,
-        id: 'deny-move',
-        origin: { kind: 'remote' },
-        ops: [{ op: 'patch', kind: 'element', id, set: { permissions: { deny: ['core.move'] } } }],
-      },
+      createChangeSet('deny-move', { kind: 'remote' }, [
+        { op: 'patch', kind: 'element', id, set: { permissions: { deny: ['core.move'] } } },
+      ]),
       { origin: { kind: 'remote' } },
     );
 
@@ -206,13 +203,10 @@ describe('permission enforcement', () => {
   test('trusts authoritative changes by default and checks them on request', () => {
     const { editor, tokens, element } = scene();
     const id = element(tokens, 100, { permissions: { deny: ['core.move'] } });
-    const change = (changeId: string) => ({
-      format: 'drawback/changes',
-      formatVersion: 1,
-      id: changeId,
-      origin: { kind: 'remote' },
-      ops: [{ op: 'patch', kind: 'element', id, set: { x: 999 } }],
-    });
+    const change = (changeId: string) =>
+      createChangeSet(changeId, { kind: 'remote' }, [
+        { op: 'patch', kind: 'element', id, set: { x: 999 } },
+      ]);
 
     expect(editor.sync.applyChanges(change('checked'), { trust: 'checked' }).status).toBe(
       'rejected',

@@ -15,6 +15,7 @@ export {
   type ElementCreateInput,
   type ElementProps,
   type ElementQuery,
+  type RenderOrderQuery,
   type ElementTypes,
   type ElementUpdate,
   type Editor,
@@ -134,10 +135,13 @@ export {
   freedrawElement,
   freedrawLocalPoints,
   freedrawShape,
+  freedrawFillShape,
   freedrawSize,
+  freedrawVariability,
   type FreedrawOptions,
   type FreedrawPoint,
   type FreedrawProps,
+  type FreedrawVariability,
 } from './model/freedraw.js';
 export {
   MAX_BINDING_GAP,
@@ -245,7 +249,7 @@ export {
   type StandardSchemaInput,
   type StandardSchemaOutput,
 } from './model/schema.js';
-export { asOrderKey, orderKeyBetween } from './model/order.js';
+export { asOrderKey, orderKeyBetween, orderKeysBetween } from './model/order.js';
 export {
   BUILTIN_ARROWHEADS,
   BUILTIN_FILL_STYLES,
@@ -424,6 +428,7 @@ export {
   defineTool,
   SELECT_TOOL_ID,
   type ToolChangeEvent,
+  type ToolDefaultsChangeEvent,
   type ToolContext,
   type ToolDefaults,
   type ToolDefinition,
@@ -513,7 +518,6 @@ export type {
   TransactionGroupsApi,
   TransactionLayersApi,
 } from './model/record-inputs.js';
-export { orderKeysBetween } from './model/order.js';
 export type {
   Overlay,
   OverlayBand,
@@ -579,7 +583,6 @@ export {
   type BundleExportResult,
   type DocumentBundle,
   type DocumentFile,
-  type DocumentMigration,
   type ExportDocumentOptions,
   type FilePreferences,
   type FileView,

@@ -152,7 +152,6 @@ export interface ElementDefinition<
   readonly version: number;
   readonly schema: Schema;
   readonly defaults: () => StandardSchemaOutput<Schema>;
-  readonly migrations?: Readonly<Record<number, (props: unknown) => unknown>>;
   readonly geometry?: ElementGeometry<ElementRecord<Type, JsonSchemaOutput<Schema>>>;
   capabilities?(
     element: ElementRecord<Type, JsonSchemaOutput<Schema>>,
@@ -202,20 +201,24 @@ const BUILTIN_DESCRIPTIONS: Readonly<Record<string, ElementDescription>> = {
 function typeLabel(type: string): string {
   const last = type.split('.').at(-1) ?? type;
   const words = last.replace(/[-_]+/g, ' ').trim();
-  return words.length === 0 ? type : words[0]!.toUpperCase() + words.slice(1);
+  return words.length === 0 ? type : words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-/** Display name and icon: `name`, then `describe`, then a built-in label, then the type. */
+/**
+ * Display name and icon: `name`, then `describe`, then a built-in label, then the type.
+ * A throwing `describe` is passed to `report` and skipped.
+ */
 export function describeElement(
   element: ElementRecord,
   definition: ElementDefinition | undefined,
+  report?: (error: unknown) => void,
 ): ElementDescription {
   let hint: ElementDescriptionHint = {};
 
   try {
-    hint = definition?.describe?.(element as never) ?? {};
-  } catch {
-    hint = {};
+    hint = definition?.describe?.(element) ?? {};
+  } catch (error) {
+    report?.(error);
   }
 
   const builtin = BUILTIN_DESCRIPTIONS[element.type];

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from './fixtures.js';
+import { origin } from './playground-helpers.js';
 
 test.beforeEach(async ({ page }) => {
   // The whole canvas has to be on screen; its position depends on the browser's fonts.
@@ -31,16 +32,6 @@ test.beforeEach(async ({ page }) => {
     void hooks.editorA.viewport.set({ x: 0, y: 0, zoom: 1 });
   });
 });
-
-async function origin(page: Page): Promise<{ readonly x: number; readonly y: number }> {
-  const bounds = await page.locator('#canvas-a').boundingBox();
-
-  if (bounds === null) {
-    throw new Error('Canvas host has no layout box.');
-  }
-
-  return { x: bounds.x, y: bounds.y };
-}
 
 async function drag(
   page: Page,
@@ -156,7 +147,12 @@ test('draws an arrow between shapes that follows a moved target and undoes in on
 async function drawInsideArrows(page: Page): Promise<string> {
   const left = await rectangle(page, 60, 100, { roughness: 0 });
   await page.evaluate(() => {
-    const editor = window.__canvasPlayground!.editorA;
+    const editor = window.__canvasPlayground?.editorA;
+
+    if (editor === undefined) {
+      throw new Error('Editor unavailable.');
+    }
+
     editor.elements.create({
       type: 'core.ellipse',
       x: 320,
@@ -179,16 +175,26 @@ async function drawInsideArrows(page: Page): Promise<string> {
     [420, 180],
     [470, 170],
   ]);
-  await page.evaluate(() => window.__canvasPlayground!.editorA.selection.clear());
+  await page.evaluate(() => window.__canvasPlayground?.editorA.selection.clear());
   return left;
 }
 
 async function arrowEnds(page: Page): Promise<number[][]> {
   return page.evaluate(() => {
-    const editor = window.__canvasPlayground!.editorA;
+    const editor = window.__canvasPlayground?.editorA;
+
+    if (editor === undefined) {
+      throw new Error('Editor unavailable.');
+    }
+
     return editor.elements.query({ type: 'core.arrow' }).map(({ id }) => {
-      const { start, end } = editor.bindings.resolve(id)!;
-      return [start.x, start.y, end.x, end.y].map(Math.round);
+      const ends = editor.bindings.resolve(id);
+
+      if (ends === undefined) {
+        throw new Error(`Arrow ${id} has no resolved ends.`);
+      }
+
+      return [ends.start.x, ends.start.y, ends.end.x, ends.end.y].map(Math.round);
     });
   });
 }
@@ -212,7 +218,7 @@ test('arrows stay at the points inside the shapes they connect', async ({ page }
   ]);
   // Snapping may adjust where the shape lands.
   const y = await page.evaluate(
-    (id) => window.__canvasPlayground!.editorA.elements.get(id as never)?.y ?? 0,
+    (id) => window.__canvasPlayground?.editorA.elements.get(id as never)?.y ?? 0,
     left,
   );
   expect(y).toBeGreaterThan(200);
@@ -224,45 +230,58 @@ test('arrows stay at the points inside the shapes they connect', async ({ page }
   );
 });
 
-test('matches the inside arrows visual baseline', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'chromium', 'Visual baselines use Chromium at DPR 1.');
-  const left = await drawInsideArrows(page);
-  await page.evaluate(
-    (id) => window.__canvasPlayground!.editorA.elements.update(id as never, { y: 200 }),
-    left,
-  );
-  await page.mouse.move(0, 0);
-  const base = await origin(page);
-  // Only the drawing: the page around it depends on the system's fonts.
-  await expect(page).toHaveScreenshot('inside-arrows.png', {
-    clip: { x: Math.round(base.x) + 40, y: Math.round(base.y) + 60, width: 500, height: 240 },
-  });
-});
+test(
+  'matches the inside arrows visual baseline',
+  { tag: '@visual' },
+  async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chromium', 'Visual baselines use Chromium at DPR 1.');
+    const left = await drawInsideArrows(page);
+    await page.evaluate(
+      (id) => window.__canvasPlayground?.editorA.elements.update(id as never, { y: 200 }),
+      left,
+    );
+    await page.mouse.move(0, 0);
+    const base = await origin(page);
+    // Only the drawing: the page around it depends on the system's fonts.
+    await expect(page).toHaveScreenshot('inside-arrows.png', {
+      clip: { x: Math.round(base.x) + 40, y: Math.round(base.y) + 60, width: 500, height: 240 },
+    });
+  },
+);
 
-test('matches the arrow attachment guide visual baselines', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'chromium', 'Visual baselines use Chromium at DPR 1.');
-  await rectangle(page, 100, 100, { roughness: 0, fillStyle: 'none' });
-  await activate(page, 'core.arrow');
-  const base = await origin(page);
-  const clip = { x: Math.round(base.x) + 70, y: Math.round(base.y) + 70, width: 160, height: 140 };
+test(
+  'matches the arrow attachment guide visual baselines',
+  { tag: '@visual' },
+  async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chromium', 'Visual baselines use Chromium at DPR 1.');
+    await rectangle(page, 100, 100, { roughness: 0, fillStyle: 'none' });
+    await activate(page, 'core.arrow');
+    const base = await origin(page);
+    const clip = {
+      x: Math.round(base.x) + 70,
+      y: Math.round(base.y) + 70,
+      width: 160,
+      height: 140,
+    };
 
-  for (const [name, x, y] of [
-    ['anchor', 196, 142],
-    ['edge', 206, 115],
-  ] as const) {
-    await page.mouse.move(base.x + x, base.y + y);
-    await expect
-      .poll(() =>
-        page.evaluate(() => {
-          const data =
-            window.__canvasPlayground?.editorA.overlays.get('core.binding-candidate')?.data;
-          return data?.anchor === undefined ? 'edge' : 'anchor';
-        }),
-      )
-      .toBe(name);
-    await expect(page).toHaveScreenshot(`arrow-guide-${name}.png`, { clip });
-  }
-});
+    for (const [name, x, y] of [
+      ['anchor', 196, 142],
+      ['edge', 206, 115],
+    ] as const) {
+      await page.mouse.move(base.x + x, base.y + y);
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const data =
+              window.__canvasPlayground?.editorA.overlays.get('core.binding-candidate')?.data;
+            return data?.anchor === undefined ? 'edge' : 'anchor';
+          }),
+        )
+        .toBe(name);
+      await expect(page).toHaveScreenshot(`arrow-guide-${name}.png`, { clip });
+    }
+  },
+);
 
 test('edits arrow points after a Mod+double-click and inserts points from midpoints', async ({
   page,
@@ -304,7 +323,12 @@ test('Mod+Enter shows the segment handles of a bent arrow right away', async ({ 
   await activate(page, 'core.select');
   const [arrow] = await ofType(page, 'core.arrow');
   await page.evaluate((id) => {
-    const editor = window.__canvasPlayground!.editorA;
+    const editor = window.__canvasPlayground?.editorA;
+
+    if (editor === undefined) {
+      throw new Error('Editor unavailable.');
+    }
+
     editor.linear.insertPoint(id as never, 1, { x: 200, y: 200 });
     editor.selection.set([id as never]);
   }, arrow?.id);
@@ -456,13 +480,13 @@ test('style panel shows mixed values, applies to all and sets defaults', async (
   expect(created?.style.strokeColor).toBe('#2f9e44');
 });
 
-test('matches the M6 style visual baseline', async ({ page }, testInfo) => {
+test('matches the style visual baseline', { tag: '@visual' }, async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'chromium', 'Visual baselines use Chromium at DPR 1.');
   await page.evaluate(() => {
     const editor = window.__canvasPlayground?.editorA;
 
     if (editor === undefined) {
-      return;
+      throw new Error('Editor unavailable.');
     }
 
     const strokeStyles = ['solid', 'dashed', 'dotted'] as const;
@@ -597,7 +621,7 @@ test('matches the M6 style visual baseline', async ({ page }, testInfo) => {
     .toBe('shown');
 
   await expect(page.locator('#canvas-a [data-testid="canvas-root"]')).toHaveScreenshot(
-    'm6-styles.png',
+    'styles.png',
     { animations: 'disabled' },
   );
 });

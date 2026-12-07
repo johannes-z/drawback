@@ -1,4 +1,4 @@
-import { NotFoundError, PermissionDeniedError, ValidationError } from '../errors.js';
+import { NotFoundError, PermissionDeniedError, ValidationError, toError } from '../errors.js';
 import type { EditingHost, EditorSlice } from '../editing-host.js';
 import type { AnyEditor } from '../editor.js';
 import type { ElementDefinition } from '../model/elements.js';
@@ -12,9 +12,15 @@ import type {
   JsonObject,
   LayerRecord,
 } from '../model/types.js';
+import { createAbortController } from '../assets/abort.js';
 import type { AssetBlob, PreparedFile } from '../assets/assets.js';
 import { insertRecords, type ClipboardElementHooks } from '../clipboard/insert.js';
-import { validateStyleDefaults, type ElementStyleDefaults } from '../model/style.js';
+import { isJsonObject } from '../model/json.js';
+import {
+  isNamespacedStyleKey,
+  validateStyleDefaults,
+  type ElementStyleDefaults,
+} from '../model/style.js';
 
 /** The part of the editor this module calls itself. */
 type HostEditor = EditorSlice<{
@@ -37,7 +43,6 @@ export const BUNDLE_FORMAT_VERSION = 1;
 const MAX_FILE_CHARACTERS = 200 * 1024 * 1024;
 const MAX_EXTRA_BYTES = 1024 * 1024;
 const DEFAULT_BUNDLE_BYTES = 200 * 1024 * 1024;
-const NAMESPACED_KEY = /^[a-zA-Z][a-zA-Z0-9-]*(?:\.[a-zA-Z0-9-]+)+$/;
 
 /** Optional editor preferences; never applied unless asked. */
 export interface FilePreferences {
@@ -133,18 +138,15 @@ export interface BundleExportResult {
   }[];
 }
 
-export type DocumentMigration = (file: JsonObject) => JsonObject;
-
 export interface IoApi {
   exportDocument(options?: ExportDocumentOptions): DocumentFile;
   stringify(file: DocumentFile | DocumentBundle, options?: { readonly space?: number }): string;
-  /** Validates and migrates a file without changing the editor. */
+  /** Validates a file without changing the editor. */
   parse(input: unknown): DocumentFile;
   importDocument(input: unknown, options?: ImportOptions): ImportReport;
   exportBundle(options?: BundleExportOptions): Promise<BundleExportResult>;
   parseBundle(input: unknown): DocumentBundle;
   importBundle(input: unknown, options?: ImportOptions): Promise<ImportReport>;
-  registerDocumentMigration(fromVersion: number, migrate: DocumentMigration): () => void;
 }
 
 export interface IoImportEvent {
@@ -154,10 +156,6 @@ export interface IoImportEvent {
 
 export interface IoExportEvent {
   readonly kind: 'document' | 'bundle';
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 function parseJson(input: unknown, what: string): unknown {
@@ -261,27 +259,26 @@ function base64Decode(data: string): Uint8Array {
   return bytes;
 }
 
+interface IoDependencies {
+  readonly definitionOf: (type: string) => ElementDefinition | undefined;
+  readonly normalizeSnapshot: (snapshot: unknown) => DocumentSnapshot;
+  readonly localFile: (id: AssetId) => PreparedFile | undefined;
+  readonly attachFile: (id: AssetId, prepared: PreparedFile) => void;
+}
+
+function countRecords(records: readonly DocumentRecord[]) {
+  const count = (kind: DocumentRecord['kind']) =>
+    records.filter((record) => record.kind === kind).length;
+  return { layers: count('layer'), groups: count('group'), assets: count('asset') };
+}
+
 export class IoController {
   readonly api: IoApi;
-  readonly #migrations = new Map<number, DocumentMigration>();
 
   readonly #host: EditingHost<HostEditor, ExtensionEditor>;
-  readonly #dependencies: {
-    readonly definitionOf: (type: string) => ElementDefinition | undefined;
-    readonly migrateSnapshot: (snapshot: unknown) => DocumentSnapshot;
-    readonly localFile: (id: AssetId) => PreparedFile | undefined;
-    readonly attachFile: (id: AssetId, prepared: PreparedFile) => void;
-  };
+  readonly #dependencies: IoDependencies;
 
-  constructor(
-    host: EditingHost<HostEditor, ExtensionEditor>,
-    dependencies: {
-      readonly definitionOf: (type: string) => ElementDefinition | undefined;
-      readonly migrateSnapshot: (snapshot: unknown) => DocumentSnapshot;
-      readonly localFile: (id: AssetId) => PreparedFile | undefined;
-      readonly attachFile: (id: AssetId, prepared: PreparedFile) => void;
-    },
-  ) {
+  constructor(host: EditingHost<HostEditor, ExtensionEditor>, dependencies: IoDependencies) {
     this.#host = host;
     this.#dependencies = dependencies;
     this.api = {
@@ -293,20 +290,6 @@ export class IoController {
       exportBundle: (options) => this.#exportBundle(options),
       parseBundle: (input) => this.#parseBundle(input),
       importBundle: (input, options) => this.#importBundle(input, options),
-      registerDocumentMigration: (fromVersion, migrate) => {
-        if (!Number.isInteger(fromVersion) || fromVersion >= FILE_FORMAT_VERSION) {
-          throw new ValidationError(
-            `Migrations must start below the current format version ${FILE_FORMAT_VERSION}.`,
-          );
-        }
-
-        this.#migrations.set(fromVersion, migrate);
-        return () => {
-          if (this.#migrations.get(fromVersion) === migrate) {
-            this.#migrations.delete(fromVersion);
-          }
-        };
-      },
     };
   }
 
@@ -345,12 +328,12 @@ export class IoController {
   }
 
   #validateMeta(meta: unknown): JsonObject {
-    if (!isObject(meta)) {
+    if (!isJsonObject(meta)) {
       throw new ValidationError('File meta must be an object.');
     }
 
     for (const key of Object.keys(meta)) {
-      if (key !== 'app' && key !== 'exportedAt' && !NAMESPACED_KEY.test(key)) {
+      if (key !== 'app' && key !== 'exportedAt' && !isNamespacedStyleKey(key)) {
         throw new ValidationError(`File meta key "${key}" must be namespaced.`);
       }
     }
@@ -362,79 +345,52 @@ export class IoController {
     return meta as JsonObject;
   }
 
-  #migrate(file: Record<string, unknown>): Record<string, unknown> {
-    let current = file;
-    let version = current.formatVersion;
-
-    if (typeof version !== 'number' || !Number.isInteger(version)) {
-      throw new ValidationError('File formatVersion must be an integer.');
-    }
-
-    if (version > FILE_FORMAT_VERSION) {
-      throw new ValidationError(
-        `File format version ${version} is newer than supported version ${FILE_FORMAT_VERSION}.`,
-      );
-    }
-
-    while (version < FILE_FORMAT_VERSION) {
-      const migration = this.#migrations.get(version);
-
-      if (migration === undefined) {
-        throw new ValidationError(`No migration from file format version ${version}.`);
-      }
-
-      current = {
-        ...migration(current as JsonObject),
-        formatVersion: version + 1,
-      };
-      version += 1;
-    }
-
-    return current;
-  }
-
   /** `normalizeDocument: false` leaves record validation to `document.load` (replace imports). */
   #parse(input: unknown, normalizeDocument = true): DocumentFile {
     const value = parseJson(input, 'Document file');
 
-    if (!isObject(value) || value.format !== FILE_FORMAT) {
+    if (!isJsonObject(value) || value.format !== FILE_FORMAT) {
       throw new ValidationError('Not a canvas document file.');
     }
 
-    const migrated = this.#migrate(value);
+    if (value.formatVersion !== FILE_FORMAT_VERSION) {
+      throw new ValidationError(
+        `Unsupported file format version ${String(value.formatVersion)}; expected ${FILE_FORMAT_VERSION}.`,
+      );
+    }
 
-    for (const key of Object.keys(migrated)) {
+    for (const key of Object.keys(value)) {
       if (!['format', 'formatVersion', 'document', 'preferences', 'view', 'meta'].includes(key)) {
         throw new ValidationError(`Unknown document file field "${key}".`);
       }
     }
 
     const document = normalizeDocument
-      ? this.#dependencies.migrateSnapshot(migrated.document)
-      : migrated.document;
+      ? this.#dependencies.normalizeSnapshot(value.document)
+      : value.document;
     const file: Record<string, unknown> = {
       format: FILE_FORMAT,
       formatVersion: FILE_FORMAT_VERSION,
       document,
     };
 
-    if (migrated.preferences !== undefined) {
-      file.preferences = this.#validatePreferences(migrated.preferences);
+    if (value.preferences !== undefined) {
+      file.preferences = this.#validatePreferences(value.preferences);
     }
 
-    if (migrated.view !== undefined) {
-      file.view = this.#validateView(migrated.view);
+    if (value.view !== undefined) {
+      file.view = this.#validateView(value.view);
     }
 
-    if (migrated.meta !== undefined) {
-      file.meta = this.#validateMeta(migrated.meta);
+    if (value.meta !== undefined) {
+      file.meta = this.#validateMeta(value.meta);
     }
 
     return Object.freeze(file) as unknown as DocumentFile;
   }
 
   #validatePreferences(value: unknown): FilePreferences {
-    if (!isObject(value) || JSON.stringify(value).length > MAX_EXTRA_BYTES) {
+    if (!isJsonObject(value) || JSON.stringify(value).length > MAX_EXTRA_BYTES) {
       throw new ValidationError('File preferences must be a small object.');
     }
 
@@ -444,31 +400,27 @@ export class IoController {
         : {
             styleDefaults: validateStyleDefaults(value.styleDefaults, 'preferences.styleDefaults'),
           }),
-      ...(isObject(value.snapping) ? { snapping: value.snapping as JsonObject } : {}),
+      ...(isJsonObject(value.snapping) ? { snapping: value.snapping as JsonObject } : {}),
     };
   }
 
   #validateView(value: unknown): FileView {
-    const viewport = isObject(value) && isObject(value.viewport) ? value.viewport : undefined;
-    const finite = (entry: unknown) => typeof entry === 'number' && Number.isFinite(entry);
+    const viewport =
+      isJsonObject(value) && isJsonObject(value.viewport) ? value.viewport : undefined;
+    const finite = (entry: unknown): entry is number =>
+      typeof entry === 'number' && Number.isFinite(entry);
 
     if (
       viewport === undefined ||
       !finite(viewport.x) ||
       !finite(viewport.y) ||
       !finite(viewport.zoom) ||
-      (viewport.zoom as number) <= 0
+      viewport.zoom <= 0
     ) {
       throw new ValidationError('File view must have a finite viewport.');
     }
 
-    return {
-      viewport: {
-        x: viewport.x as number,
-        y: viewport.y as number,
-        zoom: viewport.zoom as number,
-      },
-    };
+    return { viewport: { x: viewport.x, y: viewport.y, zoom: viewport.zoom } };
   }
 
   #importFile(file: DocumentFile, options: ImportOptions = {}): ImportReport {
@@ -486,8 +438,7 @@ export class IoController {
         options.keepHistory === true ? { keepHistory: true } : {},
       );
     } else {
-      const result = this.#mergeRecords(file.document.records, options);
-      skipped = result.skipped;
+      skipped = this.#mergeRecords(file.document.records, options);
     }
 
     const records = file.document.records;
@@ -500,34 +451,30 @@ export class IoController {
       ),
     ];
 
-    const preferencesApplied = options.applyPreferences === true && file.preferences !== undefined;
+    const preferences = options.applyPreferences === true ? file.preferences : undefined;
 
-    if (preferencesApplied && file.preferences !== undefined) {
-      if (file.preferences.styleDefaults !== undefined) {
-        editor.styles.setDefaults(file.preferences.styleDefaults);
-      }
+    if (preferences?.styleDefaults !== undefined) {
+      editor.styles.setDefaults(preferences.styleDefaults);
+    }
 
-      if (file.preferences.snapping !== undefined) {
-        try {
-          editor.snapping.configure(file.preferences.snapping as never);
-        } catch (error) {
-          this.#host.report(error, 'import preferences');
-        }
+    if (preferences?.snapping !== undefined) {
+      try {
+        editor.snapping.configure(preferences.snapping);
+      } catch (error) {
+        this.#host.report(error, 'import preferences');
       }
     }
 
-    const viewApplied = options.applyView === true && file.view !== undefined;
+    const view = options.applyView === true ? file.view : undefined;
 
-    if (viewApplied && file.view !== undefined) {
-      void editor.viewport.set(file.view.viewport);
+    if (view !== undefined) {
+      void editor.viewport.set(view.viewport);
     }
 
     const report: ImportReport = Object.freeze({
       mode,
       elements: elements.length - skipped.length,
-      layers: records.filter((record) => record.kind === 'layer').length,
-      groups: records.filter((record) => record.kind === 'group').length,
-      assets: records.filter((record) => record.kind === 'asset').length,
+      ...countRecords(records),
       unknownTypes,
       skipped,
       pendingAssets: records
@@ -535,8 +482,8 @@ export class IoController {
           (record): record is AssetRecord => record.kind === 'asset' && record.status === 'pending',
         )
         .map((record) => record.id),
-      preferencesApplied,
-      viewApplied,
+      preferencesApplied: preferences !== undefined,
+      viewApplied: view !== undefined,
     });
     this.#host.emit('io.import', { mode, report });
     return report;
@@ -546,7 +493,7 @@ export class IoController {
     records: readonly DocumentRecord[],
     options: ImportOptions,
     beforeCommit?: (assetMap: ReadonlyMap<string, AssetId>) => void,
-  ): { skipped: string[] } {
+  ): string[] {
     const editor = this.#host.editor;
     const elements = records.filter((record): record is ElementRecord => record.kind === 'element');
     const exists = (id: LayerId): boolean =>
@@ -571,6 +518,7 @@ export class IoController {
         offset: { x: 0, y: 0 },
         sameDocument: false,
         label: 'Import',
+        report: (error, context) => this.#host.report(error, context),
         layerFor: (element) => {
           if (exists(element.layerId)) {
             return element.layerId;
@@ -602,7 +550,7 @@ export class IoController {
       });
     }
 
-    return { skipped: result.skipped.map((entry) => entry.id) };
+    return result.skipped.map((entry) => entry.id);
   }
 
   async #fetchBytes(asset: AssetRecord, options: BundleExportOptions): Promise<AssetBlob> {
@@ -630,17 +578,13 @@ export class IoController {
     const resolver = this.#host.editor.assets.settings().resolver;
 
     if (resolver !== undefined) {
-      const controller = new (
-        globalThis as unknown as {
-          AbortController: new () => { signal: never };
-        }
-      ).AbortController();
+      const controller = createAbortController();
       const resolved = await resolver.resolve(asset, {
         signal: controller.signal,
         purpose: 'export',
       });
 
-      if (isObject(resolved) && typeof resolved.url === 'string') {
+      if (isJsonObject(resolved) && typeof resolved.url === 'string') {
         url = resolved.url;
       } else {
         return resolved as AssetBlob;
@@ -691,10 +635,7 @@ export class IoController {
           ...(record.hash === undefined ? {} : { hash: record.hash }),
         };
       } catch (error) {
-        unembedded.push({
-          id: record.id,
-          reason: error instanceof Error ? error.message : String(error),
-        });
+        unembedded.push({ id: record.id, reason: toError(error).message });
       }
     }
 
@@ -713,7 +654,7 @@ export class IoController {
   #parseBundle(input: unknown): DocumentBundle {
     const value = parseJson(input, 'Bundle');
 
-    if (!isObject(value) || value.format !== BUNDLE_FORMAT) {
+    if (!isJsonObject(value) || value.format !== BUNDLE_FORMAT) {
       throw new ValidationError('Not a canvas bundle.');
     }
 
@@ -724,11 +665,15 @@ export class IoController {
     }
 
     const file = this.#parse(value.file);
-    const rawAssets = isObject(value.assets) ? value.assets : {};
+    const rawAssets = isJsonObject(value.assets) ? value.assets : {};
     const assets: Record<string, BundleAsset> = {};
 
     for (const [id, entry] of Object.entries(rawAssets)) {
-      if (!isObject(entry) || typeof entry.data !== 'string' || typeof entry.mime !== 'string') {
+      if (
+        !isJsonObject(entry) ||
+        typeof entry.data !== 'string' ||
+        typeof entry.mime !== 'string'
+      ) {
         throw new ValidationError(`Bundle asset "${id}" is malformed.`);
       }
 
@@ -773,13 +718,11 @@ export class IoController {
           this.#dependencies.attachFile(target, file);
         }
       }
-    }).skipped;
+    });
     const report: ImportReport = Object.freeze({
       mode: 'merge',
       elements: records.filter((record) => record.kind === 'element').length - skipped.length,
-      layers: records.filter((record) => record.kind === 'layer').length,
-      groups: records.filter((record) => record.kind === 'group').length,
-      assets: records.filter((record) => record.kind === 'asset').length,
+      ...countRecords(records),
       unknownTypes: [],
       skipped,
       pendingAssets: [...prepared.keys()],

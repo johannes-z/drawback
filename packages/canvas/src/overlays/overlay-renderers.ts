@@ -117,6 +117,20 @@ function strokeCorners(context: CanvasRenderingContext2D, corners: readonly Poin
   context.stroke();
 }
 
+function strokeElementOutlines(
+  context: CanvasRenderingContext2D,
+  overlay: Overlay,
+  renderContext: OverlayRenderContext,
+): void {
+  for (const id of idsOf(overlay.data.ids)) {
+    const corners = elementCorners(renderContext.editor, id);
+
+    if (corners !== undefined) {
+      strokeCorners(context, corners);
+    }
+  }
+}
+
 function laserAlive(overlay: Overlay, now: number): boolean {
   const points = pointsOf(overlay.data.points);
   const trail = numberOf(overlay.data.trailDuration, 1_000);
@@ -133,48 +147,43 @@ interface TrailPoint {
 
 /** One Chaikin corner-cutting pass; keeps both endpoints so the head stays under the pointer. */
 function chaikin(points: readonly TrailPoint[]): TrailPoint[] {
-  if (points.length < 3) {
+  const [first, ...rest] = points;
+
+  if (first === undefined || points.length < 3) {
     return [...points];
   }
 
-  const first = points[0] as TrailPoint;
   const result: TrailPoint[] = [first];
+  let a = first;
 
-  for (let index = 0; index < points.length - 1; index += 1) {
-    const a = points[index] as TrailPoint;
-    const b = points[index + 1] as TrailPoint;
+  for (const b of rest) {
     const mix = (t: number): TrailPoint => ({
       x: a.x + (b.x - a.x) * t,
       y: a.y + (b.y - a.y) * t,
       life: a.life + (b.life - a.life) * t,
     });
     result.push(mix(0.25), mix(0.75));
+    a = b;
   }
 
-  result.push(points.at(-1) as TrailPoint);
+  result.push(a);
   return result;
 }
 
 /** Gaussian smoothing along arc length to undo whole-pixel input staircases; head stays put. */
 function smoothAlongPath(points: readonly TrailPoint[], sigma: number): TrailPoint[] {
-  const count = points.length;
-
-  if (count < 3 || sigma <= 0) {
+  if (points.length < 3 || sigma <= 0) {
     return [...points];
   }
 
-  const distance: number[] = [0];
+  let total = 0;
+  const stops = points.map((point, index) => {
+    const previous = points[index - 1];
+    total += previous === undefined ? 0 : Math.hypot(point.x - previous.x, point.y - previous.y);
+    return { point, at: total };
+  });
 
-  for (let index = 1; index < count; index += 1) {
-    const a = points[index - 1] as TrailPoint;
-    const b = points[index] as TrailPoint;
-    distance.push((distance[index - 1] as number) + Math.hypot(b.x - a.x, b.y - a.y));
-  }
-
-  const total = distance[count - 1] as number;
-
-  return points.map((point, index) => {
-    const at = distance[index] as number;
+  return stops.map(({ point, at }, index) => {
     const reach = Math.min(3 * sigma, at, total - at);
 
     if (reach <= 0) {
@@ -192,16 +201,24 @@ function smoothAlongPath(points: readonly TrailPoint[], sigma: number): TrailPoi
       sumWeight += weight;
     };
 
-    for (let other = index; other >= 0 && at - (distance[other] as number) <= reach; other -= 1) {
-      add(points[other] as TrailPoint, at - (distance[other] as number));
+    for (let other = index; other >= 0; other -= 1) {
+      const stop = stops[other];
+
+      if (stop === undefined || at - stop.at > reach) {
+        break;
+      }
+
+      add(stop.point, at - stop.at);
     }
 
-    for (
-      let other = index + 1;
-      other < count && (distance[other] as number) - at <= reach;
-      other += 1
-    ) {
-      add(points[other] as TrailPoint, (distance[other] as number) - at);
+    for (let other = index + 1; other < stops.length; other += 1) {
+      const stop = stops[other];
+
+      if (stop === undefined || stop.at - at > reach) {
+        break;
+      }
+
+      add(stop.point, stop.at - at);
     }
 
     return { x: sumX / sumWeight, y: sumY / sumWeight, life: point.life };
@@ -280,8 +297,7 @@ function drawFadingTrail(
   context.fillStyle = stringOf(overlay.data.color, defaults.color);
   context.beginPath();
 
-  for (let index = 0; index < smoothed.length; index += 1) {
-    const to = smoothed[index] as TrailPoint;
+  for (const [index, to] of smoothed.entries()) {
     const toRadius = radius(to);
 
     if (toRadius > 0) {
@@ -394,13 +410,7 @@ export const remoteSelectionOverlayRenderer = defineOverlayRenderer('core.remote
     context.strokeStyle = stringOf(overlay.data.color, '#4a6ee0');
     context.lineWidth = 2 / renderContext.viewport.zoom;
 
-    for (const id of idsOf(overlay.data.ids)) {
-      const corners = elementCorners(renderContext.editor, id);
-
-      if (corners !== undefined) {
-        strokeCorners(context, corners);
-      }
-    }
+    strokeElementOutlines(context, overlay, renderContext);
 
     context.restore();
   },
@@ -412,13 +422,7 @@ export const highlightOverlayRenderer = defineOverlayRenderer('core.highlight', 
     context.strokeStyle = stringOf(overlay.data.color, '#f59f00');
     context.lineWidth = 3 / renderContext.viewport.zoom;
 
-    for (const id of idsOf(overlay.data.ids)) {
-      const corners = elementCorners(renderContext.editor, id);
-
-      if (corners !== undefined) {
-        strokeCorners(context, corners);
-      }
-    }
+    strokeElementOutlines(context, overlay, renderContext);
 
     context.restore();
   },
@@ -432,13 +436,7 @@ export const previewOutlineOverlayRenderer = defineOverlayRenderer('core.preview
     context.lineWidth = 1 / zoom;
     context.setLineDash([4 / zoom, 3 / zoom]);
 
-    for (const id of idsOf(overlay.data.ids)) {
-      const corners = elementCorners(renderContext.editor, id);
-
-      if (corners !== undefined) {
-        strokeCorners(context, corners);
-      }
-    }
+    strokeElementOutlines(context, overlay, renderContext);
 
     context.restore();
   },
@@ -547,19 +545,26 @@ export const snapGuideOverlayRenderer = defineOverlayRenderer('core.snap-guide',
         continue;
       }
 
-      const type = guide.type;
+      if (guide.type === 'line') {
+        const from = pointOf(guide.from);
+        const to = pointOf(guide.to);
 
-      if (type === 'line') {
-        const from = guide.from as { x?: unknown; y?: unknown } | undefined;
-        const to = guide.to as { x?: unknown; y?: unknown } | undefined;
+        if (from === undefined || to === undefined) {
+          continue;
+        }
+
         context.beginPath();
-        context.moveTo(numberOf(from?.x as JsonValue, 0), numberOf(from?.y as JsonValue, 0));
-        context.lineTo(numberOf(to?.x as JsonValue, 0), numberOf(to?.y as JsonValue, 0));
+        context.moveTo(from.x, from.y);
+        context.lineTo(to.x, to.y);
         context.stroke();
-      } else if (type === 'point') {
-        const point = guide.point as { x?: unknown; y?: unknown } | undefined;
-        const x = numberOf(point?.x as JsonValue, 0);
-        const y = numberOf(point?.y as JsonValue, 0);
+      } else if (guide.type === 'point') {
+        const point = pointOf(guide.point);
+
+        if (point === undefined) {
+          continue;
+        }
+
+        const { x, y } = point;
         context.beginPath();
         context.moveTo(x - cross, y - cross);
         context.lineTo(x + cross, y + cross);

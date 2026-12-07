@@ -72,9 +72,9 @@ export const RECORD_PATCH_KEYS: Readonly<Record<RecordKind, ReadonlySet<string>>
   settings: new Set(['grid', 'background', 'data']),
 };
 
-export const RESERVED_PATCH_KEYS = new Set(['kind', 'id', 'typeVersion']);
+const RESERVED_PATCH_KEYS = new Set(['kind', 'id', 'typeVersion']);
 
-export function applyPathValue(
+function applyPathValue(
   current: JsonValue,
   segments: readonly string[],
   value: JsonValue | undefined,
@@ -111,9 +111,9 @@ export function applyPathValue(
   return result;
 }
 
-export type GeometryPatchField = 'x' | 'y' | 'w' | 'h' | 'rotation';
+type GeometryPatchField = 'x' | 'y' | 'w' | 'h' | 'rotation';
 
-export function isGeometryPatchField(path: string): path is GeometryPatchField {
+function isGeometryPatchField(path: string): path is GeometryPatchField {
   return path === 'x' || path === 'y' || path === 'w' || path === 'h' || path === 'rotation';
 }
 

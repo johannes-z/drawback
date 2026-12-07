@@ -1,21 +1,15 @@
-import { deepEqualJson, freezeJson } from '../model/json.js';
+import { deepEqualJson } from '../model/json.js';
 
 import type { DocumentRecord, JsonObject, JsonValue } from '../model/types.js';
 
-import {
-  CHANGE_SET_FORMAT,
-  CHANGE_SET_FORMAT_VERSION,
-  type ChangeOrigin,
-  type ChangeOperation,
-  type ChangeSet,
-} from '../tx/change-set.js';
+import type { ChangeOperation } from './change-set.js';
 import { type RecordCollectionView } from './staging.js';
 
 export interface DiffResult {
   readonly operations: readonly ChangeOperation[];
 }
 
-export function compareStrings(left: string, right: string): number {
+function compareStrings(left: string, right: string): number {
   if (left < right) {
     return -1;
   }
@@ -63,17 +57,17 @@ export function sortRecords<RecordType extends DocumentRecord>(
   return [...records].sort(compareRecords);
 }
 
-export const LEAF_DIFF_FIELDS = new Set(['props', 'style', 'data', 'label', 'permissions']);
+const LEAF_DIFF_FIELDS = new Set(['props', 'style', 'data', 'label', 'permissions']);
 
-export const MAX_LEAF_DEPTH = 6;
+const MAX_LEAF_DEPTH = 6;
 
-export const UNSAFE_LEAF_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const UNSAFE_LEAF_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
-export function isLeafSafeKey(key: string): boolean {
+function isLeafSafeKey(key: string): boolean {
   return key.length > 0 && !key.includes('.') && !/^\d+$/.test(key) && !UNSAFE_LEAF_KEYS.has(key);
 }
 
-export function diffObjectLeaves(
+function diffObjectLeaves(
   path: string,
   before: JsonObject,
   after: JsonObject,
@@ -207,32 +201,4 @@ export function makeRecordDiff(
   }
 
   return { operations };
-}
-
-export function createDerivedChangeSet(
-  id: string,
-  origin: ChangeOrigin,
-  ops: readonly ChangeOperation[],
-  previewId?: string,
-): ChangeSet {
-  const changeSet: {
-    format: typeof CHANGE_SET_FORMAT;
-    formatVersion: typeof CHANGE_SET_FORMAT_VERSION;
-    id: string;
-    origin: ChangeOrigin;
-    ops: readonly ChangeOperation[];
-    previewId?: string;
-  } = {
-    format: CHANGE_SET_FORMAT,
-    formatVersion: CHANGE_SET_FORMAT_VERSION,
-    id,
-    origin,
-    ops: freezeJson([...ops]),
-  };
-
-  if (previewId !== undefined) {
-    changeSet.previewId = previewId;
-  }
-
-  return freezeJson(changeSet);
 }

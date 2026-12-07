@@ -206,11 +206,15 @@ export function UiProvider({
   );
 
   // A side panel would cover most of a phone screen: start the compact layout with the sheet closed.
-  useEffect(() => {
+  const [wasCompact, setWasCompact] = useState(false);
+
+  if (compact !== wasCompact) {
+    setWasCompact(compact);
+
     if (compact) {
       setOpenState(withoutSheets);
     }
-  }, [compact]);
+  }
   const keyboard = useSyncExternalStore(subscribeKeyboardLayout, keyboardLayout, () => undefined);
   const value = useMemo<UiContextValue>(
     () => ({

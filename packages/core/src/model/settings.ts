@@ -1,7 +1,7 @@
 import { ValidationError } from '../errors.js';
 import type { GridType } from '../grid/math.js';
-import { isColor } from './style.js';
-import type { JsonObject, JsonValue } from './types.js';
+import { isColor, isNamespacedStyleKey } from './style.js';
+import type { JsonObject } from './types.js';
 
 export const SETTINGS_ID = 'document';
 
@@ -39,7 +39,6 @@ export const DEFAULT_GRID: GridConfig = Object.freeze({
 export const NO_GRID: GridConfig = Object.freeze({ ...DEFAULT_GRID, type: 'none' });
 
 const GRID_TYPES: readonly GridType[] = ['none', 'square', 'dot', 'hex-pointy', 'hex-flat'];
-const NAMESPACED_KEY = /^[a-zA-Z][a-zA-Z0-9-]*(?:\.[a-zA-Z0-9-]+)+$/;
 
 function finiteIn(value: unknown, min: number, max: number): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
@@ -66,7 +65,7 @@ export function validateGrid(value: unknown, context: string): GridConfig {
         'majorEvery',
         'majorColor',
       ].includes(key) &&
-      !NAMESPACED_KEY.test(key)
+      !isNamespacedStyleKey(key)
     ) {
       throw new ValidationError(`${context}.grid.${key} is not a known grid field.`);
     }
@@ -141,7 +140,7 @@ export function validateSettingsFields(record: JsonObject, context: string): voi
   }
 
   if (record.grid !== undefined) {
-    validateGrid(record.grid as JsonValue, context);
+    validateGrid(record.grid, context);
   }
 
   if (record.background !== undefined && !isColor(record.background)) {
@@ -156,7 +155,7 @@ export function validateSettingsFields(record: JsonObject, context: string): voi
 
   if (data !== undefined) {
     for (const key of Object.keys(data)) {
-      if (!NAMESPACED_KEY.test(key)) {
+      if (!isNamespacedStyleKey(key)) {
         throw new ValidationError(`${context}.data.${key} must be a namespaced key.`);
       }
     }

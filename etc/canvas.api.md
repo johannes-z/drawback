@@ -311,6 +311,7 @@ export interface ExportImageOptions {
     readonly scale?: number;
     // (undocumented)
     readonly signal?: AbortSignalLike;
+    readonly theme?: 'light' | 'dark';
 }
 
 // @public (undocumented)
@@ -792,8 +793,8 @@ export class SvgRecordingContext {
     set fillStyle(value: unknown);
     // (undocumented)
     fillText(text: string, x: number, y: number): void;
-    // (undocumented)
-    filter: string;
+    get filter(): string;
+    set filter(value: string);
     // (undocumented)
     get font(): string;
     set font(value: string);

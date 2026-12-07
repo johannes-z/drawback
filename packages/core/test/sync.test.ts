@@ -1,15 +1,15 @@
 import { describe, expect, test } from 'bun:test';
 import { number, object, string } from 'valibot';
 import {
+  createChangeSet,
   RevisionUnavailableError,
   createEditor,
   defineElement,
   type AnyEditor,
   type ChangeSet,
   type InteractionConflictEvent,
-  type LayerId,
 } from '../src/index.js';
-import { ManualScheduler, Pointer, idGenerator } from './helpers.js';
+import { ManualScheduler, Pointer, baseLayer, idGenerator } from './helpers.js';
 
 const tokenElement = defineElement({
   type: 'test.token',
@@ -201,13 +201,9 @@ describe('change-set precision', () => {
       if (!applied) {
         applied = true;
         editor.sync.applyChanges(
-          {
-            format: 'drawback/changes',
-            formatVersion: 1,
-            id: 'checked-during-dispatch',
-            origin: { kind: 'remote' },
-            ops: [{ op: 'patch', kind: 'element', id, set: { x: 9 } }],
-          },
+          createChangeSet('checked-during-dispatch', { kind: 'remote' }, [
+            { op: 'patch', kind: 'element', id, set: { x: 9 } },
+          ]),
           { trust: 'checked' },
         );
       }
@@ -230,13 +226,9 @@ describe('change-set precision', () => {
       }
 
       applied = true;
-      const change = {
-        format: 'drawback/changes',
-        formatVersion: 1,
-        id: 'during-dispatch',
-        origin: { kind: 'remote' },
-        ops: [{ op: 'patch', kind: 'element', id, set: { x: 9 } }],
-      };
+      const change = createChangeSet('during-dispatch', { kind: 'remote' }, [
+        { op: 'patch', kind: 'element', id, set: { x: 9 } },
+      ]);
       results.push(editor.sync.applyChanges(change).status);
       results.push(editor.sync.applyChanges({ ...change }).status);
     });
@@ -252,7 +244,7 @@ describe('change-set precision', () => {
 
   test('loads documents larger than the change-set operation limit', () => {
     const editor = createEditor({ idGenerator: idGenerator('big') });
-    const layer = editor.layers.list()[0]?.id as LayerId;
+    const layer = baseLayer(editor);
     const records = (prefix: string) =>
       Array.from({ length: 51_000 }, (_, index) => ({
         kind: 'element',

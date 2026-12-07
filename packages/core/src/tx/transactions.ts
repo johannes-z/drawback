@@ -25,6 +25,7 @@ import type { DocumentRecord } from '../model/types.js';
 import { type PermissionController, lookupFromMap } from '../permissions/permissions.js';
 import type { TextController } from '../text/text.js';
 import {
+  createDerivedChangeSet,
   normalizeOrigin,
   type ChangeOperation,
   type ChangeSet,
@@ -36,7 +37,7 @@ import {
   runCommitDerivations,
 } from './derivation.js';
 import type { DocumentStore } from './document-store.js';
-import { createDerivedChangeSet, makeRecordDiff } from './record-diff.js';
+import { makeRecordDiff } from './record-diff.js';
 import type { RecordWriter } from './record-writer.js';
 import {
   OperationFailure,

@@ -1,3 +1,4 @@
+import { isNamespacedId } from '../model/ids.js';
 import { NotFoundError, ValidationError } from '../errors.js';
 import type { EditingHost, EditorSlice } from '../editing-host.js';
 import { cloneJsonObject, deepFreeze } from '../model/json.js';
@@ -69,7 +70,6 @@ const BANDS = new Set<OverlayBand>(['below-selection', 'selection', 'above', 'to
 const MAX_OVERLAYS = 10_000;
 /** Expiries further off than this wait on a timer instead of polling every frame. */
 const EXPIRY_TIMER_MIN = 50;
-const KIND_PATTERN = /^[a-z][a-z0-9-]*(?:\.[a-z0-9-]+)+$/;
 
 function matches(overlay: Overlay, filter: OverlayFilter | undefined): boolean {
   return (
@@ -116,7 +116,7 @@ export class OverlayController {
   }
 
   #add(input: OverlayInput): OverlayHandle {
-    if (!KIND_PATTERN.test(input.kind)) {
+    if (!isNamespacedId(input.kind)) {
       throw new ValidationError(`Overlay kind "${input.kind}" must be namespaced.`);
     }
 

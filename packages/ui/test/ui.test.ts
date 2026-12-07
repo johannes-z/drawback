@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { createEditor } from '@drawback/core';
+import { createEditor, type ElementId } from '@drawback/core';
+import { defined } from './defined.js';
 import { createTranslator } from '../src/lib/i18n.js';
 import { resetCanvas } from '../src/lib/layers.js';
 import {
@@ -13,7 +14,7 @@ import { byOrder, createUiRegistry } from '../src/lib/registry.js';
 
 function setup() {
   const editor = createEditor();
-  const base = editor.layers.list()[0]!.id;
+  const base = defined(editor.layers.list()[0], 'base layer').id;
   const top = editor.layers.create({ name: 'Tokens' });
   const a = editor.elements.create({
     type: 'core.rectangle',
@@ -70,7 +71,7 @@ describe('layers tree', () => {
   test('collapsed layers stay expandable without describing their elements', () => {
     const { editor, top } = setup();
     const source = editorTreeSource(editor);
-    const described: string[] = [];
+    const described: ElementId[] = [];
     const counting = {
       ...source,
       describe: (element: Parameters<typeof source.describe>[0]) => {
@@ -84,7 +85,7 @@ describe('layers tree', () => {
     });
     const topRow = rows.find((row) => row.record.id === top);
     expect(topRow).toMatchObject({ expandable: true, expanded: false });
-    expect(described.some((id) => editor.elements.get(id as never)?.layerId === top)).toBe(false);
+    expect(described.some((id) => editor.elements.get(id)?.layerId === top)).toBe(false);
   });
 
   test('search keeps matches and their parents, expanded', () => {
@@ -128,7 +129,7 @@ describe('layers tree', () => {
 
   test('expanded layers stay pinned while their contents scroll past', () => {
     const editor = createEditor();
-    const outer = editor.layers.list()[0]!.id;
+    const outer = defined(editor.layers.list()[0], 'base layer').id;
     const inner = editor.layers.create({ name: 'Inner', parentId: outer });
     for (let index = 0; index < 5; index += 1) {
       editor.elements.create({ type: 'core.rectangle', x: 0, y: 0, w: 1, h: 1, layerId: inner });

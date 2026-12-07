@@ -7,9 +7,8 @@ import {
   type AnyEditor,
   type AssetRecord,
   type AssetUploader,
-  type ElementId,
 } from '../src/index.js';
-import { idGenerator, setupEditor } from './helpers.js';
+import { baseLayer, defined, idGenerator, setupEditor } from './helpers.js';
 
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
@@ -36,7 +35,7 @@ function scene(editor: AnyEditor) {
     w: 64,
     h: 64,
     props: { assetId: asset, naturalWidth: 64, naturalHeight: 64 },
-  } as never);
+  });
   return { a, b, asset };
 }
 
@@ -154,7 +153,7 @@ describe('document files', () => {
 
   test('merge import can put content into the layers the document already has', () => {
     const { editor: source } = setupEditor();
-    const base = source.layers.list()[0]!.id;
+    const base = baseLayer(source);
     const sub = source.layers.create({ name: 'Sub', parentId: base });
     source.elements.create({ type: 'core.rectangle', x: 0, y: 0, w: 40, h: 40 });
     source.layers.setActive(sub);
@@ -167,21 +166,21 @@ describe('document files', () => {
     editor.io.importDocument(file, { mode: 'merge', reuseLayers: true });
 
     expect(editor.layers.list()).toHaveLength(layersBefore + 1);
-    const imported = editor.layers.list().find((layer) => layer.name === 'Sub');
-    expect(imported?.parentId).toBe(base);
-    expect(imported?.id).not.toBe(sub);
+    const imported = defined(editor.layers.list().find((layer) => layer.name === 'Sub'));
+    expect(imported.parentId).toBe(base);
+    expect(imported.id).not.toBe(sub);
     expect(editor.elements.query({ layerId: base }).map((element) => element.type)).toEqual([
       'core.rectangle',
     ]);
-    expect(editor.elements.query({ layerId: imported!.id }).map((element) => element.type)).toEqual(
-      ['core.ellipse'],
-    );
+    expect(editor.elements.query({ layerId: imported.id }).map((element) => element.type)).toEqual([
+      'core.ellipse',
+    ]);
   });
 
-  test('unknown element types survive and migrations upgrade old files', () => {
+  test('unknown element types survive and other file format versions are rejected', () => {
     const { editor } = setupEditor();
     const file = editor.io.exportDocument();
-    const layerId = editor.layers.list()[0]!.id;
+    const layerId = baseLayer(editor);
     const unknown = {
       kind: 'element',
       id: 'mystery',
@@ -208,16 +207,7 @@ describe('document files', () => {
     expect(report.unknownTypes).toEqual(['example.mystery']);
     expect(editor.document.get('element', 'mystery')).toBeDefined();
 
-    const legacy = { format: 'drawback/file', formatVersion: 0, doc: file.document };
-    expect(() => editor.io.parse(legacy)).toThrow(ValidationError);
-    const stop = editor.io.registerDocumentMigration(0, (old) => ({
-      format: 'drawback/file',
-      formatVersion: 0,
-      document: old.doc ?? null,
-    }));
-    expect(editor.io.parse(legacy).document.id).toBe(file.document.id);
-    stop();
-    expect(() => editor.io.registerDocumentMigration(1, (old) => old)).toThrow(ValidationError);
+    expect(() => editor.io.parse({ ...file, formatVersion: 0 })).toThrow(ValidationError);
   });
 });
 
@@ -230,14 +220,14 @@ describe('bundles', () => {
     const { bundle, unembedded } = await editor.io.exportBundle({
       fetchAsset: async (record: AssetRecord) => {
         if (record.id === page) {
-          return new Blob(['<!doctype html><p>Sign in']) as never;
+          return new Blob(['<!doctype html><p>Sign in']);
         }
 
         if (record.id === missing) {
           throw new Error('HTTP 404');
         }
 
-        return pngBlob() as never;
+        return pngBlob();
       },
     });
     expect(Object.keys(bundle.assets)).toEqual([asset]);
@@ -252,7 +242,7 @@ describe('bundles', () => {
   test('import turns embedded assets into pending uploads', async () => {
     const { editor: source } = setupEditor();
     const { asset } = scene(source);
-    const { bundle } = await source.io.exportBundle({ fetchAsset: async () => pngBlob() as never });
+    const { bundle } = await source.io.exportBundle({ fetchAsset: async () => pngBlob() });
     const { editor } = setupEditor({ idGenerator: idGenerator('bundle') });
     const uploads: string[] = [];
     const uploader: AssetUploader = {
@@ -266,7 +256,7 @@ describe('bundles', () => {
     expect(report.pendingAssets).toEqual([asset]);
     await editor.assets.flush();
     expect(uploads).toEqual([asset]);
-    expect(editor.assets.get(asset as never)?.src).toBe(`https://uploads.example.com/${asset}.png`);
+    expect(editor.assets.get(asset)?.src).toBe(`https://uploads.example.com/${asset}.png`);
     expect(JSON.stringify(editor.document.serialize())).not.toContain('data:');
 
     const merged = await editor.io.importBundle(bundle, { mode: 'merge' });
@@ -279,7 +269,7 @@ describe('bundles', () => {
     scene(editor);
     const { bundle, unembedded } = await editor.io.exportBundle({
       maxBytes: 10,
-      fetchAsset: async () => pngBlob() as never,
+      fetchAsset: async () => pngBlob(),
     });
     expect(Object.keys(bundle.assets)).toHaveLength(0);
     expect(unembedded[0]?.reason).toContain('bundle limit');
@@ -294,6 +284,5 @@ describe('bundles', () => {
       target.io.importBundle({ ...forged, assets: { x: { mime: 'image/png', data: '%%%' } } }),
     ).rejects.toThrow(ValidationError);
     expect(target.elements.query()).toHaveLength(0);
-    void ([] as ElementId[]);
   });
 });

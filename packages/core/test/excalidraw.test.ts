@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'bun:test';
-import { convertExcalidraw, linearWorldPoints, type ElementRecord } from '../src/index.js';
-import { setupEditor } from './helpers.js';
+import {
+  asAssetId,
+  asElementId,
+  asGroupId,
+  convertExcalidraw,
+  linearWorldPoints,
+} from '../src/index.js';
+import { defined, elementOf, setupEditor } from './helpers.js';
 
 const PNG =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
@@ -55,9 +61,9 @@ describe('Excalidraw files', () => {
       ],
       { appState: { viewBackgroundColor: '#fff9db' } },
     );
-    const of = (id: string) => editor.elements.get(id as never) as ElementRecord;
+    const of = (id: string) => elementOf(editor, asElementId(id));
 
-    expect(editor.elements.inRenderOrder().map((element) => element.id as string)).toEqual([
+    expect(editor.elements.inRenderOrder().map((element) => String(element.id))).toEqual([
       'back',
       'front',
       'frame',
@@ -69,8 +75,10 @@ describe('Excalidraw files', () => {
       style: { fillStyle: 'solid', fillColor: '#ffc9c9', cornerRadius: 32 },
     });
     // Adaptive like Excalidraw: a quarter of the 60px side.
-    expect(editor.elements.geometry('back' as never)?.shape).toMatchObject({ cornerRadius: 15 });
-    expect(editor.groups.get('inner' as never)?.parentId as string | undefined).toBe('outer');
+    expect(editor.elements.geometry(asElementId('back'))?.shape).toMatchObject({
+      cornerRadius: 15,
+    });
+    expect(editor.groups.get(asGroupId('inner'))?.parentId).toBe(asGroupId('outer'));
     expect(of('front')).toMatchObject({ type: 'core.ellipse', frameId: 'frame', rotation: 1 });
     expect(of('frame')).toMatchObject({ type: 'core.frame', name: 'Scene' });
     expect(editor.document.background()).toBe('#fff9db');
@@ -83,8 +91,8 @@ describe('Excalidraw files', () => {
       rect('free', { type: 'text', containerId: null, text: 'hi', fontFamily: 5, fontSize: 28 }),
     ]);
     expect(editor.elements.query()).toHaveLength(2);
-    expect(editor.elements.get('box' as never)?.label).toEqual({ text: 'a b' });
-    expect(editor.elements.get('free' as never)).toMatchObject({
+    expect(editor.elements.get(asElementId('box'))?.label).toEqual({ text: 'a b' });
+    expect(editor.elements.get(asElementId('free'))).toMatchObject({
       props: { text: 'hi' },
       style: { fontFamily: 'core.hand', fontSize: 28 },
     });
@@ -125,7 +133,7 @@ describe('Excalidraw files', () => {
         ],
       }),
     ]);
-    const of = (id: string) => editor.elements.get(id as never) as ElementRecord;
+    const of = (id: string) => elementOf(editor, asElementId(id));
     const [start] = linearWorldPoints(of('turned'));
 
     expect(start?.x).toBeCloseTo(300);
@@ -153,7 +161,7 @@ describe('Excalidraw files', () => {
         ...extra,
       });
     const ends = (editor: Awaited<ReturnType<typeof open>>) => {
-      const points = linearWorldPoints(editor.elements.get('arrow' as never) as ElementRecord);
+      const points = linearWorldPoints(elementOf(editor, asElementId('arrow')));
       return [points[0], points.at(-1)].map((point) => ({
         x: Math.round(point?.x ?? NaN),
         y: Math.round(point?.y ?? NaN),
@@ -171,13 +179,13 @@ describe('Excalidraw files', () => {
           { x: 375, y: 30 },
         ]);
 
-        editor.elements.update('box' as never, { x: 20, y: 100 });
+        editor.elements.update(asElementId('box'), { x: 20, y: 100 });
         expect(ends(editor)).toEqual([
           { x: 95, y: 130 },
           { x: 375, y: 30 },
         ]);
 
-        editor.elements.update('box' as never, { w: 200 });
+        editor.elements.update(asElementId('box'), { w: 200 });
         expect(ends(editor)[0]).toEqual({ x: 170, y: 130 });
       });
     }
@@ -189,7 +197,7 @@ describe('Excalidraw files', () => {
         arrow(50, 55, { mode: 'inside', fixedPoint: [0.75, 0.5] }),
       ]);
       expect(editor.bindings.stale()).toEqual([]);
-      editor.elements.update('box' as never, { x: 10 });
+      editor.elements.update(asElementId('box'), { x: 10 });
       expect(ends(editor)[0]).toEqual({ x: 60, y: 55 });
     });
 
@@ -198,7 +206,7 @@ describe('Excalidraw files', () => {
         rect('box'),
         arrow(104, 30, { mode: 'orbit', fixedPoint: [0.6, 0.5] }),
       ]);
-      editor.elements.update('box' as never, { x: 20 });
+      editor.elements.update(asElementId('box'), { x: 20 });
       expect(ends(editor)[0]).toEqual({ x: 124, y: 30 });
     });
   });
@@ -218,6 +226,26 @@ describe('Excalidraw files', () => {
     ]);
     const [stroke] = editor.elements.query({ type: 'core.freedraw' });
     expect(stroke?.style).toMatchObject({ strokeWidth: 2 });
+    expect(stroke?.props).not.toHaveProperty('variability');
+  });
+
+  test('keeps constant-width freedraw strokes constant', async () => {
+    const editor = await open([
+      rect('stroke', {
+        type: 'freedraw',
+        strokeWidth: 1,
+        points: [
+          [0, 0],
+          [10, 5],
+        ],
+        pressures: [],
+        simulatePressure: true,
+        strokeOptions: { variability: 'constant', streamline: 0.5 },
+      }),
+    ]);
+    const [stroke] = editor.elements.query({ type: 'core.freedraw' });
+    expect(stroke?.props).toMatchObject({ variability: 'constant' });
+    expect(stroke?.props).not.toHaveProperty('options');
   });
 
   test('imports images and skips missing and SVG ones', async () => {
@@ -228,8 +256,8 @@ describe('Excalidraw files', () => {
         svg: { dataURL: 'data:image/svg+xml;base64,PHN2Zy8+' },
       },
     });
-    expect(editor.elements.query().map((element) => element.id as string)).toEqual(['ok']);
-    expect(editor.assets.get('png' as never)).toMatchObject({ mime: 'image/png' });
+    expect(editor.elements.query().map((element) => String(element.id))).toEqual(['ok']);
+    expect(editor.assets.get(asAssetId('png'))).toMatchObject({ mime: 'image/png' });
   });
 
   test('survives damaged elements', async () => {
@@ -239,10 +267,7 @@ describe('Excalidraw files', () => {
       rect('newer', { type: 'something-new' }),
       { type: 'rectangle' },
     ]);
-    expect(editor.elements.query().map((element) => element.id as string)).toEqual([
-      'nan',
-      'newer',
-    ]);
+    expect(editor.elements.query().map((element) => String(element.id))).toEqual(['nan', 'newer']);
   });
 });
 
@@ -286,11 +311,7 @@ describe('Excalidraw clipboard', () => {
     expect(pasted.kind).toBe('elements');
     const shapes = editor.elements.query();
     expect(shapes).toHaveLength(1);
-    const [shape] = shapes;
-
-    if (shape === undefined) {
-      throw new Error('Nothing was pasted.');
-    }
+    const shape = defined(shapes[0], 'pasted shape');
 
     expect(shape).toMatchObject({ type: 'core.rectangle', label: { text: 'Test' } });
     expect(shape.w).toBeCloseTo(112.80078125);

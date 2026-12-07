@@ -3,6 +3,7 @@ import type { AnyEditor } from '../editor.js';
 import type { ConnectorBindings } from '../bindings/types.js';
 import type { EditingHost, EditorSlice } from '../editing-host.js';
 import type { ElementId, GroupId, LayerId } from '../model/ids.js';
+import { isJsonObject } from '../model/json.js';
 import { recordKey } from '../model/records.js';
 import type {
   DocumentRecord,
@@ -91,7 +92,6 @@ export interface PermissionsApi {
 }
 
 export type RecordLookup = (kind: RecordKind, id: string) => DocumentRecord | undefined;
-type Lookup = RecordLookup;
 
 interface Overrides {
   readonly allow: readonly string[];
@@ -154,10 +154,6 @@ const IMAGE_PROP_CAPABILITIES: Readonly<Record<string, string>> = {
   crop: 'core.resize',
   mask: 'core.edit.style',
 };
-
-function isPlainObject(value: unknown): value is Readonly<Record<string, unknown>> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
 
 const LAYER_FIELD_CAPABILITIES: Readonly<Record<string, string>> = {
   name: 'core.manage-layers',
@@ -308,7 +304,7 @@ export class PermissionController {
   viewableAs(
     actor: JsonValue | undefined,
     record: ElementRecord | LayerRecord,
-    lookup: Lookup,
+    lookup: RecordLookup,
   ): boolean {
     return this.#compute({ kind: record.kind, record, committed: false }, lookup, actor).has(
       'core.view',
@@ -335,8 +331,8 @@ export class PermissionController {
 
   enforce(
     operations: readonly ChangeOperation[],
-    previous: Lookup,
-    next: Lookup,
+    previous: RecordLookup,
+    next: RecordLookup,
     as?: { readonly actor: JsonValue | undefined },
   ): void {
     for (const requirement of this.#requirements(operations, previous, next)) {
@@ -362,7 +358,7 @@ export class PermissionController {
     }
   }
 
-  #committedLookup(): Lookup {
+  #committedLookup(): RecordLookup {
     return (kind, id) => this.#host.editor.document.get(kind, id);
   }
 
@@ -371,7 +367,7 @@ export class PermissionController {
     this.#host.emit('permissions.change', { targets: 'all' });
   }
 
-  #resolveTarget(target: PermissionTarget, lookup: Lookup): ResolvedTarget {
+  #resolveTarget(target: PermissionTarget, lookup: RecordLookup): ResolvedTarget {
     if (target === undefined) {
       return { kind: 'editor', committed: true };
     }
@@ -409,7 +405,10 @@ export class PermissionController {
     return target.record === undefined ? 'editor' : `${target.kind}:${target.record.id}`;
   }
 
-  #permissionsFor(target: ResolvedTarget, lookup: Lookup = this.#committedLookup()): CapabilitySet {
+  #permissionsFor(
+    target: ResolvedTarget,
+    lookup: RecordLookup = this.#committedLookup(),
+  ): CapabilitySet {
     if (!target.committed) {
       return this.#compute(target, lookup);
     }
@@ -428,7 +427,7 @@ export class PermissionController {
 
   #chain(
     target: ResolvedTarget,
-    lookup: Lookup,
+    lookup: RecordLookup,
   ): readonly (ElementRecord | LayerRecord | GroupRecord)[] {
     const levels: (ElementRecord | LayerRecord | GroupRecord)[] = [];
     const record = target.record;
@@ -472,7 +471,7 @@ export class PermissionController {
     return levels;
   }
 
-  #computeBeforeResolver(target: ResolvedTarget, lookup: Lookup): CapabilitySet {
+  #computeBeforeResolver(target: ResolvedTarget, lookup: RecordLookup): CapabilitySet {
     const denied = new Set<string>();
     const added = new Set<string>();
 
@@ -492,7 +491,7 @@ export class PermissionController {
 
   #compute(
     target: ResolvedTarget,
-    lookup: Lookup,
+    lookup: RecordLookup,
     actor: JsonValue | undefined = this.#actorValue,
   ): CapabilitySet {
     const computed = this.#computeBeforeResolver(target, lookup);
@@ -561,8 +560,8 @@ export class PermissionController {
 
   #requirements(
     operations: readonly ChangeOperation[],
-    previous: Lookup,
-    next: Lookup,
+    previous: RecordLookup,
+    next: RecordLookup,
   ): Requirement[] {
     const requirements: Requirement[] = [];
     const editorTarget: ResolvedTarget = { kind: 'editor', committed: true };
@@ -757,7 +756,7 @@ export class PermissionController {
       const left = before?.kind === 'element' ? before.props : undefined;
       const right = after?.kind === 'element' ? after.props : undefined;
 
-      if (!isPlainObject(left) || !isPlainObject(right)) {
+      if (!isJsonObject(left) || !isJsonObject(right)) {
         keys.add('*');
         continue;
       }
@@ -777,8 +776,11 @@ export class PermissionController {
       return 'core.resize';
     }
 
-    if (element.type === 'core.image' && key in IMAGE_PROP_CAPABILITIES) {
-      return IMAGE_PROP_CAPABILITIES[key] as string;
+    const imageCapability =
+      element.type === 'core.image' ? IMAGE_PROP_CAPABILITIES[key] : undefined;
+
+    if (imageCapability !== undefined) {
+      return imageCapability;
     }
 
     if ((key === 'start' || key === 'end') && this.#isConnector(element)) {
@@ -835,6 +837,8 @@ export class PermissionController {
   }
 }
 
-export function lookupFromMap(records: { get(key: string): DocumentRecord | undefined }): Lookup {
+export function lookupFromMap(records: {
+  get(key: string): DocumentRecord | undefined;
+}): RecordLookup {
   return (kind, id) => records.get(recordKey(kind, id));
 }

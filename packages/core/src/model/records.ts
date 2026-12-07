@@ -7,8 +7,22 @@ import {
   validateAssetSource,
 } from '../assets/url.js';
 import { DuplicateIdError, ValidationError } from '../errors.js';
-import { asAssetId, asDocumentId, asElementId, asGroupId, asLayerId } from './ids.js';
-import { cloneJson, cloneJsonObject, deepEqualJson, freezeJson } from './json.js';
+import {
+  asAssetId,
+  asDocumentId,
+  asElementId,
+  asGroupId,
+  asLayerId,
+  isNamespacedId,
+} from './ids.js';
+import {
+  cloneJson,
+  cloneJsonObject,
+  deepEqualJson,
+  freezeJson,
+  isJsonArray,
+  isJsonObject,
+} from './json.js';
 import { isNamespacedStyleKey, isStyleKey, validateStyle } from './style.js';
 import type { ElementDefinition } from './elements.js';
 import { parseStandardSchema } from './schema.js';
@@ -35,16 +49,8 @@ export function recordKey(kind: RecordKind, id: string): string {
   return `${kind}\u0000${id}`;
 }
 
-function isObject(value: JsonValue): value is JsonObject {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
-function isJsonArray(value: JsonValue): value is readonly JsonValue[] {
-  return Array.isArray(value);
-}
-
 function requireObject(value: JsonValue, context: string): JsonObject {
-  if (!isObject(value)) {
+  if (!isJsonObject(value)) {
     throw new ValidationError(`Expected ${context} to be an object.`);
   }
 
@@ -54,7 +60,7 @@ function requireObject(value: JsonValue, context: string): JsonObject {
 function optionalObject(object: JsonObject, key: string, context: string): JsonObject | undefined {
   const value = object[key];
 
-  if (value !== undefined && !isObject(value)) {
+  if (value !== undefined && !isJsonObject(value)) {
     throw new ValidationError(`Expected an object at ${context}.${key}.`);
   }
 
@@ -139,34 +145,15 @@ function validateElementProps(
     return { version, props: base.props };
   }
 
-  let currentVersion = version;
-  let props: unknown = record.props;
-
-  while (currentVersion < definition.version) {
-    const nextVersion = currentVersion + 1;
-    const migration = definition.migrations?.[nextVersion];
-
-    if (migration === undefined) {
-      throw new ValidationError(
-        `Missing migration for element type "${type}" to version ${nextVersion}.`,
-      );
-    }
-
-    try {
-      props = migration(props);
-    } catch (error) {
-      throw new ValidationError(
-        `Migration for element type "${type}" to version ${nextVersion} failed.`,
-        error,
-      );
-    }
-
-    currentVersion = nextVersion;
+  if (version < definition.version) {
+    throw new ValidationError(
+      `${context} has element type "${type}" version ${version}; expected ${definition.version}.`,
+    );
   }
 
   return {
-    version: currentVersion,
-    props: parseStandardSchema(definition.schema, props, `${context}.props`) as JsonValue,
+    version,
+    props: parseStandardSchema(definition.schema, record.props, `${context}.props`) as JsonValue,
   };
 }
 
@@ -272,7 +259,6 @@ function normalizeElement(
   return freezeJson(result) as unknown as ElementRecord;
 }
 
-const CAPABILITY_PATTERN = /^[a-z][a-z0-9-]*(?:\.[a-z0-9-]+)+$/;
 const MAX_PERMISSION_ENTRIES = 256;
 
 function normalizeCapabilityList(
@@ -292,7 +278,7 @@ function normalizeCapabilityList(
   const result: string[] = [];
 
   for (const entry of value) {
-    if (typeof entry !== 'string' || !CAPABILITY_PATTERN.test(entry)) {
+    if (typeof entry !== 'string' || !isNamespacedId(entry)) {
       throw new ValidationError(`${context} contains an invalid capability "${String(entry)}".`);
     }
 
@@ -304,7 +290,7 @@ function normalizeCapabilityList(
   return result;
 }
 
-export function normalizePermissions(
+function normalizePermissions(
   value: JsonValue | undefined,
   context: string,
 ): JsonObject | undefined {
@@ -353,12 +339,10 @@ function normalizeLayer(record: JsonObject): LayerRecord {
     result.parentId = asLayerId(requireString(record, 'parentId', context));
   }
 
-  for (const key of ['data'] as const) {
-    const value = optionalObject(record, key, context);
+  const data = optionalObject(record, 'data', context);
 
-    if (value !== undefined) {
-      result[key] = value;
-    }
+  if (data !== undefined) {
+    result.data = data;
   }
 
   const permissions = normalizePermissions(record.permissions, context);
@@ -387,12 +371,10 @@ function normalizeGroup(record: JsonObject): GroupRecord {
     throw new ValidationError(`${context}.name must be a string.`);
   }
 
-  for (const key of ['data'] as const) {
-    const value = optionalObject(record, key, context);
+  const data = optionalObject(record, 'data', context);
 
-    if (value !== undefined) {
-      result[key] = value;
-    }
+  if (data !== undefined) {
+    result.data = data;
   }
 
   const permissions = normalizePermissions(record.permissions, context);

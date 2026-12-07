@@ -31,7 +31,7 @@ interface ClipboardPayload {
 
 - `format` and `formatVersion` must match; unknown versions are rejected.
 - At most 10,000 elements and 5 MB of JSON.
-- Every record is normalized with the same rules as document records (schemas, type migrations, prototype-safe JSON).
+- Every record is normalized with the same rules as document records (schemas, type versions, prototype-safe JSON).
 
 ## Paste
 

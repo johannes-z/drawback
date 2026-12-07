@@ -45,10 +45,7 @@ export interface ElementRow extends RowBase {
 export type TreeRow = LayerRow | GroupRow | ElementRow;
 
 export interface LayerTreeSource {
-  readonly layers: readonly {
-    readonly layer: LayerRecord;
-    readonly children: readonly LayerTreeSourceNode[];
-  }[];
+  readonly layers: readonly LayerTreeSourceNode[];
   readonly activeLayer: LayerId | undefined;
   /** Elements of a layer from top to bottom. */
   elementsOf(layerId: LayerId): readonly ElementRecord[];
@@ -83,8 +80,8 @@ interface Node {
 }
 
 export const layerKey = (id: LayerId): string => `layer:${id}`;
-export const groupKey = (layerId: LayerId, id: GroupId): string => `group:${layerId}:${id}`;
-export const elementKey = (id: ElementId): string => `element:${id}`;
+const groupKey = (layerId: LayerId, id: GroupId): string => `group:${layerId}:${id}`;
+const elementKey = (id: ElementId): string => `element:${id}`;
 
 /** Visible rows, topmost first; a group shows in each layer at its topmost member. */
 export function buildLayerRows(source: LayerTreeSource, options: BuildOptions): TreeRow[] {
@@ -307,7 +304,7 @@ export function visibleRange(
 /** Tree source backed by the public editor API. */
 export function editorTreeSource(editor: AnyEditor): LayerTreeSource {
   // Built per layer on first use, so collapsed layers cost nothing.
-  const byLayer = new Map<string, readonly ElementRecord[]>();
+  const byLayer = new Map<LayerId, readonly ElementRecord[]>();
 
   return {
     layers: editor.layers.tree(),
@@ -316,9 +313,7 @@ export function editorTreeSource(editor: AnyEditor): LayerTreeSource {
       let elements = byLayer.get(layerId);
 
       if (elements === undefined) {
-        elements = [
-          ...editor.elements.inRenderOrder({ layerId: layerId as never, includeHidden: true }),
-        ].reverse();
+        elements = [...editor.elements.inRenderOrder({ layerId, includeHidden: true })].reverse();
         byLayer.set(layerId, elements);
       }
 

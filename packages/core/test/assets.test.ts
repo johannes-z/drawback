@@ -3,6 +3,8 @@ import {
   PendingAssetsError,
   PermissionDeniedError,
   ValidationError,
+  asAssetId,
+  readImageProps,
   sniffImageType,
   type AnyEditor,
   type AssetId,
@@ -11,8 +13,9 @@ import {
   type AssetUploader,
   type ChangeSet,
   type ElementId,
+  type LayerId,
 } from '../src/index.js';
-import { setupEditor } from './helpers.js';
+import { elementOf, setupEditor } from './helpers.js';
 
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
@@ -208,7 +211,7 @@ describe('asset loading', () => {
     expect(loader.released).toEqual([id]);
     expect(editor.assets.state(id)).toBe('idle');
     expect(states.map((event) => event.state)).toEqual(['idle', 'loading', 'ready', 'idle']);
-    expect(editor.assets.state('nope' as AssetId)).toBe('missing');
+    expect(editor.assets.state(asAssetId('nope'))).toBe('missing');
   });
 
   test('errors, retries and re-resolves through the resolver', async () => {
@@ -296,8 +299,8 @@ describe('pending flow', () => {
     editor.assets.configure({ uploader });
     const log = changeLog(editor);
     const id = await editor.images.insert({ file: png(), x: 0, y: 0 });
-    const image = editor.elements.get(id);
-    const assetId = (image?.props as { assetId?: AssetId } | undefined)?.assetId as AssetId;
+    const image = elementOf(editor, id);
+    const assetId = asAssetId(readImageProps(image).assetId);
     expect(editor.assets.get(assetId)).toMatchObject({
       status: 'pending',
       width: 400,
@@ -352,16 +355,16 @@ describe('pending flow', () => {
 });
 
 describe('references', () => {
-  function image(editor: AnyEditor, assetId: AssetId, layerId?: string): ElementId {
+  function image(editor: AnyEditor, assetId: AssetId, layerId?: LayerId): ElementId {
     return editor.elements.create({
       type: 'core.image',
       x: 0,
       y: 0,
       w: 10,
       h: 10,
-      ...(layerId === undefined ? {} : { layerId: layerId as never }),
+      ...(layerId === undefined ? {} : { layerId }),
       props: { assetId, naturalWidth: 10, naturalHeight: 10 },
-    } as never);
+    });
   }
 
   test('tracks shared references and never deletes assets', () => {

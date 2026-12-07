@@ -1,4 +1,5 @@
 import { expect, test, type Page } from './fixtures.js';
+import { origin, pixel } from './playground-helpers.js';
 
 const EMPTY = {
   format: 'drawback/document',
@@ -31,35 +32,6 @@ test.beforeEach(async ({ page }) => {
     void hooks.editorA.viewport.set({ x: 0, y: 0, zoom: 1 });
   }, EMPTY);
 });
-
-async function origin(page: Page): Promise<{ readonly x: number; readonly y: number }> {
-  const bounds = await page.locator('#canvas-a').boundingBox();
-
-  if (bounds === null) {
-    throw new Error('Canvas host has no layout box.');
-  }
-
-  return { x: bounds.x, y: bounds.y };
-}
-
-async function pixel(page: Page, x: number, y: number): Promise<readonly number[]> {
-  return page.evaluate(
-    async ([px, py]) => {
-      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      const canvas = document.querySelector('#canvas-a canvas[data-testid="canvas-scene"]');
-
-      if (!(canvas instanceof HTMLCanvasElement)) {
-        return [];
-      }
-
-      const ratio = canvas.width / canvas.clientWidth;
-      return [
-        ...(canvas.getContext('2d')?.getImageData(px * ratio, py * ratio, 1, 1).data ?? []),
-      ].slice(0, 3);
-    },
-    [x, y] as const,
-  );
-}
 
 async function images(page: Page) {
   return page.evaluate(
@@ -306,7 +278,7 @@ test('disposing a view during a slow load aborts it', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('matches the image visual baseline', async ({ page }, testInfo) => {
+test('matches the image visual baseline', { tag: '@visual' }, async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'chromium', 'Visual baselines use Chromium at DPR 1.');
   await page.evaluate(() => {
     const hooks = window.__canvasPlayground;
@@ -325,12 +297,17 @@ test('matches the image visual baseline', async ({ page }, testInfo) => {
   await page.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
   );
-  await expect(page.locator('#canvas-a')).toHaveScreenshot('m8-images.png');
+  await expect(page.locator('#canvas-a')).toHaveScreenshot('images.png');
 });
 
 test('visible images over the memory budget load only once', async ({ page }) => {
   const loads = await page.evaluate(async () => {
-    const hooks = window.__canvasPlayground!;
+    const hooks = window.__canvasPlayground;
+
+    if (hooks === undefined) {
+      throw new Error('Playground hooks are unavailable.');
+    }
+
     hooks.remountB({ memoryBudget: 60_000_000 });
     const editor = hooks.editorB;
     await editor.viewport.set({ x: 0, y: 0, zoom: 1 });
@@ -372,7 +349,12 @@ test('an uploaded file is not downloaded again', async ({ page }) => {
     }
   });
   const state = await page.evaluate(async () => {
-    const { editorA } = window.__canvasPlayground!;
+    const editorA = window.__canvasPlayground?.editorA;
+
+    if (editorA === undefined) {
+      throw new Error('Playground hooks are unavailable.');
+    }
+
     const file = await (await fetch('/samples/checker.png')).blob();
     const id = await editorA.images.insert({ file: file as never, x: 200, y: 200, w: 200 });
     await new Promise((done) => setTimeout(done, 1500));
@@ -386,7 +368,12 @@ test('an uploaded file is not downloaded again', async ({ page }) => {
 
 test('exports draw large images at full resolution', async ({ page }) => {
   const reds = await page.evaluate(async () => {
-    const hooks = window.__canvasPlayground!;
+    const hooks = window.__canvasPlayground;
+
+    if (hooks === undefined) {
+      throw new Error('Playground hooks are unavailable.');
+    }
+
     const id = hooks.editorA.transact((transaction) => {
       const assetId = transaction.assets.create({
         type: 'image',
@@ -405,9 +392,18 @@ test('exports draw large images at full resolution', async ({ page }) => {
       } as never);
     });
     const { blob } = await hooks.viewA.exportImage({ ids: [id], format: 'png', padding: 0 });
-    const bitmap = await createImageBitmap(blob!);
-    const canvas = new OffscreenCanvas(4, 1);
-    const context = canvas.getContext('2d')!;
+
+    if (blob === undefined) {
+      throw new Error('Export produced no image.');
+    }
+
+    const bitmap = await createImageBitmap(blob);
+    const context = new OffscreenCanvas(4, 1).getContext('2d');
+
+    if (context === null) {
+      throw new Error('2D context unavailable.');
+    }
+
     // The image's red channel restarts at 0 every 256 pixels.
     const left = Math.round((bitmap.width - 2048) / 2) + 254;
     context.drawImage(bitmap, left, 1000, 4, 1, 0, 0, 4, 1);

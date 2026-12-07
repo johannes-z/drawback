@@ -136,7 +136,7 @@ export function CardProperties({ editor, elements }: PropertyEditorProps): React
           editor.transact(
             (transaction) => {
               for (const element of elements) {
-                transaction.elements.update(element.id, { props: { label } } as never);
+                transaction.elements.update(element.id, { props: { label } });
               }
             },
             { label: 'Rename card', mergeKey: 'example.card.label' },
@@ -151,7 +151,7 @@ const uploader: AssetUploader = {
   async upload(file, context) {
     const response = await fetch('/uploads', {
       method: 'POST',
-      body: file as unknown as Blob,
+      body: await file.arrayBuffer(),
       headers: { 'Content-Type': context.mime },
       signal: context.signal as AbortSignal,
     });
@@ -203,7 +203,7 @@ export function addSampleContent(editor: ReturnType<typeof createExampleEditor>)
             [120, 15],
           ],
         },
-      } as never);
+      });
       transaction.elements.create({
         type: 'example.card',
         x: 120,
@@ -211,7 +211,7 @@ export function addSampleContent(editor: ReturnType<typeof createExampleEditor>)
         w: 160,
         h: 60,
         props: { label: 'Initiative' },
-      } as never);
+      });
       transaction.elements.create({
         type: 'example.pin',
         x: 420,
@@ -219,7 +219,7 @@ export function addSampleContent(editor: ReturnType<typeof createExampleEditor>)
         w: 28,
         h: 28,
         props: { label: 'Camp' },
-      } as never);
+      });
     },
     { history: 'skip' },
   );

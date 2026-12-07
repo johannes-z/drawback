@@ -1,17 +1,22 @@
 import { expect, type Page, test } from './fixtures.js';
-import { canvasOrigin, createElement, openEditor, select } from './ui-helpers';
+import { canvasOrigin, createElement, openEditor, select } from './ui-helpers.js';
+
+declare global {
+  interface Window {
+    __opened: string[];
+  }
+}
 
 test.beforeEach(async ({ page }) => {
   await openEditor(page);
   await page.evaluate(() => {
-    const editor = window.__defaultEditor!.editor;
-    const opened: string[] = [];
-    Reflect.set(window, '__opened', opened);
-    editor.links.registerScheme('example', { open: (url) => opened.push(url) });
+    const editor = window.__defaultEditor.editor;
+    window.__opened = [];
+    editor.links.registerScheme('example', { open: (url) => window.__opened.push(url) });
   });
 });
 
-const opened = (page: Page) => page.evaluate(() => Reflect.get(window, '__opened') as string[]);
+const opened = (page: Page) => page.evaluate(() => window.__opened);
 
 test('the link badge and Mod+click open an element link', async ({ page }) => {
   const id = await createElement(page, {
@@ -23,7 +28,7 @@ test('the link badge and Mod+click open an element link', async ({ page }) => {
     style: { fillStyle: 'solid', fillColor: '#ffec99' },
   });
   await page.evaluate((elementId) => {
-    window.__defaultEditor!.editor.links.set(elementId as never, 'example://note/1');
+    window.__defaultEditor.editor.links.set(elementId as never, 'example://note/1');
   }, id);
   const origin = await canvasOrigin(page);
 
@@ -34,7 +39,7 @@ test('the link badge and Mod+click open an element link', async ({ page }) => {
   await page.mouse.click(origin.x + 280, origin.y + 250);
   await page.keyboard.up('ControlOrMeta');
   await expect.poll(() => opened(page)).toEqual(['example://note/1', 'example://note/1']);
-  expect(await page.evaluate(() => window.__defaultEditor!.editor.selection.get())).toEqual([]);
+  expect(await page.evaluate(() => window.__defaultEditor.editor.selection.get())).toEqual([]);
 });
 
 test('links without an allowed scheme draw no badge and stay inert', async ({ page }) => {
@@ -53,7 +58,7 @@ test('links without an allowed scheme draw no badge and stay inert', async ({ pa
   await page.mouse.click(origin.x + 280, origin.y + 250);
   await page.keyboard.up('ControlOrMeta');
   expect(await opened(page)).toEqual([]);
-  expect(await page.evaluate(() => window.__defaultEditor!.editor.selection.get())).toEqual([id]);
+  expect(await page.evaluate(() => window.__defaultEditor.editor.selection.get())).toEqual([id]);
 });
 
 test('Mod+K, the context menu and the properties panel edit a link', async ({ page }) => {
@@ -67,7 +72,7 @@ test('Mod+K, the context menu and the properties panel edit a link', async ({ pa
   });
   await select(page, [id]);
   const link = () =>
-    page.evaluate((elementId) => window.__defaultEditor!.editor.links.get(elementId as never), id);
+    page.evaluate((elementId) => window.__defaultEditor.editor.links.get(elementId as never), id);
   const popover = page.getByTestId('link-editor');
   const input = popover.getByTestId('link-input');
 

@@ -1,8 +1,8 @@
 import { ValidationError } from '../errors.js';
+import { isNamespacedStyleKey } from './style.js';
 import type { JsonObject, JsonValue } from './types.js';
 
 export const MAX_TEXT_LENGTH = 100_000;
-const NAMESPACED_KEY = /^[a-zA-Z][a-zA-Z0-9-]*(?:\.[a-zA-Z0-9-]+)+$/;
 
 /** A label owned by its element: text inside shapes, or along a connector path. */
 export interface ElementLabel {
@@ -68,7 +68,7 @@ export function validateLabel(value: JsonValue, context: string): JsonObject {
         result.offset = entry;
         break;
       default:
-        if (!NAMESPACED_KEY.test(key)) {
+        if (!isNamespacedStyleKey(key)) {
           throw new ValidationError(
             `${context}.label.${key} is not a known label key; extension keys must be namespaced.`,
           );

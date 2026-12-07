@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { asLayerId, createChangeSet, createEditor } from '../src/index.js';
+import { defined } from './helpers.js';
 
 function layersSnapshot(): unknown {
   return {
@@ -43,7 +44,7 @@ describe('read-only layers API', () => {
   test('builds a stable tree and resolves inherited state', () => {
     const editor = createEditor({ document: layersSnapshot() });
     const roots = editor.layers.tree();
-    const child = roots[0]?.children[0];
+    const child = defined(roots[0]?.children[0]);
     const backElement = editor.elements.create({
       type: 'core.rectangle',
       layerId: asLayerId('root-layer'),
@@ -65,10 +66,6 @@ describe('read-only layers API', () => {
 
     expect(roots.map((node) => String(node.layer.id))).toEqual(['root-layer', 'next-root']);
     expect(roots[0]?.children.map((node) => String(node.layer.id))).toEqual(['child-layer']);
-    if (child === undefined) {
-      throw new Error('Expected the child layer to be in the layer tree.');
-    }
-
     expect(editor.layers.effective(child.layer.id)).toEqual({
       hidden: true,
       locked: true,

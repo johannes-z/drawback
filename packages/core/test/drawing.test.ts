@@ -2,17 +2,17 @@ import { describe, expect, test } from 'bun:test';
 import {
   ERASER_CURSOR,
   ERASER_TRAIL_OVERLAY_KIND,
+  freedrawFillShape,
+  freedrawSize,
   linearWorldPoints,
   type AnyEditor,
   type ElementRecord,
   type LinearEditEvent,
 } from '../src/index.js';
-import { Pointer, key, setupEditor } from './helpers.js';
+import { Pointer, defined, elementOf, key, setupEditor } from './helpers.js';
 
 function only(editor: AnyEditor, type: string): ElementRecord {
-  const [element] = editor.elements.query({ type });
-  expect(element).toBeDefined();
-  return element as ElementRecord;
+  return defined(editor.elements.query({ type })[0], type);
 }
 
 function worldPoints(element: ElementRecord) {
@@ -249,7 +249,7 @@ describe('point editing', () => {
     editor.linear.edit(line);
 
     pointer.drag([100, 100], [100, 150]);
-    expect(worldPoints(editor.elements.get(line) as ElementRecord)).toEqual([
+    expect(worldPoints(elementOf(editor, line))).toEqual([
       [0, 0],
       [100, 150],
       [200, 0],
@@ -257,7 +257,7 @@ describe('point editing', () => {
 
     pointer.wait(1_000);
     pointer.drag([150, 75], [180, 120]);
-    expect(worldPoints(editor.elements.get(line) as ElementRecord)).toEqual([
+    expect(worldPoints(elementOf(editor, line))).toEqual([
       [0, 0],
       [100, 150],
       [180, 120],
@@ -265,7 +265,7 @@ describe('point editing', () => {
     ]);
 
     editor.history.undo();
-    expect(linearWorldPoints(editor.elements.get(line) as ElementRecord)).toHaveLength(3);
+    expect(linearWorldPoints(elementOf(editor, line))).toHaveLength(3);
   });
 
   test('the middle handle of a selected straight arrow bends it, and the bend stays draggable', () => {
@@ -286,7 +286,7 @@ describe('point editing', () => {
         },
       });
     const arrow = straight(200);
-    const points = () => worldPoints(editor.elements.get(arrow) as ElementRecord);
+    const points = () => worldPoints(elementOf(editor, arrow));
     editor.selection.set([arrow]);
 
     pointer.move(100, 300);
@@ -308,7 +308,9 @@ describe('point editing', () => {
     expect(editor.selection.handles().some((handle) => handle.kind === 'midpoint')).toBe(false);
     key(editor, 'Enter', { mod: true });
     pointer.wait(1_000);
-    const grab = editor.selection.handles().find((handle) => handle.id === 'midpoint:0')!.position;
+    const { position: grab } = defined(
+      editor.selection.handles().find((handle) => handle.id === 'midpoint:0'),
+    );
     expect(editor.elements.hitTest(grab, { tolerance: 0.5 })).toContain(arrow);
     pointer.drag([grab.x, grab.y], [40, 380]);
     expect(points()).toHaveLength(4);
@@ -343,17 +345,17 @@ describe('point editing', () => {
     });
     editor.bindings.bind(arrow, 'end', { elementId: target, mode: 'element', gap: 4 });
     editor.selection.set([arrow]);
-    const middle = editor.selection
-      .handles()
-      .find((handle) => handle.kind === 'midpoint')!.position;
+    const { position: middle } = defined(
+      editor.selection.handles().find((handle) => handle.kind === 'midpoint'),
+    );
 
     pointer.down(middle.x, middle.y);
     pointer.move(middle.x, middle.y + 100);
     pointer.move(middle.x, middle.y + 200);
-    const preview = worldPoints(editor.interactions.effective(arrow) as ElementRecord);
+    const preview = worldPoints(defined(editor.interactions.effective(arrow)));
     pointer.up(middle.x, middle.y + 200);
     expect(editor.bindings.get(arrow).end?.elementId).toBe(target);
-    expect(worldPoints(editor.elements.get(arrow) as ElementRecord)).toEqual(preview);
+    expect(worldPoints(elementOf(editor, arrow))).toEqual(preview);
   });
 
   test('selected points nudge with arrow keys and delete with Delete', () => {
@@ -363,10 +365,10 @@ describe('point editing', () => {
 
     key(editor, 'ArrowDown');
     key(editor, 'ArrowDown');
-    expect(worldPoints(editor.elements.get(line) as ElementRecord)[1]).toEqual([100, 102]);
+    expect(worldPoints(elementOf(editor, line))[1]).toEqual([100, 102]);
 
     key(editor, 'Delete');
-    expect(worldPoints(editor.elements.get(line) as ElementRecord)).toEqual([
+    expect(worldPoints(elementOf(editor, line))).toEqual([
       [0, 0],
       [200, 0],
     ]);
@@ -377,7 +379,7 @@ describe('point editing', () => {
   test('API edits respect validation and permissions', () => {
     const { editor, line } = setup();
     editor.linear.insertPoint(line, 1, { x: 50, y: 20 });
-    expect(linearWorldPoints(editor.elements.get(line) as ElementRecord)).toHaveLength(4);
+    expect(linearWorldPoints(elementOf(editor, line))).toHaveLength(4);
     editor.linear.setCurved(line, true);
     expect(editor.elements.get(line)?.props).toMatchObject({ curved: true });
     expect(() => editor.linear.insertPoint(line, 9, { x: 0, y: 0 })).toThrow();
@@ -433,8 +435,40 @@ describe('freedraw and eraser', () => {
     const points = (stroke.props as { points: number[] }).points;
     expect(stroke).toMatchObject({ x: 10, y: 10, w: 90, h: 50 });
     expect(points).toEqual(expected);
-    expect(stroke.props).toMatchObject({ simulatePressure: true });
+    expect(stroke.props).toMatchObject({ simulatePressure: true, variability: 'constant' });
     expect(editor.tools.active()).toBe('core.freedraw');
+  });
+
+  test("constant strokes are drawn at Excalidraw's width, pressure strokes at its pen size", () => {
+    expect(freedrawSize(2, 'constant')).toBeCloseTo(2.8);
+    expect(freedrawSize(2, 'variable')).toBeCloseTo(4.25);
+    expect(freedrawSize(2)).toBeCloseTo(4.25);
+  });
+
+  test('a stroke whose ends meet fills its inside with the background, like Excalidraw', () => {
+    const { editor } = setupEditor();
+    const stroke = (points: readonly number[], fillStyle: 'solid' | 'none') =>
+      editor.elements.create({
+        type: 'core.freedraw',
+        x: 0,
+        y: 0,
+        w: 100,
+        h: 100,
+        props: { points, simulatePressure: true },
+        style: { fillStyle, fillColor: '#ff0000' },
+      });
+    const loop = [0, 0, 0.5, 100, 0, 0.5, 100, 100, 0.5, 0, 100, 0.5, 4, 4, 0.5];
+    const open = [0, 0, 0.5, 100, 0, 0.5, 100, 100, 0.5, 0, 100, 0.5];
+    const filled = stroke(loop, 'solid');
+    expect(freedrawFillShape(elementOf(editor, filled))).toMatchObject({
+      kind: 'polyline',
+      closed: true,
+    });
+    expect(freedrawFillShape(elementOf(editor, stroke(open, 'solid')))).toBeUndefined();
+    expect(editor.elements.hitTest({ x: 50, y: 50 })).toEqual([filled]);
+
+    editor.elements.update(filled, { style: { fillStyle: 'none' } });
+    expect(editor.elements.hitTest({ x: 50, y: 50 })).toEqual([]);
   });
 
   test('pen pressure is kept', () => {
@@ -454,8 +488,10 @@ describe('freedraw and eraser', () => {
     send('pointerup', 50, 0.9);
     expect(only(editor, 'core.freedraw').props).toMatchObject({
       simulatePressure: false,
+      variability: 'variable',
       points: [0, 0, 0.2, 50, 0, 0.9],
     });
+    expect(editor.tools.getDefaults('core.freedraw').props).toEqual({ variability: 'variable' });
   });
 
   test('coalesced samples are kept for pens and ignored for simulated pressure', () => {
@@ -583,7 +619,7 @@ describe('freedraw and eraser', () => {
   });
 });
 
-describe('M6 commands', () => {
+describe('linear commands', () => {
   test('style copy/paste, toggle curved, unbind and arrowhead swap', () => {
     const { editor } = setupEditor();
     const source = editor.elements.create({

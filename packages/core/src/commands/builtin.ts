@@ -11,9 +11,9 @@ import {
 import type { ElementRecord } from '../model/types.js';
 import type { StyleApplyPatch } from '../styles/styles.js';
 import type { KeymapApi } from '../input/types.js';
-import type { AlignEdge, DistributeAxis } from '../transform/math.js';
+import type { AlignEdge } from '../transform/math.js';
 import { SELECT_TOOL_ID } from '../tools/tools.js';
-import { cellSpacing } from '../grid/math.js';
+import { cellSpacing, type GridType } from '../grid/math.js';
 import type { CommandDefinition, CommandsApi } from './commands.js';
 
 interface NudgeArgs {
@@ -40,7 +40,22 @@ function readString(value: unknown, key: string): string | undefined {
   return typeof entry === 'string' ? entry : undefined;
 }
 
-const ALIGN_EDGES = new Set<AlignEdge>(['left', 'center', 'right', 'top', 'middle', 'bottom']);
+const ALIGN_EDGES: ReadonlySet<string> = new Set<AlignEdge>([
+  'left',
+  'center',
+  'right',
+  'top',
+  'middle',
+  'bottom',
+]);
+
+function isAlignEdge(value: string | undefined): value is AlignEdge {
+  return value !== undefined && ALIGN_EDGES.has(value);
+}
+
+function isStylePatch(value: unknown): value is StyleApplyPatch {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
 
 function editedPoints(editor: AnyEditor) {
   const editing = editor.linear.editing();
@@ -58,22 +73,20 @@ function selectedConnectors(editor: AnyEditor): readonly ElementId[] {
     );
 }
 
-function curvable(editor: AnyEditor): ElementId[] {
-  return selectedLinear(editor).filter(
-    (id) => !isArrowElbowed(editor.elements.get(id) as ElementRecord),
-  );
+function curvable(editor: AnyEditor): ElementRecord[] {
+  return selectedLinear(editor).filter((element) => !isArrowElbowed(element));
 }
 
-function selectedLinear(editor: AnyEditor): readonly ElementId[] {
-  return editor.selection.get().filter((id) => {
-    const element = editor.elements.get(id);
-    return (
-      element !== undefined &&
-      isLinearElement(element) &&
-      !editor.elements.isLocked(id) &&
-      editor.permissions.can('core.resize', id)
+function selectedLinear(editor: AnyEditor): ElementRecord[] {
+  return editor.selection
+    .get()
+    .flatMap((id) => editor.elements.get(id) ?? [])
+    .filter(
+      (element) =>
+        isLinearElement(element) &&
+        !editor.elements.isLocked(element.id) &&
+        editor.permissions.can('core.resize', element.id),
     );
-  });
 }
 
 function hasSelection(editor: AnyEditor): boolean {
@@ -309,8 +322,8 @@ export function builtinCommands(): readonly CommandDefinition[] {
       run: (args, { editor }) => {
         const edge = readString(args, 'edge');
 
-        if (edge !== undefined && ALIGN_EDGES.has(edge as AlignEdge)) {
-          editor.transform.align(editor.selection.get(), edge as AlignEdge);
+        if (isAlignEdge(edge)) {
+          editor.transform.align(editor.selection.get(), edge);
         }
       },
       canRun: (_args, { editor }) => eligibleSelection(editor, 'move', 2),
@@ -322,7 +335,7 @@ export function builtinCommands(): readonly CommandDefinition[] {
         const axis = readString(args, 'axis');
 
         if (axis === 'horizontal' || axis === 'vertical') {
-          editor.transform.distribute(editor.selection.get(), axis satisfies DistributeAxis);
+          editor.transform.distribute(editor.selection.get(), axis);
         }
       },
       canRun: (_args, { editor }) => eligibleSelection(editor, 'move', 3),
@@ -468,12 +481,11 @@ export function builtinCommands(): readonly CommandDefinition[] {
       id: 'core.style.apply',
       label: 'Apply style',
       run: (args, { editor }) => {
-        if (args !== null && typeof args === 'object' && !Array.isArray(args)) {
-          editor.styles.apply(editor.selection.get(), args as StyleApplyPatch);
+        if (isStylePatch(args)) {
+          editor.styles.apply(editor.selection.get(), args);
         }
       },
-      canRun: (args, { editor }) =>
-        hasSelection(editor) && args !== null && typeof args === 'object' && !Array.isArray(args),
+      canRun: (args, { editor }) => hasSelection(editor) && isStylePatch(args),
     },
     {
       id: 'core.style.copy',
@@ -602,27 +614,28 @@ export function builtinCommands(): readonly CommandDefinition[] {
     {
       id: 'core.copy',
       label: 'Copy',
-      run: (_args, { editor }) => {
-        void editor.clipboard.copyToSystem();
-      },
-      canRun: (_args, { editor }) => editor.selection.get().length > 0,
+      run: (_args, { editor }) =>
+        editor.clipboard
+          .copyToSystem()
+          .catch((error: unknown) => editor.events.reportError(toError(error), 'core.copy')),
+      canRun: (_args, { editor }) => hasSelection(editor),
     },
     {
       id: 'core.cut',
       label: 'Cut',
-      run: (_args, { editor }) => {
-        void editor.clipboard.cutToSystem();
-      },
+      run: (_args, { editor }) =>
+        editor.clipboard
+          .cutToSystem()
+          .catch((error: unknown) => editor.events.reportError(toError(error), 'core.cut')),
       canRun: (_args, { editor }) => eligibleSelection(editor, 'delete'),
     },
     {
       id: 'core.paste',
       label: 'Paste',
-      run: (_args, { editor }) => {
-        void editor.clipboard
+      run: (_args, { editor }) =>
+        editor.clipboard
           .pasteFromSystem()
-          .catch((error: unknown) => editor.events.reportError(toError(error), 'core.paste'));
-      },
+          .catch((error: unknown) => editor.events.reportError(toError(error), 'core.paste')),
     },
     {
       id: 'core.grid.toggle',
@@ -647,7 +660,7 @@ export function builtinCommands(): readonly CommandDefinition[] {
         if (type === 'none') {
           editor.grid.clear();
         } else if (type !== undefined) {
-          editor.grid.set({ type: type as never });
+          editor.grid.set({ type: type as GridType });
         }
       },
       canRun: (_args, { editor }) => editor.permissions.can('core.manage-grid'),
@@ -774,9 +787,12 @@ export function builtinCommands(): readonly CommandDefinition[] {
       id: 'core.linear.toggleCurved',
       label: 'Toggle curved',
       run: (_args, { editor }) => {
-        const ids = curvable(editor);
-        const curved = ids.every((id) => isLinearCurved(editor.elements.get(id) as ElementRecord));
-        editor.linear.setCurved(ids, !curved);
+        const elements = curvable(editor);
+        const curved = elements.every((element) => isLinearCurved(element));
+        editor.linear.setCurved(
+          elements.map((element) => element.id),
+          !curved,
+        );
       },
       canRun: (_args, { editor }) => curvable(editor).length > 0,
     },
@@ -810,7 +826,7 @@ export function builtinCommands(): readonly CommandDefinition[] {
           editor.styles.apply(editor.selection.get(), {
             startArrowhead: end.value,
             endArrowhead: start.value,
-          } as StyleApplyPatch);
+          });
           return;
         }
 
@@ -825,16 +841,17 @@ export function builtinCommands(): readonly CommandDefinition[] {
                 editor.styles.apply([id], {
                   startArrowhead: tail.value,
                   endArrowhead: head.value,
-                } as StyleApplyPatch);
+                });
               }
             }
           },
           { label: 'Swap arrowheads' },
         );
       },
-      canRun: (_args, { editor }) =>
-        editor.styles.get(editor.selection.get()).keys.endArrowhead?.state !== undefined &&
-        editor.styles.get(editor.selection.get()).keys.endArrowhead?.state !== 'unsupported',
+      canRun: (_args, { editor }) => {
+        const state = editor.styles.get(editor.selection.get()).keys.endArrowhead?.state;
+        return state !== undefined && state !== 'unsupported';
+      },
     },
     {
       id: 'core.zoomToSelection',

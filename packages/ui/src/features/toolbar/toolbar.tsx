@@ -1,14 +1,15 @@
 import { useActiveTool, useCommand, useEditor, useToolLocked, useTools } from '@drawback/react';
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import type { ToolInfo } from '@drawback/core';
+import { Fragment, useRef, useState, type ReactNode } from 'react';
 import { useUi } from '../../stores/ui-context.js';
 import { byOrder } from '../../lib/registry.js';
+import { toolLabel } from '../../lib/tool-label.js';
 import { groupFace, splitToolbar } from '../../lib/compact-layout.js';
 import {
   IconButton,
   Island,
   MenuItems,
   Popover,
-  cx,
   handleRovingKeys,
   type MenuEntry,
 } from '../../components/primitives.js';
@@ -31,8 +32,6 @@ const TOOL_ORDER: Readonly<Record<string, number>> = {
 
 const GROUP_BREAKS = new Set([300, 400, 500, 600]);
 
-type ToolInfo = ReturnType<typeof useTools>[number];
-
 /** Toolbar button with a menu of the less used tools; pressed while one of them is active. */
 function ToolOverflow({ tools }: { readonly tools: readonly ToolInfo[] }): ReactNode {
   const editor = useEditor();
@@ -41,10 +40,9 @@ function ToolOverflow({ tools }: { readonly tools: readonly ToolInfo[] }): React
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLSpanElement>(null);
   const entries: MenuEntry[] = tools.map((tool) => {
-    const translated = t(`tool.${tool.id}`);
     return {
       id: tool.id,
-      label: translated === `tool.${tool.id}` ? (tool.label ?? tool.id) : translated,
+      label: toolLabel(t, tool.id, undefined, tool.label),
       icon: tool.id,
       shortcut: tool.shortcuts[0],
       onSelect: () => editor.tools.activate(tool.id),
@@ -130,16 +128,6 @@ export function ToolButton({
   );
 }
 
-function toolLabel(
-  t: (key: string) => string,
-  id: string,
-  label?: string,
-  fallbackLabel?: string,
-): string {
-  const translated = t(`tool.${id}`);
-  return label ?? (translated === `tool.${id}` ? (fallbackLabel ?? id) : translated);
-}
-
 /**
  * Compact toolbar button for related tools (shapes, lines), like Excalidraw on phones: it shows
  * the group's active or last used tool, and a tap activates that tool and opens a popover with
@@ -159,16 +147,18 @@ function ToolGroupButton({
   const [last, setLast] = useState<string | undefined>(undefined);
   const anchor = useRef<HTMLSpanElement>(null);
   const members = tools.map((tool) => tool.id);
-  const face = groupFace(members, active, last) ?? members[0]!;
+  const face = groupFace(members, active, last);
   const faceTool = tools.find((tool) => tool.id === face);
   const inGroup = members.includes(active);
 
   // Remember the group's tool once another tool takes over, so the button keeps showing it.
-  useEffect(() => {
-    if (inGroup) {
-      setLast(active);
-    }
-  }, [active, inGroup]);
+  if (inGroup && last !== active) {
+    setLast(active);
+  }
+
+  if (face === undefined) {
+    return null;
+  }
 
   const label = toolLabel(t, face, undefined, faceTool?.label);
   return (
@@ -320,7 +310,7 @@ export function Toolbar({ start, end }: ToolbarProps): ReactNode {
           previousOrder = entry.order;
           return (
             <Fragment key={entry.id}>
-              {breakBefore && <div className={cx('db-separator', 'db-vertical')} />}
+              {breakBefore && <div className="db-separator db-vertical" />}
               {entry.render()}
             </Fragment>
           );

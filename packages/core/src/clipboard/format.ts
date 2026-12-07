@@ -1,4 +1,5 @@
 import { ValidationError } from '../errors.js';
+import { isJsonObject } from '../model/json.js';
 import type { Box } from '../geometry/types.js';
 import type {
   AssetRecord,
@@ -29,10 +30,6 @@ export interface ClipboardPayload {
   readonly bounds: Box;
 }
 
-function isObject(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
 /** Whether a string looks like a serialized clipboard payload. */
 export function isClipboardText(text: string): boolean {
   const trimmed = text.trimStart();
@@ -60,7 +57,7 @@ export function parseClipboardPayload(
     throw new ValidationError(`Clipboard data exceeds ${MAX_CLIPBOARD_BYTES} bytes.`);
   }
 
-  if (!isObject(value) || value.format !== CLIPBOARD_FORMAT) {
+  if (!isJsonObject(value) || value.format !== CLIPBOARD_FORMAT) {
     throw new ValidationError('Not a canvas clipboard payload.');
   }
 
@@ -99,12 +96,12 @@ export function parseClipboardPayload(
 
       return record as Extract<DocumentRecord, { kind: Kind }>;
     });
-  const source = isObject(value.source) ? value.source : {};
-  const bounds = isObject(value.bounds) ? value.bounds : {};
+  const source = isJsonObject(value.source) ? value.source : {};
+  const bounds = isJsonObject(value.bounds) ? value.bounds : {};
   const number = (entry: unknown) =>
     typeof entry === 'number' && Number.isFinite(entry) ? entry : 0;
   const layers = list('layers')
-    .filter(isObject)
+    .filter(isJsonObject)
     .map((layer) => ({ id: String(layer.id ?? ''), name: String(layer.name ?? '') }));
   const copiedLayers = typed(list('copiedLayers'), 'layer');
 

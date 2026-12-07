@@ -19,9 +19,13 @@ for (const step of [
   test(`partly repainted scene matches a full repaint: ${step}`, async ({ page }) => {
     await openEditor(page);
     const result = await page.evaluate(async (name) => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const editor = (window as any).__defaultEditor.editor;
-      const canvas = document.querySelector('[data-testid="canvas-scene"]') as HTMLCanvasElement;
+      const editor = window.__defaultEditor.editor;
+      const canvas = document.querySelector('[data-testid="canvas-scene"]');
+
+      if (!(canvas instanceof HTMLCanvasElement)) {
+        throw new Error('Scene canvas missing.');
+      }
+
       const frames = async (count: number) => {
         for (let index = 0; index < count; index += 1) {
           await new Promise((done) => requestAnimationFrame(done));
@@ -31,9 +35,12 @@ for (const step of [
         const copy = document.createElement('canvas');
         copy.width = canvas.width;
         copy.height = canvas.height;
-        const context = copy.getContext('2d', {
-          willReadFrequently: true,
-        }) as CanvasRenderingContext2D;
+        const context = copy.getContext('2d', { willReadFrequently: true });
+
+        if (context === null) {
+          throw new Error('2D context unavailable.');
+        }
+
         context.drawImage(canvas, 0, 0);
         return context.getImageData(0, 0, copy.width, copy.height).data;
       };
@@ -55,9 +62,17 @@ for (const step of [
 
         return count;
       };
+      const required = <T>(value: T | undefined): T => {
+        if (value === undefined) {
+          throw new Error('missing value');
+        }
+
+        return value;
+      };
+      const kinds = ['core.rectangle', 'core.ellipse', 'core.diamond', 'core.text'];
       const ids = editor.elements.createMany(
         Array.from({ length: 900 }, (_, index) => ({
-          type: ['core.rectangle', 'core.ellipse', 'core.diamond', 'core.text'][index % 4],
+          type: required(kinds[index % 4]),
           x: (index % 30) * 50,
           y: Math.floor(index / 30) * 50,
           w: 70,
@@ -65,13 +80,13 @@ for (const step of [
           ...(index % 4 === 3 ? { props: { text: `T${index}` } } : {}),
           style: { fillStyle: index % 3 === 0 ? 'solid' : 'hachure', fillColor: '#a5d8ff' },
         })),
-      ) as string[];
+      );
       await editor.viewport.set({ x: -10, y: -10, zoom: 1 });
       await document.fonts.ready;
       await new Promise((done) => setTimeout(done, 600));
       const before = pixels();
-      const target = ids[30 * 8 + 14] as string;
-      const record = editor.elements.get(target);
+      const target = required(ids[30 * 8 + 14]);
+      const record = required(editor.elements.get(target));
       const begin = () => editor.interactions.begin({ kind: 'translate', elementIds: [target] });
 
       switch (name) {
@@ -104,7 +119,7 @@ for (const step of [
           editor.elements.delete(target);
           await frames(2);
           editor.history.undo();
-          editor.elements.delete(ids[30 * 7 + 12]);
+          editor.elements.delete(required(ids[30 * 7 + 12]));
           break;
         case 'create':
           editor.elements.create({ type: 'core.ellipse', x: 600, y: 300, w: 160, h: 120 });
@@ -123,7 +138,7 @@ for (const step of [
           break;
         }
         case 'erase marks':
-          begin().setMarked([target, ids[30 * 8 + 15]]);
+          begin().setMarked([target, required(ids[30 * 8 + 15])]);
           break;
       }
 

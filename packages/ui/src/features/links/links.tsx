@@ -11,8 +11,6 @@ import { LINK_COMMAND } from '../../lib/commands.js';
 import { useUi } from '../../stores/ui-context.js';
 import { IconButton, cx } from '../../components/primitives.js';
 
-/** Opens the link editor for the single selected element (Mod+K, context menu, properties). */
-
 /** Screen gap between the element and the popover; clears the rotation handle. */
 const POPOVER_GAP = 44;
 /** Approximate popover height, used to decide whether it fits above the element. */
@@ -57,9 +55,9 @@ function LinkInput({
 
   return (
     <>
+      {/* Autofocus is expected here: the editor only opens on an explicit request. */}
       <input
         type="text"
-        // oxlint-disable-next-line jsx-a11y/no-autofocus -- the editor opens on an explicit request.
         autoFocus
         className={cx('db-link-input', error && 'db-invalid')}
         value={draft}
@@ -104,7 +102,7 @@ function LinkInput({
   );
 }
 
-/** Excalidraw-style link editor popover above the single selected element. */
+/** Excalidraw-style link editor popover above the single selected element (Mod+K, context menu, properties). */
 export function LinkEditor(): ReactNode {
   const editor = useEditor();
   const { t, isOpen, setOpen } = useUi();
@@ -258,6 +256,3 @@ export function LinkEditor(): ReactNode {
     </div>
   );
 }
-
-/** @deprecated Renamed to {@link LinkEditor}; links are edited in a popover now. */
-export const LinkDialog = LinkEditor;

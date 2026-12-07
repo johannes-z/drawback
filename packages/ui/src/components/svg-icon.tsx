@@ -8,7 +8,7 @@ import type { IconNode } from './lucide-icons.js';
  * default stroke is 1px, and even coordinates land on whole pixels (1x screens get a half-pixel
  * nudge in styles.css to keep 1px lines crisp).
  */
-export const ICON_GRID = 24;
+const ICON_GRID = 24;
 
 /** Stroke width on the grid when none is passed (1px at 16px). */
 const DEFAULT_STROKE = 1.5;

@@ -1,6 +1,17 @@
 import { expect, test } from './fixtures.js';
 import { canvasOrigin, createElement, editorA, openEditor } from './ui-helpers.js';
 
+interface MinimapFrame {
+  readonly viewWidth: number;
+  readonly checksum: number;
+}
+
+declare global {
+  interface Window {
+    __minimapFrames: MinimapFrame[];
+  }
+}
+
 test.beforeEach(async ({ page }) => {
   await openEditor(page);
 });
@@ -56,7 +67,7 @@ test('minimap keeps its scale and shows the preview while an element is dragged'
       '[data-testid="editor-a"] canvas[data-testid="minimap"]',
     ) as HTMLCanvasElement;
     const context = canvas.getContext('2d')!;
-    const frames: { viewWidth: number; checksum: number }[] = [];
+    const frames: MinimapFrame[] = [];
     const sample = (): void => {
       const { data, width } = context.getImageData(0, 0, canvas.width, canvas.height);
       let minX = Infinity;
@@ -83,7 +94,7 @@ test('minimap keeps its scale and shows the preview while an element is dragged'
         requestAnimationFrame(sample);
       }
     };
-    (window as unknown as { __minimapFrames: typeof frames }).__minimapFrames = frames;
+    window.__minimapFrames = frames;
     requestAnimationFrame(sample);
   });
 
@@ -95,12 +106,7 @@ test('minimap keeps its scale and shows the preview while an element is dragged'
     await page.mouse.move(origin.x + 960 + step * 3, origin.y + 545 + step * 2);
   }
 
-  const sampled = () =>
-    page.evaluate(() =>
-      (
-        window as unknown as { __minimapFrames: { viewWidth: number; checksum: number }[] }
-      ).__minimapFrames.slice(),
-    );
+  const sampled = () => page.evaluate(() => window.__minimapFrames.slice());
   // Slow browsers may not have drawn the preview yet.
   await expect
     .poll(async () => new Set((await sampled()).map((frame) => frame.checksum)).size)

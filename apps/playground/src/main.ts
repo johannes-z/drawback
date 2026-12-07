@@ -18,6 +18,7 @@ import {
   type ElementTypes,
   type LayerRecord,
   type StyleKey,
+  toError,
 } from '@drawback/core';
 import { defineRenderer, detectPlatform, mountCanvas, type CanvasView } from '@drawback/canvas';
 import { registerDefaultFonts } from '@drawback/fonts';
@@ -337,7 +338,7 @@ const devUploader: AssetUploader = {
   async upload(file, context) {
     const response = await fetch('/uploads', {
       method: 'POST',
-      body: file as unknown as Blob,
+      body: await file.arrayBuffer(),
       headers: { 'Content-Type': context.mime },
       signal: context.signal as AbortSignal,
     });
@@ -599,7 +600,7 @@ function addImageSamples(editor: AnyEditor): void {
               assetId === 'asset-gradient' ? 200 : assetId === 'asset-quadrants' ? 200 : 256,
             ...extra,
           },
-        } as never);
+        });
       image('image-plain', 'asset-gradient', 40, 40, 200, 100);
       image('image-shared', 'asset-gradient', 260, 40, 120, 60, { mask: 'ellipse' });
       image('image-cropped', 'asset-quadrants', 400, 40, 100, 100, {
@@ -617,7 +618,7 @@ function addImageSamples(editor: AnyEditor): void {
         w: 100,
         h: 100,
         props: { assetId: 'asset-broken', naturalWidth: 100, naturalHeight: 100 },
-      } as never);
+      });
       transaction.elements.create({
         type: 'core.image',
         id: asElementId('image-missing'),
@@ -627,7 +628,7 @@ function addImageSamples(editor: AnyEditor): void {
         w: 100,
         h: 60,
         props: { assetId: 'asset-nowhere', naturalWidth: 100, naturalHeight: 60 },
-      } as never);
+      });
     },
     { history: 'skip' },
   );
@@ -823,7 +824,7 @@ urlInput.addEventListener('keydown', (event) => {
     .insert({ url, source: 'url' })
     .then((id) => editorA.selection.set([id]))
     .catch((error: unknown) => {
-      explainReadout.textContent = `Image URL failed: ${error instanceof Error ? error.message : String(error)}`;
+      explainReadout.textContent = `Image URL failed: ${toError(error).message}`;
     });
 });
 toolbar.append(maskSelect, urlInput);
@@ -1030,7 +1031,7 @@ function panelButton(label: string, testId: string, onClick: () => void): HTMLBu
     try {
       onClick();
     } catch (error) {
-      explainReadout.textContent = error instanceof Error ? error.message : String(error);
+      explainReadout.textContent = toError(error).message;
     }
   });
   return button;
@@ -1266,7 +1267,7 @@ const applyGrid = (): void => {
       majorEvery: major >= 1 ? major : undefined,
     });
   } catch (error) {
-    explainReadout.textContent = error instanceof Error ? error.message : String(error);
+    explainReadout.textContent = toError(error).message;
   }
 };
 
@@ -1366,8 +1367,7 @@ function ioAction(label: string, testId: string, run: () => Promise<string> | st
       .then(run)
       .then(
         (message) => (ioReadout.textContent = `IO: ${message}`),
-        (error: unknown) =>
-          (ioReadout.textContent = `IO: ${error instanceof Error ? error.message : String(error)}`),
+        (error: unknown) => (ioReadout.textContent = `IO: ${toError(error).message}`),
       );
   });
   ioPanel.append(button);
@@ -1457,8 +1457,7 @@ importInput.addEventListener('change', () => {
     .then((text) => importText(text, importMode.value === 'merge' ? 'merge' : 'replace'))
     .then(
       (message) => (ioReadout.textContent = `IO: ${message}`),
-      (error: unknown) =>
-        (ioReadout.textContent = `IO: ${error instanceof Error ? error.message : String(error)}`),
+      (error: unknown) => (ioReadout.textContent = `IO: ${toError(error).message}`),
     );
 });
 ioAction('Import…', 'import', () => {
@@ -1498,6 +1497,6 @@ interface PlaygroundHooks {
 
 declare global {
   interface Window {
-    __canvasPlayground?: PlaygroundHooks;
+    __canvasPlayground: PlaygroundHooks;
   }
 }

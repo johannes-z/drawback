@@ -82,13 +82,22 @@ async function exportPng(
       }
 
       const result = await view.exportImage({ format: 'png', ...exportOptions });
-      const bitmap = await createImageBitmap(result.blob as Blob);
+      if (result.blob === undefined) {
+        throw new Error('No PNG.');
+      }
+
+      const bitmap = await createImageBitmap(result.blob);
       // Not every engine has OffscreenCanvas (e.g. WebKit on Windows).
       const canvas = Object.assign(document.createElement('canvas'), {
         width: bitmap.width,
         height: bitmap.height,
       });
-      const context = canvas.getContext('2d') as CanvasRenderingContext2D;
+      const context = canvas.getContext('2d');
+
+      if (context === null) {
+        throw new Error('2D context unavailable.');
+      }
+
       context.drawImage(bitmap, 0, 0);
       const pixels: Record<string, number[]> = {};
 
@@ -116,6 +125,21 @@ test('PNG export covers content, padding, scale and background', async ({ page }
   expect(scaled.width).toBe(content.width * 2);
   expect(scaled.pixels.red?.slice(0, 3)).toEqual([255, 0, 0]);
   expect(scaled.pixels.corner?.[3]).toBe(0);
+});
+
+test('dark exports look like the dark view and keep their colors', async ({ page }) => {
+  const dark = await exportPng(page, { theme: 'dark' }, { red: [66, 66], corner: [2, 2] });
+  const [r = 0, g = 0, b = 0] = dark.pixels.corner ?? [];
+  expect(Math.max(r, g, b)).toBeLessThan(40);
+  const [red = 0, green = 0, blue = 0] = dark.pixels.red ?? [];
+  expect(red).toBeGreaterThan(green + 60);
+  expect(red).toBeGreaterThan(blue + 60);
+
+  const svg = await page.evaluate(async () => {
+    const view = window.__canvasPlayground?.viewA;
+    return (await view?.exportImage({ format: 'svg', theme: 'dark' }))?.svg ?? '';
+  });
+  expect(svg).toContain('style="filter: invert(93%) hue-rotate(180deg)"');
 });
 
 test('PNG export of the selection only and with the grid', async ({ page }) => {
@@ -159,7 +183,12 @@ test('SVG export emits vector elements that render like the PNG', async ({ page 
       width: svg.width,
       height: svg.height,
     });
-    const context = canvas.getContext('2d') as CanvasRenderingContext2D;
+    const context = canvas.getContext('2d');
+
+    if (context === null) {
+      throw new Error('2D context unavailable.');
+    }
+
     context.drawImage(image, 0, 0);
     return {
       parseError: parsed.querySelector('parsererror') !== null,
@@ -271,7 +300,7 @@ test('bundles embed images and re-upload them on import', async ({ page }) => {
   expect(result.src).not.toMatch(/^(blob|data):/);
 });
 
-test('matches the PNG and SVG export visual baselines', async ({ page }) => {
+test('matches the PNG and SVG export visual baselines', { tag: '@visual' }, async ({ page }) => {
   const images = await page.evaluate(async () => {
     const hooks = window.__canvasPlayground;
 
@@ -292,6 +321,11 @@ test('matches the PNG and SVG export visual baselines', async ({ page }) => {
       return btoa(binary);
     };
     const png = await hooks.viewA.exportImage({ format: 'png' });
+
+    if (png.blob === undefined) {
+      throw new Error('No PNG.');
+    }
+
     const svg = await hooks.viewA.exportImage({ format: 'svg' });
     const image = new Image();
     image.src = URL.createObjectURL(new Blob([svg.svg ?? ''], { type: 'image/svg+xml' }));
@@ -300,7 +334,13 @@ test('matches the PNG and SVG export visual baselines', async ({ page }) => {
       width: svg.width,
       height: svg.height,
     });
-    (canvas.getContext('2d') as CanvasRenderingContext2D).drawImage(image, 0, 0);
+    const context = canvas.getContext('2d');
+
+    if (context === null) {
+      throw new Error('2D context unavailable.');
+    }
+
+    context.drawImage(image, 0, 0);
     const rasterized = await new Promise<Blob>((resolve, reject) =>
       canvas.toBlob(
         (blob) => (blob === null ? reject(new Error('toBlob failed.')) : resolve(blob)),
@@ -308,7 +348,7 @@ test('matches the PNG and SVG export visual baselines', async ({ page }) => {
       ),
     );
     return {
-      png: await encode(png.blob as Blob),
+      png: await encode(png.blob),
       svg: await encode(rasterized),
     };
   });
@@ -381,7 +421,7 @@ test('every built-in element and style exports as vector SVG', async ({ page }) 
       },
     } as never);
     editor.text.create({ x: next(), y: 200, text: 'Text', style: { fontFamily: 'core.hand' } });
-    const frame = editor.elements.create({
+    editor.elements.create({
       type: 'core.frame',
       x: next(),
       y: 300,
@@ -389,7 +429,6 @@ test('every built-in element and style exports as vector SVG', async ({ page }) 
       h: 120,
     } as never);
     editor.elements.create({ type: 'core.rectangle', x: x + 20, y: 320, w: 300, h: 40 } as never);
-    void frame;
 
     const svg = await view.exportImage({ format: 'svg' });
     return svg.warnings.map((warning) => `${warning.reason}:${warning.elementId ?? ''}`);

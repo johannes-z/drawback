@@ -1114,24 +1114,22 @@ try {
 
   const gridRuns = await page.evaluate(async (snapshot) => {
     const editor = (
-      window as unknown as {
-        __canvasPlayground: {
-          editorA: {
-            document: { load(snapshot: unknown): void };
-            grid: { set(patch: unknown, options?: unknown): void; cellAt(point: unknown): unknown };
-            viewport: {
-              set(state: { x: number; y: number; zoom: number }): Promise<void>;
-              panBy(dx: number, dy: number): void;
-            };
-            elements: {
-              createMany(inputs: readonly unknown[]): readonly string[];
-              get(id: string): { x: number; y: number; w: number; h: number } | undefined;
-            };
-            snapping: { snapBox(box: unknown, options?: unknown): unknown };
+      Reflect.get(window, '__canvasPlayground') as {
+        editorA: {
+          document: { load(snapshot: unknown): void };
+          grid: { set(patch: unknown, options?: unknown): void; cellAt(point: unknown): unknown };
+          viewport: {
+            set(state: { x: number; y: number; zoom: number }): Promise<void>;
+            panBy(dx: number, dy: number): void;
           };
+          elements: {
+            createMany(inputs: readonly unknown[]): readonly string[];
+            get(id: string): { x: number; y: number; w: number; h: number } | undefined;
+          };
+          snapping: { snapBox(box: unknown, options?: unknown): unknown };
         };
       }
-    ).__canvasPlayground.editorA;
+    ).editorA;
     const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     const pan = async () => {
       const timings: number[] = [];
@@ -1228,29 +1226,25 @@ try {
   runs.cellAt1M = { durationMs: gridRuns.cellAtMs };
 
   const ioRuns = await page.evaluate(async (snapshot) => {
-    const hooks = (
-      window as unknown as {
-        __canvasPlayground: {
-          editorA: {
-            document: { load(snapshot: unknown): void; serialize(): unknown };
-            elements: { createMany(inputs: readonly unknown[]): readonly string[] };
-            selection: { set(ids: readonly string[]): void };
-            clipboard: {
-              serialize(ids: readonly string[]): unknown;
-              paste(payload: unknown): unknown;
-            };
-            assets: { register(input: unknown): string };
-            io: {
-              exportDocument(): unknown;
-              stringify(file: unknown): string;
-              importDocument(input: unknown): unknown;
-              exportBundle(options: unknown): Promise<unknown>;
-            };
-          };
-          viewA: { exportImage(options: unknown): Promise<unknown> };
+    const hooks = Reflect.get(window, '__canvasPlayground') as {
+      editorA: {
+        document: { load(snapshot: unknown): void; serialize(): unknown };
+        elements: { createMany(inputs: readonly unknown[]): readonly string[] };
+        selection: { set(ids: readonly string[]): void };
+        clipboard: {
+          serialize(ids: readonly string[]): unknown;
+          paste(payload: unknown): unknown;
         };
-      }
-    ).__canvasPlayground;
+        assets: { register(input: unknown): string };
+        io: {
+          exportDocument(): unknown;
+          stringify(file: unknown): string;
+          importDocument(input: unknown): unknown;
+          exportBundle(options: unknown): Promise<unknown>;
+        };
+      };
+      viewA: { exportImage(options: unknown): Promise<unknown> };
+    };
     const editor = hooks.editorA;
     const shapes = (count: number, columns: number): unknown[] =>
       Array.from({ length: count }, (_, index) => ({
@@ -1343,17 +1337,15 @@ try {
   await uiPage.waitForSelector('[data-testid="layers-panel"]');
   const uiRuns = await uiPage.evaluate(async () => {
     const editor = (
-      window as unknown as {
-        __defaultEditor: {
-          editor: {
-            document: { load(snapshot: unknown): void };
-            elements: { createMany(inputs: readonly unknown[]): readonly string[] };
-            selection: { set(ids: readonly string[]): void; clear(): void };
-            viewport: { set(state: unknown): Promise<void>; panBy(x: number, y: number): void };
-          };
+      Reflect.get(window, '__defaultEditor') as {
+        editor: {
+          document: { load(snapshot: unknown): void };
+          elements: { createMany(inputs: readonly unknown[]): readonly string[] };
+          selection: { set(ids: readonly string[]): void; clear(): void };
+          viewport: { set(state: unknown): Promise<void>; panBy(x: number, y: number): void };
         };
       }
-    ).__defaultEditor.editor;
+    ).editor;
     const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     const median = (values: number[]) =>
       [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0;

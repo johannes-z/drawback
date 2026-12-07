@@ -229,7 +229,7 @@ function createSelectTool(): ToolDefinition {
         const mode = editor.selection.options().marquee;
         const inside = new Set(
           editor.elements
-            .intersecting(box, { mode: mode === 'contain' ? 'contain' : 'intersect' })
+            .intersecting(box, { mode })
             .filter((element) => selectable(editor, element.id))
             .map((element) => element.id),
         );
@@ -521,6 +521,7 @@ export function createShapeTool(options: {
         h: bounds.maxY - bounds.minY,
         ...(defaults.style === undefined ? {} : { style: defaults.style }),
         ...(defaults.props === undefined ? {} : { props: defaults.props }),
+        ...(defaults.opacity === undefined ? {} : { opacity: defaults.opacity }),
       });
     },
     onPointerUp(_event, context) {

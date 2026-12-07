@@ -2,7 +2,7 @@ import { pointLineDistance } from './shapes.js';
 import type { Point } from './types.js';
 
 /** Ramer–Douglas–Peucker; returns indices of kept points (first and last always kept). */
-export function simplifyIndices(points: readonly Point[], tolerance: number): number[] {
+function simplifyIndices(points: readonly Point[], tolerance: number): number[] {
   const count = points.length;
 
   if (count <= 2) {

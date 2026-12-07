@@ -81,7 +81,7 @@ import { ViewportController, createDefaultFrameScheduler } from './viewport/view
 
 export type * from './editor-api.js';
 
-export class EditorInstance<
+class EditorInstance<
   Definitions extends readonly ElementDefinition[],
 > implements Editor<Definitions> {
   readonly events: EventApi;
@@ -276,7 +276,6 @@ export class EditorInstance<
       createProjectionHost(this.#store, this.#permissionController, this.#assetController);
     this.document = createDocumentApi({
       store: this.#store,
-      types: this.#types,
       events: this.#eventHub,
       transactions,
       assets: this.#assetController,
@@ -348,7 +347,7 @@ export class EditorInstance<
     }).api;
     this.io = new IoController(host, {
       definitionOf: (type) => this.#types.definitions.get(type),
-      migrateSnapshot: (snapshot) => normalizeSnapshot(snapshot, this.#types.definitions),
+      normalizeSnapshot: (snapshot) => normalizeSnapshot(snapshot, this.#types.definitions),
       localFile: (id) => this.#assetController.localFile(id),
       attachFile: (id, prepared) => this.assets.attachFile(id, prepared),
     }).api;

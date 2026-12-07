@@ -250,6 +250,8 @@ export function defineRenderer<Record extends ElementRecord = ElementRecord>(
   }
 
   const htmlDefinition = definition.html;
+  const minimap = definition.minimap?.bind(definition);
+  const exportSvg = definition.exportSvg?.bind(definition);
   const html: HtmlRenderer<ElementRecord> | undefined =
     htmlDefinition === undefined
       ? undefined
@@ -275,28 +277,20 @@ export function defineRenderer<Record extends ElementRecord = ElementRecord>(
     draw: (context, element, renderContext) =>
       definition.draw(context, element as Record, renderContext),
     ...(html === undefined ? {} : { html }),
-    ...(definition.minimap === undefined
+    ...(minimap === undefined
       ? {}
       : {
           minimap: (
             context: CanvasRenderingContext2D,
             element: ElementRecord,
             info: MinimapRenderInfo,
-          ) =>
-            (definition.minimap as NonNullable<typeof definition.minimap>)(
-              context,
-              element as Record,
-              info,
-            ),
+          ) => minimap(context, element as Record, info),
         }),
-    ...(definition.exportSvg === undefined
+    ...(exportSvg === undefined
       ? {}
       : {
           exportSvg: (element: ElementRecord, renderContext: RenderContext) =>
-            (definition.exportSvg as NonNullable<typeof definition.exportSvg>)(
-              element as Record,
-              renderContext,
-            ),
+            exportSvg(element as Record, renderContext),
         }),
   };
 
@@ -413,7 +407,7 @@ export function drawFallback(context: CanvasRenderingContext2D, element: Element
 }
 
 /** Minimap hook for open strokes (lines, arrows, freehand): a thin line along the geometry. */
-export function drawStrokeMinimap(
+function drawStrokeMinimap(
   context: CanvasRenderingContext2D,
   _element: ElementRecord,
   info: MinimapRenderInfo,

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './fixtures.js';
-import { createElement, editorA, elementOf, openEditor, select } from './ui-helpers.js';
+import { boxOf, createElement, editorA, elementOf, openEditor, select } from './ui-helpers.js';
 
 test.beforeEach(async ({ page }) => {
   await openEditor(page);
@@ -21,7 +21,7 @@ test('tree shows layers, groups and elements and syncs selection both ways', asy
   });
   const c = await createElement(page, { type: 'core.rectangle', x: 400, y: 100, w: 80, h: 60 });
   const group = await page.evaluate(
-    (ids) => window.__defaultEditor!.editor.groups.group(ids as never),
+    (ids) => window.__defaultEditor.editor.groups.group(ids as never),
     [a, c],
   );
   await expect(row(page, 'layer', 'layer-main')).toBeVisible();
@@ -32,9 +32,9 @@ test('tree shows layers, groups and elements and syncs selection both ways', asy
   await expect(row(page, 'element', a)).toBeVisible();
 
   await row(page, 'element', b).click();
-  expect(await page.evaluate(() => window.__defaultEditor!.editor.selection.get())).toEqual([b]);
+  expect(await page.evaluate(() => window.__defaultEditor.editor.selection.get())).toEqual([b]);
   await row(page, 'element', a).click({ modifiers: ['ControlOrMeta'] });
-  expect(await page.evaluate(() => window.__defaultEditor!.editor.selection.get())).toEqual([b, a]);
+  expect(await page.evaluate(() => window.__defaultEditor.editor.selection.get())).toEqual([b, a]);
   await select(page, [c]);
   await expect(row(page, 'element', c)).toHaveAttribute('aria-selected', 'true');
   await expect(row(page, 'element', b)).toHaveAttribute('aria-selected', 'false');
@@ -54,7 +54,7 @@ test('rename, visibility and lock toggles', async ({ page }) => {
   await page.keyboard.press('Enter');
   expect(
     await page.evaluate(
-      () => window.__defaultEditor!.editor.layers.get('layer-main' as never)?.name,
+      () => window.__defaultEditor.editor.layers.get('layer-main' as never)?.name,
     ),
   ).toBe('Map');
 
@@ -65,7 +65,7 @@ test('rename, visibility and lock toggles', async ({ page }) => {
   await panel(page).getByTestId('layer-lock-layer-main').click();
   expect(
     await page.evaluate(
-      () => window.__defaultEditor!.editor.layers.get('layer-main' as never)?.locked,
+      () => window.__defaultEditor.editor.layers.get('layer-main' as never)?.locked,
     ),
   ).toBe(true);
 });
@@ -73,12 +73,12 @@ test('rename, visibility and lock toggles', async ({ page }) => {
 test('deleting a layer removes its nested layers and elements after asking', async ({ page }) => {
   await expect(panel(page).getByTestId('layer-delete-layer-main')).toHaveCount(0);
   const [outer, inner] = await page.evaluate(() => {
-    const { layers } = window.__defaultEditor!.editor;
+    const { layers } = window.__defaultEditor.editor;
     const outer = layers.create({ name: 'Outer' });
     return [outer, layers.create({ name: 'Inner', parentId: outer })];
   });
   await page.evaluate((layerId) => {
-    window.__defaultEditor!.editor.layers.setActive(layerId as never);
+    window.__defaultEditor.editor.layers.setActive(layerId as never);
   }, inner);
   const id = await createElement(page, { type: 'core.rectangle', x: 100, y: 100, w: 80, h: 60 });
   expect((await elementOf(page, id))?.layerId).toBe(inner);
@@ -92,12 +92,10 @@ test('deleting a layer removes its nested layers and elements after asking', asy
   await expect(row(page, 'layer', outer)).toHaveCount(0);
   expect(await elementOf(page, id)).toBeUndefined();
   expect(
-    await page.evaluate(() =>
-      window.__defaultEditor!.editor.layers.list().map((layer) => layer.id),
-    ),
+    await page.evaluate(() => window.__defaultEditor.editor.layers.list().map((layer) => layer.id)),
   ).toEqual(['layer-main']);
 
-  await page.evaluate(() => window.__defaultEditor!.editor.history.undo());
+  await page.evaluate(() => window.__defaultEditor.editor.history.undo());
   await expect(row(page, 'layer', inner)).toBeVisible();
   expect((await elementOf(page, id))?.layerId).toBe(inner);
 });
@@ -119,13 +117,10 @@ test('a layer row opens a layer menu that deletes the layer', async ({ page }) =
   await page.keyboard.press('Escape');
 
   const extra = await page.evaluate(() =>
-    window.__defaultEditor!.editor.layers.create({ name: 'Extra' }),
+    window.__defaultEditor.editor.layers.create({ name: 'Extra' }),
   );
   const layer = (layerId: string) =>
-    page.evaluate(
-      (current) => window.__defaultEditor!.editor.layers.get(current as never),
-      layerId,
-    );
+    page.evaluate((current) => window.__defaultEditor.editor.layers.get(current as never), layerId);
   const menuItem = async (layerId: string, name: string) => {
     await row(page, 'layer', layerId).click({ button: 'right' });
     await menu.getByTestId(`menu-item-core.layer.${name}`).click();
@@ -151,22 +146,22 @@ test('a layer row opens a layer menu that deletes the layer', async ({ page }) =
 test('layer menu cuts, copies, pastes and duplicates whole layers', async ({ page }) => {
   const menu = editorA(page).getByTestId('context-menu');
   const map = await page.evaluate(() =>
-    window.__defaultEditor!.editor.layers.create({ name: 'Map' }),
+    window.__defaultEditor.editor.layers.create({ name: 'Map' }),
   );
   await page.evaluate((layerId) => {
-    window.__defaultEditor!.editor.layers.setActive(layerId as never);
+    window.__defaultEditor.editor.layers.setActive(layerId as never);
   }, map);
   await createElement(page, { type: 'core.rectangle', x: 100, y: 100, w: 80, h: 60 });
   const names = () =>
     page.evaluate(() =>
-      window
-        .__defaultEditor!.editor.layers.list()
+      window.__defaultEditor.editor.layers
+        .list()
         .map((layer) => layer.name)
         .sort(),
     );
   const count = () =>
     page.evaluate(
-      () => window.__defaultEditor!.editor.elements.query({ includeHidden: true }).length,
+      () => window.__defaultEditor.editor.elements.query({ includeHidden: true }).length,
     );
   const menuItem = async (layerId: string, name: string) => {
     await row(page, 'layer', layerId).click({ button: 'right' });
@@ -191,17 +186,14 @@ test('layer menu cuts, copies, pastes and duplicates whole layers', async ({ pag
 test('layer menu shortcuts work on a focused layer row', async ({ page }) => {
   const menu = editorA(page).getByTestId('context-menu');
   const map = await page.evaluate(() =>
-    window.__defaultEditor!.editor.layers.create({ name: 'Map' }),
+    window.__defaultEditor.editor.layers.create({ name: 'Map' }),
   );
   const layer = (layerId: string) =>
-    page.evaluate(
-      (current) => window.__defaultEditor!.editor.layers.get(current as never),
-      layerId,
-    );
+    page.evaluate((current) => window.__defaultEditor.editor.layers.get(current as never), layerId);
   const names = () =>
     page.evaluate(() =>
-      window
-        .__defaultEditor!.editor.layers.list()
+      window.__defaultEditor.editor.layers
+        .list()
         .map((entry) => entry.name)
         .sort(),
     );
@@ -236,18 +228,16 @@ test('drag and drop reorders elements and moves them between layers', async ({ p
   const top = await createElement(page, { type: 'core.ellipse', x: 150, y: 120, w: 80, h: 60 });
   const order = () =>
     page.evaluate(() =>
-      window.__defaultEditor!.editor.elements.inRenderOrder().map((element) => element.id),
+      window.__defaultEditor.editor.elements.inRenderOrder().map((element) => element.id),
     );
   expect(await order()).toEqual([bottom, top]);
-  const target = await row(page, 'element', top).boundingBox();
   await row(page, 'element', bottom).dragTo(row(page, 'element', top), {
     targetPosition: { x: 40, y: 3 },
   });
-  void target;
   expect(await order()).toEqual([top, bottom]);
 
   await panel(page).getByTestId('layers-add').click();
-  const added = await page.evaluate(() => window.__defaultEditor!.editor.layers.active());
+  const added = await page.evaluate(() => window.__defaultEditor.editor.layers.active());
   await row(page, 'element', top).dragTo(row(page, 'layer', added));
   expect((await elementOf(page, top))?.layerId).toBe(added);
 });
@@ -259,8 +249,8 @@ test('the drop indicator stays on across row gaps and row contents', async ({ pa
   const top = await createElement(page, { ...box, x: 300 });
   const transfer = await page.evaluateHandle(() => new DataTransfer());
   await row(page, 'element', dragged).dispatchEvent('dragstart', { dataTransfer: transfer });
-  const topBox = (await row(page, 'element', top).boundingBox())!;
-  const middleBox = (await row(page, 'element', middle).boundingBox())!;
+  const topBox = await boxOf(row(page, 'element', top));
+  const middleBox = await boxOf(row(page, 'element', middle));
   const dragOver = (y: number, target: ReturnType<typeof row>) =>
     target.dispatchEvent('dragover', {
       dataTransfer: transfer,
@@ -295,7 +285,7 @@ test('dropping elements next to an element of another layer moves them there', a
   const first = await createElement(page, { ...box, x: 100 });
   const second = await createElement(page, { ...box, x: 200 });
   const other = await page.evaluate(() => {
-    const editor = window.__defaultEditor!.editor;
+    const editor = window.__defaultEditor.editor;
     return editor.layers.create({ name: 'Other' });
   });
   const anchor = await createElement(page, { ...box, x: 300, layerId: other });
@@ -305,8 +295,8 @@ test('dropping elements next to an element of another layer moves them there', a
   });
   const order = await page.evaluate(
     (layerId) =>
-      window
-        .__defaultEditor!.editor.elements.inRenderOrder({ layerId: layerId as never })
+      window.__defaultEditor.editor.elements
+        .inRenderOrder({ layerId: layerId as never })
         .map((element) => element.id),
     other,
   );
@@ -315,14 +305,14 @@ test('dropping elements next to an element of another layer moves them there', a
 
 test('dropping a nested layer below the rows moves it to the root', async ({ page }) => {
   const nested = await page.evaluate(() =>
-    window.__defaultEditor!.editor.layers.create({
+    window.__defaultEditor.editor.layers.create({
       name: 'Nested',
       parentId: 'layer-main' as never,
     }),
   );
   const transfer = await page.evaluateHandle(() => new DataTransfer());
   const tree = panel(page).getByTestId('layers-tree');
-  const treeBox = (await tree.boundingBox())!;
+  const treeBox = await boxOf(tree);
   await row(page, 'layer', nested).dispatchEvent('dragstart', { dataTransfer: transfer });
   const below = {
     dataTransfer: transfer,
@@ -334,8 +324,8 @@ test('dropping a nested layer below the rows moves it to the root', async ({ pag
   await expect(panel(page).locator('.db-drop-end')).toHaveCount(1);
   await tree.dispatchEvent('drop', below);
   const layers = await page.evaluate(() =>
-    window
-      .__defaultEditor!.editor.layers.list()
+    window.__defaultEditor.editor.layers
+      .list()
       .map((layer) => `${layer.id}:${layer.parentId ?? 'root'}`),
   );
   expect(layers).toContain(`${nested}:root`);
@@ -344,11 +334,11 @@ test('dropping a nested layer below the rows moves it to the root', async ({ pag
 
 test('the space above the first row drops above it', async ({ page }) => {
   const other = await page.evaluate(() =>
-    window.__defaultEditor!.editor.layers.create({ name: 'Other' }),
+    window.__defaultEditor.editor.layers.create({ name: 'Other' }),
   );
   const transfer = await page.evaluateHandle(() => new DataTransfer());
   await row(page, 'layer', 'layer-main').dispatchEvent('dragstart', { dataTransfer: transfer });
-  const first = (await row(page, 'layer', other).boundingBox())!;
+  const first = await boxOf(row(page, 'layer', other));
   await panel(page)
     .getByTestId('layers-tree')
     .dispatchEvent('dragover', {
@@ -362,7 +352,7 @@ test('the space above the first row drops above it', async ({ page }) => {
 
 test('expanded layers stay pinned while their contents scroll past', async ({ page }) => {
   await page.evaluate(() => {
-    window.__defaultEditor!.editor.elements.createMany(
+    window.__defaultEditor.editor.elements.createMany(
       Array.from({ length: 60 }, (_, index) => ({
         type: 'core.rectangle',
         x: index * 30,
@@ -381,15 +371,15 @@ test('expanded layers stay pinned while their contents scroll past', async ({ pa
     });
   const pinned = panel(page).getByTestId('layer-pinned-layer-main');
   await expect(pinned).toBeVisible();
-  const treeBox = (await panel(page).getByTestId('layers-tree').boundingBox())!;
-  expect(Math.abs((await pinned.boundingBox())!.y - treeBox.y)).toBeLessThan(2);
+  const treeBox = await boxOf(panel(page).getByTestId('layers-tree'));
+  expect(Math.abs((await boxOf(pinned)).y - treeBox.y)).toBeLessThan(2);
   await pinned.click();
   await expect(pinned).toHaveCount(0);
 });
 
 test('search filters rows and large documents stay virtualized', async ({ page }) => {
   await page.evaluate(() => {
-    const editor = window.__defaultEditor!.editor;
+    const editor = window.__defaultEditor.editor;
     editor.elements.createMany(
       Array.from({ length: 10_000 }, (_, index) => ({
         type: 'core.rectangle',
@@ -422,13 +412,13 @@ test('search filters rows and large documents stay virtualized', async ({ page }
 test('hide and lock are disabled where the permission is missing', async ({ page }) => {
   const id = await createElement(page, { type: 'core.rectangle', x: 100, y: 100, w: 80, h: 60 });
   await page.evaluate(() =>
-    window.__defaultEditor!.editor.permissions.setResolver((target, computed) =>
+    window.__defaultEditor.editor.permissions.setResolver((target, computed) =>
       target.kind === 'layer' ? computed.without('core.lock') : computed,
     ),
   );
   await expect(panel(page).getByTestId('layer-visibility-layer-main')).toBeDisabled();
   await expect(panel(page).getByTestId('layer-lock-layer-main')).toBeDisabled();
   await expect(panel(page).getByTestId(`layer-lock-${id}`)).toBeEnabled();
-  await page.evaluate(() => window.__defaultEditor!.editor.permissions.setResolver(undefined));
+  await page.evaluate(() => window.__defaultEditor.editor.permissions.setResolver(undefined));
   await expect(panel(page).getByTestId('layer-lock-layer-main')).toBeEnabled();
 });

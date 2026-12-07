@@ -73,6 +73,7 @@ export function Choice<Value extends string | number>(input: {
     readonly onChange: (value: Value) => void;
     readonly testId?: string;
     readonly disabled?: boolean | undefined;
+    readonly segmented?: boolean;
 }): ReactNode;
 
 // @public (undocumented)
@@ -368,6 +369,7 @@ export const en: {
     readonly 'properties.strokeWidth': 'Stroke width';
     readonly 'properties.strokeStyle': 'Stroke style';
     readonly 'properties.sloppiness': 'Sloppiness';
+    readonly 'properties.pressure': 'Pressure';
     readonly 'properties.arrowType': 'Arrow type';
     readonly 'properties.polygon': 'Polygon';
     readonly 'properties.cornerRadius': 'Edges';
@@ -403,6 +405,8 @@ export const en: {
     readonly 'value.architect': 'Architect';
     readonly 'value.artist': 'Artist';
     readonly 'value.cartoonist': 'Cartoonist';
+    readonly 'value.constant': 'Constant width';
+    readonly 'value.variable': 'Pressure-sensitive';
     readonly 'value.sharp': 'Sharp';
     readonly 'value.curved': 'Curved';
     readonly 'value.elbow': 'Elbow';
@@ -555,13 +559,14 @@ export const en: {
     readonly 'link.invalid': 'This link cannot be used here.';
     readonly 'contextMenu.label': 'Context menu';
     readonly 'export.title': 'Export image';
-    readonly 'export.format': 'Format';
+    readonly 'export.fileName': 'File name';
+    readonly 'export.copy': 'Copy to clipboard';
     readonly 'export.selectionOnly': 'Only selected';
     readonly 'export.background': 'Background';
+    readonly 'export.darkMode': 'Dark mode';
     readonly 'export.grid': 'Include grid';
     readonly 'export.scale': 'Scale';
     readonly 'export.padding': 'Padding';
-    readonly 'export.download': 'Download';
     readonly 'export.warnings': '{count, plural, one {# warning} other {# warnings}}';
     readonly 'command.core.cancel': 'Cancel';
     readonly 'command.core.delete': 'Delete';
@@ -650,10 +655,8 @@ export interface FontPickerProps {
     readonly value: FontId | undefined;
 }
 
-// Warning: (ae-forgotten-export) The symbol "Translate$1" needs to be exported by the entry point index.d.mts
-//
 // @public
-export function fontRoleLabel(editor: AnyEditor, t: Translate$1, id: FontId): string;
+export function fontRoleLabel(editor: AnyEditor, t: Translate, id: FontId): string;
 
 // @public
 export function formatShortcut(shortcut: string | undefined): string | undefined;
@@ -776,10 +779,7 @@ export interface LayerTreeSource {
     group(id: GroupId): GroupRecord | undefined;
     groupsOf(elementId: ElementId): readonly GroupId[];
     // (undocumented)
-    readonly layers: readonly {
-        readonly layer: LayerRecord;
-        readonly children: readonly LayerTreeSourceNode[];
-    }[];
+    readonly layers: readonly LayerTreeSourceNode[];
 }
 
 // @public (undocumented)
@@ -792,9 +792,6 @@ export interface LayerTreeSourceNode {
 
 // @public
 export const LINK_COMMAND = "ui.link.edit";
-
-// @public @deprecated (undocumented)
-export const LinkDialog: typeof LinkEditor;
 
 // @public
 export function LinkEditor(): ReactNode;
@@ -923,7 +920,7 @@ export const QUICK_FONTS: readonly {
 // @public (undocumented)
 export type ResolvedTheme = 'light' | 'dark';
 
-// @public (undocumented)
+// @public
 export function ScrollToContent(): ReactNode;
 
 // @public (undocumented)

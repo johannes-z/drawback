@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { createEditor, type HistoryConflictEvent } from '../src/index.js';
+import { createChangeSet, createEditor, type HistoryConflictEvent } from '../src/index.js';
 import { Pointer, ManualScheduler, idGenerator, setupEditor } from './helpers.js';
 
 describe('history', () => {
@@ -8,13 +8,9 @@ describe('history', () => {
     const id = editor.elements.create({ type: 'core.rectangle', x: 0, y: 0, w: 10, h: 10 });
     editor.elements.update(id, { x: 5 });
     editor.sync.applyChanges(
-      {
-        format: 'drawback/changes',
-        formatVersion: 1,
-        id: 'remote-1',
-        origin: { kind: 'remote' },
-        ops: [{ op: 'patch', kind: 'element', id, set: { y: 7 } }],
-      },
+      createChangeSet('remote-1', { kind: 'remote' }, [
+        { op: 'patch', kind: 'element', id, set: { y: 7 } },
+      ]),
       { origin: { kind: 'remote' } },
     );
 
@@ -33,13 +29,9 @@ describe('history', () => {
     const id = editor.elements.create({ type: 'core.rectangle', x: 0, y: 0, w: 10, h: 10 });
     editor.elements.update(id, { x: 5, w: 20 });
     editor.sync.applyChanges(
-      {
-        format: 'drawback/changes',
-        formatVersion: 1,
-        id: 'remote-x',
-        origin: { kind: 'remote' },
-        ops: [{ op: 'patch', kind: 'element', id, set: { x: 99 } }],
-      },
+      createChangeSet('remote-x', { kind: 'remote' }, [
+        { op: 'patch', kind: 'element', id, set: { x: 99 } },
+      ]),
       { origin: { kind: 'remote' } },
     );
     const conflicts: HistoryConflictEvent[] = [];

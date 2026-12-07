@@ -2,7 +2,23 @@ import { shapeBounds, type ElementStyle, type Point, type Shape } from '@drawbac
 import rough from 'roughjs';
 import type { OpSet, Options } from 'roughjs/bin/core';
 
-export type RoughFill = 'solid' | 'hachure' | 'cross-hatch';
+const ROUGH_FILLS = ['solid', 'hachure', 'cross-hatch'] as const;
+
+export type RoughFill = (typeof ROUGH_FILLS)[number];
+
+export function isRoughFill(value: string): value is RoughFill {
+  return (ROUGH_FILLS as readonly string[]).includes(value);
+}
+
+/** Line width of hachure strokes. */
+export function hatchWeight(style: ElementStyle): number {
+  return style.fillWeight > 0 ? style.fillWeight : Math.max(0.5, style.strokeWidth / 2);
+}
+
+/** Distance between hachure lines. */
+export function hatchGap(style: ElementStyle): number {
+  return style.hachureGap > 0 ? style.hachureGap : Math.max(4, style.strokeWidth * 4);
+}
 
 export interface RoughPaths {
   readonly fill: Path2D | undefined;
@@ -66,9 +82,8 @@ function options(
       : {
           fill: '#000',
           fillStyle: fill,
-          fillWeight:
-            style.fillWeight > 0 ? style.fillWeight : Math.max(0.5, style.strokeWidth / 2),
-          hachureGap: style.hachureGap > 0 ? style.hachureGap : Math.max(4, style.strokeWidth * 4),
+          fillWeight: hatchWeight(style),
+          hachureGap: hatchGap(style),
           hachureAngle: style.hachureAngle,
         }),
   };
@@ -103,8 +118,6 @@ function svgPath(shape: Extract<Shape, { kind: 'path' }>): string {
         case 'close':
           return 'Z';
       }
-
-      return '';
     })
     .join(' ');
 }
@@ -193,12 +206,12 @@ export function stretchRoughPaths(from: Shape, shape: Shape): void {
 
   const matrix = { a: x, d: y, e: after.minX - before.minX * x, f: after.minY - before.minY * y };
   const stretch = (path: Path2D | undefined): Path2D | undefined => {
-    const stretched = path === undefined ? undefined : new Path2D();
-
-    if (path !== undefined) {
-      stretched?.addPath(path, matrix);
+    if (path === undefined) {
+      return undefined;
     }
 
+    const stretched = new Path2D();
+    stretched.addPath(path, matrix);
     return stretched;
   };
   const { fill, sketch, stroke } = entry.paths.value;
