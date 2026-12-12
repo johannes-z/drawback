@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796674206217,
+  "lastUpdate": 1797109970817,
   "repoUrl": "https://github.com/johannes-z/drawback",
   "entries": {
     "Bundle size": [
@@ -170,6 +170,55 @@ window.BENCHMARK_DATA = {
           "url": "https://github.com/johannes-z/drawback/commit/8deb0abaae7829ef21838e7c35bb40787f0480bf"
         },
         "date": 1796674205496,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "@drawback/core",
+            "value": 137.44,
+            "unit": "kB brotli"
+          },
+          {
+            "name": "@drawback/canvas",
+            "value": 46.77,
+            "unit": "kB brotli"
+          },
+          {
+            "name": "@drawback/ui",
+            "value": 51.27,
+            "unit": "kB brotli"
+          },
+          {
+            "name": "@drawback/react",
+            "value": 3.46,
+            "unit": "kB brotli"
+          },
+          {
+            "name": "@drawback/fonts",
+            "value": 1.76,
+            "unit": "kB brotli"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "johannes.zwirchmayr@gmail.com",
+            "name": "johannes",
+            "username": "johannes-z"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "e11b2fd14e346fa2bb755e0fc748d4679f6f059c",
+          "message": "Merge pull request #29 from johannes-z/dev\n\nfix: update bench script to include conditions for source",
+          "timestamp": "2026-12-12T22:12:33+01:00",
+          "tree_id": "10e1e11b122b39a9b264f93a9dfa439b015358b4",
+          "url": "https://github.com/johannes-z/drawback/commit/e11b2fd14e346fa2bb755e0fc748d4679f6f059c"
+        },
+        "date": 1797109970466,
         "tool": "customSmallerIsBetter",
         "benches": [
           {
