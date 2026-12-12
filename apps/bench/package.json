@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "bench": "bun src/run.ts",
+    "bench": "bun --conditions=source src/run.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
