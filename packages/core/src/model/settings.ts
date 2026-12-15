@@ -5,6 +5,9 @@ import type { JsonObject } from './types.js';
 
 export const SETTINGS_ID = 'document';
 
+/** Where the grid is drawn: under the content, or over it (below the editor's own UI). */
+export type GridPlacement = 'background' | 'overlay';
+
 /** Document grid: logical geometry plus how it is drawn. */
 export interface GridConfig {
   readonly type: GridType;
@@ -22,6 +25,8 @@ export interface GridConfig {
   readonly majorEvery?: number;
   /** Major line color (defaults to `color`); minor lines use `color` at reduced opacity. */
   readonly majorColor?: string;
+  /** Defaults to `'background'`. */
+  readonly placement?: GridPlacement;
 }
 
 export const DEFAULT_GRID: GridConfig = Object.freeze({
@@ -64,6 +69,7 @@ export function validateGrid(value: unknown, context: string): GridConfig {
         'lineWidth',
         'majorEvery',
         'majorColor',
+        'placement',
       ].includes(key) &&
       !isNamespacedStyleKey(key)
     ) {
@@ -122,6 +128,14 @@ export function validateGrid(value: unknown, context: string): GridConfig {
 
   if (grid.majorColor !== undefined && !isColor(grid.majorColor)) {
     fail('majorColor');
+  }
+
+  if (
+    grid.placement !== undefined &&
+    grid.placement !== 'background' &&
+    grid.placement !== 'overlay'
+  ) {
+    fail('placement');
   }
 
   return grid as unknown as GridConfig;

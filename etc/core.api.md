@@ -2915,6 +2915,7 @@ export interface GridConfig {
         readonly x: number;
         readonly y: number;
     };
+    readonly placement?: GridPlacement;
     readonly rotation: number;
     readonly size: number;
     // (undocumented)
@@ -2935,6 +2936,9 @@ export interface GridGeometry {
 
 // @public (undocumented)
 export type GridPatch = { readonly [Key in keyof GridConfig]?: GridConfig[Key] | undefined; };
+
+// @public
+export type GridPlacement = 'background' | 'overlay';
 
 // @public (undocumented)
 export type GridSnapMode = 'center' | 'intersection' | 'nearest';

@@ -616,6 +616,17 @@ test('canvas settings in the main menu change grid and background', async ({ pag
   expect(await page.evaluate(() => window.__defaultEditor.editor.grid.get().type)).toBe('hex-flat');
   await dialog.getByTestId('grid-size').fill('32');
   expect(await page.evaluate(() => window.__defaultEditor.editor.grid.get().size)).toBe(32);
+  const placement = dialog.getByTestId('grid-placement');
+  await expect(placement.locator('[data-value="background"]')).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  await placement.locator('[data-value="overlay"]').click();
+  expect(await page.evaluate(() => window.__defaultEditor.editor.grid.get().placement)).toBe(
+    'overlay',
+  );
+  await dialog.getByTestId('grid-opacity').fill('40');
+  expect(await page.evaluate(() => window.__defaultEditor.editor.grid.get().opacity)).toBe(0.4);
   await dialog.getByTestId('canvas-background').locator('[data-value="#fffce8"]').click();
   expect(await page.evaluate(() => window.__defaultEditor.editor.document.background())).toBe(
     '#fffce8',

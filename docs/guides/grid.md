@@ -18,6 +18,7 @@ editor.events.on('grid.change', ({ config, previous }) => {});
 | `rotation`                                 | Radians, any type                                                                                                                                          |
 | `visible`, `color`, `opacity`, `lineWidth` | Drawing; `lineWidth` is in screen pixels (0.5–8)                                                                                                           |
 | `majorEvery`, `majorColor`                 | Square/dot: every N cells drawn as a major line; hex: outlines of super-hexes of radius N−1 (N = 2: a hex and its 6 neighbors) (1–100; 1 = no major lines) |
+| `placement`                                | `'background'` (default) draws the grid under the elements; `'overlay'` draws it over them, still under the editor's controls and selection                |
 
 Commands: `core.grid.toggle` (`Mod+'`; creates a square grid when there is none), `core.grid.setType` (`{ type }`).
 
@@ -38,4 +39,4 @@ Also available: `worldToGrid`/`gridToWorld` (fractional coordinates), `cellBound
 
 ## Rendering
 
-The canvas draws the grid under elements in world space. Lines keep their screen width at any zoom. The default square grid is faint, with a solid major line every 5 cells; minor lines are dashed so the major lines read as the grid, and the dashes stay put while panning. Below 8 screen pixels per cell only major lines are drawn (square/dot with `majorEvery`); below that, or past 20,000 cells, the grid is skipped for the frame. `mountCanvas(editor, el, { grid: false })` turns grid drawing off for one view, and `drawGrid` is exported for custom views.
+The canvas draws the grid in world space, under the elements or, with `placement: 'overlay'`, over them (exports with `grid: true` follow the same placement). Lines keep their screen width at any zoom. The default square grid is faint, with a solid major line every 5 cells; minor lines are dashed so the major lines read as the grid, and the dashes stay put while panning. Below 8 screen pixels per cell only major lines are drawn (square/dot with `majorEvery`); below that, or past 20,000 cells, the grid is skipped for the frame. `mountCanvas(editor, el, { grid: false })` turns grid drawing off for one view, and `drawGrid` is exported for custom views.

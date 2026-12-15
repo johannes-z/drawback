@@ -438,7 +438,7 @@ async function exportPng(
     context.scale(prepared.scale, prepared.scale);
     context.translate(-prepared.bounds.minX, -prepared.bounds.minY);
 
-    if (options.grid === true && editor.grid.get().type !== 'none') {
+    if (exportsGrid(editor, options, 'background')) {
       drawGrid(context, editor.grid.get(), prepared.bounds, prepared.scale);
     }
 
@@ -477,6 +477,10 @@ async function exportPng(
       });
     }
 
+    if (exportsGrid(editor, options, 'overlay')) {
+      drawGrid(context, editor.grid.get(), prepared.bounds, prepared.scale);
+    }
+
     if (options.theme === 'dark') {
       darken(context, prepared.width, prepared.height);
     }
@@ -492,6 +496,18 @@ async function exportPng(
   } finally {
     cache.dispose();
   }
+}
+
+/** Whether an export asked for the grid and draws it at `placement`. */
+function exportsGrid(
+  editor: AnyEditor,
+  options: { readonly grid?: boolean },
+  placement: 'background' | 'overlay',
+): boolean {
+  const grid = editor.grid.get();
+  return (
+    options.grid === true && grid.type !== 'none' && (grid.placement ?? 'background') === placement
+  );
 }
 
 async function blobDataUrl(
@@ -652,10 +668,14 @@ async function exportSvgImage(
   const { bounds } = prepared;
 
   withRecordingPaths((native) => {
-    if (options.grid === true && editor.grid.get().type !== 'none') {
+    const grid = (): void => {
       context.raw('<g data-grid="">');
       drawGrid(canvasContext, editor.grid.get(), bounds, prepared.scale);
       context.raw('</g>');
+    };
+
+    if (exportsGrid(editor, options, 'background')) {
+      grid();
     }
 
     const renderContext = renderContextFor(editor, prepared, assets, true, options.theme);
@@ -762,6 +782,10 @@ async function exportSvgImage(
 
     if (layerId !== undefined) {
       context.raw('</g>');
+    }
+
+    if (exportsGrid(editor, options, 'overlay')) {
+      grid();
     }
   });
 

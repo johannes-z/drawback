@@ -2,6 +2,7 @@ import { useBackground, useEditor, useGrid, usePermission } from '@drawback/reac
 import type { ReactNode } from 'react';
 import { ColorField } from '../../components/color-picker/color-picker.js';
 import { Choice, Section } from '../../components/primitives.js';
+import { OpacitySlider, toOpacity } from '../../components/opacity-slider.js';
 import { useUi } from '../../stores/ui-context.js';
 
 const BACKGROUNDS = ['#ffffff', '#f8f9fa', '#f5faff', '#fffce8', '#fdf8f6', '#121212'];
@@ -12,6 +13,10 @@ const GRID_TYPES = [
   { value: 'dot', icon: 'gridDot' },
   { value: 'hex-pointy', icon: 'gridHexPointy' },
   { value: 'hex-flat', icon: 'gridHexFlat' },
+] as const;
+const GRID_PLACEMENTS = [
+  { value: 'background', icon: 'gridBelow' },
+  { value: 'overlay', icon: 'gridAbove' },
 ] as const;
 
 /** Shared canvas background and grid settings (grid visibility and snapping are view toggles). */
@@ -69,6 +74,22 @@ export function CanvasPropertiesPanel(): ReactNode {
       </div>
       {type !== 'none' && (
         <>
+          <div className="db-menu-row">
+            <span>{t('grid.placement')}</span>
+            <Choice
+              label={t('grid.placement')}
+              value={grid.config.placement ?? 'background'}
+              disabled={!canGrid}
+              options={GRID_PLACEMENTS.map(({ value, icon }) => ({
+                value,
+                icon,
+                label: t(`grid.placement.${value}`),
+              }))}
+              onChange={(placement) => editor.grid.set({ placement })}
+              testId="grid-placement"
+              segmented
+            />
+          </div>
           <label className="db-field">
             <span>{t('grid.size')}</span>
             <input
@@ -103,6 +124,19 @@ export function CanvasPropertiesPanel(): ReactNode {
               }}
             />
           </label>
+          <Section title={t('grid.opacity')}>
+            <OpacitySlider
+              label={t('grid.opacity')}
+              testId="grid-opacity"
+              value={Math.round(grid.config.opacity * 100)}
+              onChange={(percent) =>
+                editor.grid.set(
+                  { opacity: toOpacity(percent) },
+                  { label: 'Change grid opacity', mergeKey: 'ui.grid.opacity' },
+                )
+              }
+            />
+          </Section>
           <Section title={t('grid.color')}>
             <ColorField
               label={t('grid.color')}

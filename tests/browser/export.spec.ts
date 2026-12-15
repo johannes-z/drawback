@@ -166,6 +166,35 @@ test('PNG export of the selection only and with the grid', async ({ page }) => {
   expect(gridded.pixels.cell?.slice(0, 3)).toEqual([255, 255, 255]);
 });
 
+test('an overlay grid is exported over the elements, a background one under them', async ({
+  page,
+}) => {
+  for (const placement of ['background', 'overlay'] as const) {
+    await page.evaluate(
+      (value) =>
+        window.__canvasPlayground?.editorA.grid.set({
+          type: 'square',
+          size: 20,
+          majorEvery: 2,
+          color: '#00ff00',
+          lineWidth: 2,
+          placement: value,
+        }),
+      placement,
+    );
+    // Inside the red rectangle: a solid major line and the middle of a cell.
+    const { pixels } = await exportPng(
+      page,
+      { bounds: { minX: 0, minY: 0, maxX: 60, maxY: 60 }, grid: true },
+      { line: [40, 30], cell: [10, 10] },
+    );
+    const [red = 0, green = 0] = pixels.line ?? [];
+    expect(placement === 'overlay' ? green : red).toBeGreaterThan(150);
+    expect(placement === 'overlay' ? red : green).toBeLessThan(100);
+    expect(pixels.cell?.slice(0, 3)).toEqual([255, 0, 0]);
+  }
+});
+
 test('SVG export emits vector elements that render like the PNG', async ({ page }) => {
   const result = await page.evaluate(async () => {
     const view = window.__canvasPlayground?.viewA;

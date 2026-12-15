@@ -1,6 +1,6 @@
 import { useActiveTool, useCommand, useEditor, useToolLocked, useTools } from '@drawback/react';
 import type { ToolInfo } from '@drawback/core';
-import { Fragment, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useUi } from '../../stores/ui-context.js';
 import { byOrder } from '../../lib/registry.js';
 import { toolLabel } from '../../lib/tool-label.js';
@@ -234,10 +234,28 @@ export function ToolLockButton(): ReactNode {
 export interface ToolbarProps {
   readonly start?: ReactNode;
   readonly end?: ReactNode;
+  /** Widest the regular toolbar may be; past it, its last tools move into the "more tools" menu. */
+  readonly maxWidth?: number;
+  /** How much wider than `maxWidth` the toolbar still is with its fewest tools; 0 once it fits. */
+  readonly onShortfall?: (shortfall: number) => void;
 }
 
+const outerWidth = (element: Element | null, gap: number): number => {
+  if (element === null) {
+    return 0;
+  }
+
+  const style = getComputedStyle(element);
+  return (
+    element.getBoundingClientRect().width +
+    Number.parseFloat(style.marginLeft) +
+    Number.parseFloat(style.marginRight) +
+    gap
+  );
+};
+
 /** Tools in fixed group order plus custom items by `order`; arrow keys move between them. */
-export function Toolbar({ start, end }: ToolbarProps): ReactNode {
+export function Toolbar({ start, end, maxWidth, onShortfall }: ToolbarProps): ReactNode {
   const tools = useTools();
   const { t, registry, isHidden, compact } = useUi();
   const available = tools.filter((tool) => tool.available && !isHidden(`tool:${tool.id}`));
@@ -248,7 +266,43 @@ export function Toolbar({ start, end }: ToolbarProps): ReactNode {
       tool,
     })),
   );
-  const split = splitToolbar(ordered, compact);
+  const [collapse, setCollapse] = useState(0);
+  const fitting = !compact && maxWidth !== undefined;
+  const split = splitToolbar(ordered, compact, fitting ? collapse : 0);
+  const items = useRef<HTMLDivElement>(null);
+
+  // Measured before paint, one tool at a time, so the row never shows wrapped or cut off.
+  useLayoutEffect(() => {
+    const row = items.current;
+    const island = row?.parentElement;
+
+    if (!fitting || row === null || island === null || island === undefined) {
+      return;
+    }
+
+    const width = island.getBoundingClientRect().width;
+
+    if (width > maxWidth) {
+      if (split.collapsible > 0) {
+        setCollapse(collapse + 1);
+      } else {
+        onShortfall?.(Math.ceil(width - maxWidth));
+      }
+
+      return;
+    }
+
+    onShortfall?.(0);
+    const gap = Number.parseFloat(getComputedStyle(row).columnGap) || 0;
+    // A tool coming back may bring a group separator with it.
+    const step =
+      outerWidth(row.querySelector('.db-tool'), gap) +
+      outerWidth(row.querySelector('.db-separator'), gap);
+
+    if (collapse > 0 && width + step <= maxWidth) {
+      setCollapse(collapse - 1);
+    }
+  });
   const overflow = split.overflow.map((entry) => entry.tool);
   const entries = byOrder([
     ...split.slots.map((slot, index) => {
@@ -292,6 +346,7 @@ export function Toolbar({ start, end }: ToolbarProps): ReactNode {
       testId="toolbar"
     >
       <div
+        ref={items}
         className="db-toolbar-items"
         onKeyDown={(event) => handleRovingKeys(event, 'horizontal')}
       >

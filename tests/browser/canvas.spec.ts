@@ -257,6 +257,32 @@ test('draws filled shapes at their world position after pan and zoom', async ({ 
   expect(await probeWorld(page, -20, 0)).toEqual([255, 255, 255]);
 });
 
+test('draws an overlay grid over the elements and a background grid under them', async ({
+  page,
+}) => {
+  await loadProbeScene(page, {});
+
+  for (const placement of ['background', 'overlay'] as const) {
+    await page.evaluate(
+      (value) =>
+        window.__canvasPlayground?.editorA.grid.set({
+          type: 'square',
+          size: 20,
+          majorEvery: 2,
+          color: '#00ff00',
+          lineWidth: 3,
+          placement: value,
+        }),
+      placement,
+    );
+    // A solid major line through the red square, away from the horizontal one at y = 0.
+    const [red, green] = await probeWorld(page, -80, 10);
+    expect(placement === 'overlay' ? green : red).toBeGreaterThan(150);
+    expect(placement === 'overlay' ? red : green).toBeLessThan(100);
+    expect(await probeWorld(page, -70, 10)).toEqual([255, 0, 0]);
+  }
+});
+
 test('applies element rotation and non-rectangular geometry when drawing', async ({ page }) => {
   await loadProbeScene(page, { type: 'core.diamond' });
   expect(await probeWorld(page, -100, 0)).toEqual([255, 0, 0]);

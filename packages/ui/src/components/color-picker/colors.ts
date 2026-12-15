@@ -100,16 +100,16 @@ export function familyOf(
   return undefined;
 }
 
-/** `#rgb`/`#rrggbb` (the `#` optional) as lower-case `#rrggbb`; `undefined` when invalid. */
+/** Hex with 3, 4, 6 or 8 digits (the `#` optional) in lower-case long form; else `undefined`. */
 export function normalizeHex(input: string): string | undefined {
-  const match = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(input.trim());
+  const match = /^#?([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(input.trim());
 
   if (match === null) {
     return undefined;
   }
 
   const digits = (match[1] ?? '').toLowerCase();
-  return `#${digits.length === 3 ? [...digits].map((digit) => digit + digit).join('') : digits}`;
+  return `#${digits.length <= 4 ? [...digits].map((digit) => digit + digit).join('') : digits}`;
 }
 
 /** Whether light text reads better on `color` (hex colors only; others count as light). */

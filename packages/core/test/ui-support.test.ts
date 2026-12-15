@@ -1,10 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 import { object } from 'valibot';
 import {
+  DEFAULT_GRID,
   PermissionDeniedError,
   ValidationError,
   asElementId,
   defineElement,
+  validateGrid,
 } from '../src/index.js';
 import { idGenerator, setupEditor } from './helpers.js';
 
@@ -186,5 +188,25 @@ describe('document background', () => {
     stop();
     editor.document.setBackground('#ffffff');
     expect(editor.document.background()).toBe('#ffffff');
+  });
+});
+
+describe('grid placement', () => {
+  test('defaults to the background, is validated, undoable and synced', () => {
+    const { editor } = setupEditor();
+    const { editor: remote } = setupEditor({ idGenerator: idGenerator('remote') });
+    remote.document.load(editor.document.serialize());
+    editor.document.onChange((changeSet) => remote.sync.applyChanges(changeSet));
+    editor.grid.set({ type: 'square', size: 10 });
+    expect(editor.grid.get().placement).toBeUndefined();
+
+    editor.grid.set({ placement: 'overlay' });
+    expect(editor.grid.get().placement).toBe('overlay');
+    expect(remote.grid.get().placement).toBe('overlay');
+    expect(() => validateGrid({ ...DEFAULT_GRID, placement: 'sideways' }, 'settings.grid')).toThrow(
+      ValidationError,
+    );
+    editor.history.undo();
+    expect(editor.grid.get().placement).toBeUndefined();
   });
 });

@@ -297,12 +297,17 @@
     justify-self: center;
   }
 
+  /* Never wraps: where the row is too narrow, the toolbar moves tools into its "more tools" menu. */
   .db-editor .db-toolbar-items {
     display: flex;
     align-items: center;
     gap: 2px;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     justify-content: center;
+  }
+
+  .db-editor .db-tool {
+    flex: none;
   }
 
   .db-editor .db-separator {
@@ -1745,12 +1750,7 @@
   /* Auto margins center the tools while they fit and fall back to start-aligned scrolling when
      they do not (plain centering would cut off the first tools). */
   .db-editor[data-layout='compact'] .db-overlay .db-toolbar-items {
-    flex-wrap: nowrap;
     margin-inline: auto;
-  }
-
-  .db-editor[data-layout='compact'] .db-overlay .db-tool {
-    flex: none;
   }
 
   .db-editor[data-layout='compact'] .db-dock .db-bottom-left {

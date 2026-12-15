@@ -193,6 +193,23 @@ export function createScenePainter(deps: ScenePainterDependencies): ScenePainter
     return created;
   };
 
+  /** The visible grid, `'background'` or `'overlay'`, or `undefined` when there is none. */
+  const gridPlacement = (): 'background' | 'overlay' | undefined =>
+    deps.gridVisible() ? (editor.grid.get().placement ?? 'background') : undefined;
+
+  const paintGrid = (context: CanvasRenderingContext2D, camera: ViewportState): void => {
+    context.save();
+    toWorld(context, camera);
+
+    try {
+      drawGrid(context, editor.grid.get(), editor.viewport.visibleBounds(), camera.zoom);
+    } catch (error) {
+      reportError(error, 'render:grid');
+    }
+
+    context.restore();
+  };
+
   const paintBackground = (context: CanvasRenderingContext2D, camera: ViewportState): void => {
     const background = deps.background();
 
@@ -201,17 +218,8 @@ export function createScenePainter(deps: ScenePainterDependencies): ScenePainter
       context.fillRect(0, 0, display.width, display.height);
     }
 
-    if (deps.gridVisible()) {
-      context.save();
-      toWorld(context, camera);
-
-      try {
-        drawGrid(context, editor.grid.get(), editor.viewport.visibleBounds(), camera.zoom);
-      } catch (error) {
-        reportError(error, 'render:grid');
-      }
-
-      context.restore();
+    if (gridPlacement() === 'background') {
+      paintGrid(context, camera);
     }
   };
 
@@ -250,6 +258,11 @@ export function createScenePainter(deps: ScenePainterDependencies): ScenePainter
 
     for (let index = 0; index < used; index += 1) {
       bandAt(index).context.restore();
+    }
+
+    // Over every element: on the topmost scene canvas, still under the overlay canvas and the UI.
+    if (gridPlacement() === 'overlay') {
+      paintGrid(bandAt(Math.max(used, 1) - 1).context, camera);
     }
 
     return drawn;
@@ -352,6 +365,11 @@ export function createScenePainter(deps: ScenePainterDependencies): ScenePainter
       if (next < elements.length) {
         settleFrame = window.requestAnimationFrame(slice);
         return;
+      }
+
+      if (gridPlacement() === 'overlay') {
+        context.setTransform(display.pixelRatio, 0, 0, display.pixelRatio, 0, 0);
+        paintGrid(context, camera);
       }
 
       copyFrame(sceneContext, canvas, { scale: 1, x: 0, y: 0 });

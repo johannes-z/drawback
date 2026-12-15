@@ -510,6 +510,10 @@ export const en: {
     readonly 'grid.size': 'Cell size';
     readonly 'grid.color': 'Grid color';
     readonly 'grid.majorEvery': 'Major lines every';
+    readonly 'grid.opacity': 'Grid opacity';
+    readonly 'grid.placement': 'Grid placement';
+    readonly 'grid.placement.background': 'Below content';
+    readonly 'grid.placement.overlay': 'Above content';
     readonly 'grid.visible': 'Show grid';
     readonly 'grid.toggle': 'Toggle grid';
     readonly 'snapping.label': 'Snapping';
@@ -962,6 +966,8 @@ export interface ToolbarItem {
 export interface ToolbarProps {
     // (undocumented)
     readonly end?: ReactNode;
+    readonly maxWidth?: number;
+    readonly onShortfall?: (shortfall: number) => void;
     // (undocumented)
     readonly start?: ReactNode;
 }

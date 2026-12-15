@@ -9,7 +9,15 @@ import {
   usePresentation,
   useSelection,
 } from '@drawback/react';
-import { useCallback, useMemo, useState, type ComponentType, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  type ComponentType,
+  type ReactNode,
+} from 'react';
 import { UiProvider, useUi, type PanelId, type ThemeSetting } from '../stores/ui-context.js';
 import { LinkEditor } from '../features/links/links.js';
 import {
@@ -94,11 +102,12 @@ function Layout({
   fileName,
   onOpenFile,
   onMount,
+  onRegularMinWidth,
 }: Pick<
   DefaultEditorProps,
   'components' | 'slots' | 'canvas' | 'minimapRenderers' | 'fileName' | 'onOpenFile' | 'onMount'
->): ReactNode {
-  const { t, isHidden, isOpen, setOpen, theme, compact } = useUi();
+> & { readonly onRegularMinWidth: (width: number) => void }): ReactNode {
+  const { t, isHidden, isOpen, setOpen, theme, compact, portalContainer: root } = useUi();
   const presentation = usePresentation();
   const mode = useMode();
   const selection = useSelection();
@@ -138,11 +147,69 @@ function Layout({
   const propertiesOpen = isOpen('properties');
   const showProperties = propertiesAvailable && (!compact || propertiesOpen);
   const layersOpen = isOpen('layers') && show('layers') && !zen;
+
+  // Ahead of the canvas, where Escape cancels: like a popover, an open layers panel is dismissed first.
+  useEffect(() => {
+    if (!layersOpen || root === null) {
+      return undefined;
+    }
+
+    const onKey = (event: globalThis.KeyboardEvent): void => {
+      const target = event.target;
+
+      if (
+        event.key !== 'Escape' ||
+        event.defaultPrevented ||
+        event.isComposing ||
+        root.querySelector('.db-dialog') !== null ||
+        (target instanceof HTMLElement &&
+          (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)))
+      ) {
+        return;
+      }
+
+      event.stopPropagation();
+      setOpen('layers', false);
+      root.querySelector<HTMLElement>('.drawback-canvas')?.focus({ preventScroll: true });
+    };
+    root.addEventListener('keydown', onKey, true);
+    return () => root.removeEventListener('keydown', onKey, true);
+  }, [layersOpen, root, setOpen]);
   const contextMenuEnabled = show('contextMenu');
   const linkEditorShown = show('linkEditor');
   const history = !zen && !viewing && show('undoRedo') && <History />;
+  // The toolbar gets what the top row leaves between its sides, so it stays centered without wrapping.
+  const [top, setTop] = useState<HTMLDivElement | null>(null);
+  const [toolbarMax, setToolbarMax] = useState<number>();
+  useLayoutEffect(() => {
+    if (top === null || compact) {
+      return undefined;
+    }
+
+    const sides = [...top.querySelectorAll(':scope > .db-top-left, :scope > .db-top-right')];
+    const measure = (): void => {
+      const gap = Number.parseFloat(getComputedStyle(top).columnGap) || 0;
+      const side = Math.max(0, ...sides.map((element) => element.getBoundingClientRect().width));
+      setToolbarMax(top.clientWidth - 2 * side - 2 * gap);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(top);
+    sides.forEach((element) => observer.observe(element));
+    return () => observer.disconnect();
+  }, [top, compact]);
+  const onShortfall = useCallback(
+    (shortfall: number): void =>
+      onRegularMinWidth(
+        shortfall > 0 && root !== null ? root.getBoundingClientRect().width + shortfall : 0,
+      ),
+    [onRegularMinWidth, root],
+  );
   const toolbar = show('toolbar') && !viewing && (
-    <ToolbarComponent {...{ start: slots.toolbarStart, end: slots.toolbarEnd }} />
+    <ToolbarComponent
+      {...{ start: slots.toolbarStart, end: slots.toolbarEnd }}
+      {...(compact || toolbarMax === undefined ? {} : { maxWidth: toolbarMax, onShortfall })}
+    />
   );
   const canvasOptions = useMemo<MountCanvasOptions>(
     () => ({
@@ -163,7 +230,10 @@ function Layout({
       {...(onMount === undefined ? {} : { onMount })}
     >
       <div className={cx('db-overlay', zen && 'db-zen')}>
-        <div className="db-top">
+        <div
+          ref={setTop}
+          className="db-top"
+        >
           <div className="db-top-left">
             {show('mainMenu') && !zen && (
               <Menu
@@ -289,7 +359,9 @@ export function DefaultEditor({
   onMount,
 }: DefaultEditorProps): ReactNode {
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
-  const compact = useCompactLayout(root);
+  // Wider than the compact limit, the regular layout may still not fit its fewest tools.
+  const [regularMinWidth, setRegularMinWidth] = useState(0);
+  const compact = useCompactLayout(root, regularMinWidth);
   const [ownTheme, setOwnTheme] = useState<ThemeSetting>(theme ?? 'system');
   const themeSetting = onThemeChange === undefined ? ownTheme : (theme ?? 'system');
   const changeTheme = useCallback(
@@ -319,6 +391,7 @@ export function DefaultEditor({
           dir={dir}
         >
           <Layout
+            onRegularMinWidth={setRegularMinWidth}
             {...(components === undefined ? {} : { components })}
             {...(slots === undefined ? {} : { slots })}
             {...(canvas === undefined ? {} : { canvas })}

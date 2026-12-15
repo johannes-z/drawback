@@ -141,6 +141,26 @@ describe('splitToolbar', () => {
     expect(ids(overflow)).toEqual(['core.image', 'core.frame', 'core.laser']);
   });
 
+  test('regular, too narrow: the last tools lead the menu, the fixed menu tools stay after them', () => {
+    const { slots, overflow, collapsible } = splitToolbar(tools, false, 2);
+    expect(describeSlots(slots)).toEqual(ids(tools.slice(0, 9)));
+    expect(ids(overflow)).toEqual([
+      'core.eraser',
+      'app.pin',
+      'core.image',
+      'core.frame',
+      'core.laser',
+    ]);
+    expect(collapsible).toBe(6);
+  });
+
+  test('regular: the toolbar keeps its first three tools however narrow the row', () => {
+    const { slots, collapsible } = splitToolbar(tools, false, 50);
+    expect(describeSlots(slots)).toEqual(['core.hand', 'core.select', 'core.rectangle']);
+    expect(collapsible).toBe(0);
+    expect(splitToolbar(tools, false).collapsible).toBe(8);
+  });
+
   test('compact: essential tools in phone order, shapes and lines grouped, the rest in the menu', () => {
     const { slots, overflow } = splitToolbar(tools, true);
     expect(describeSlots(slots)).toEqual([

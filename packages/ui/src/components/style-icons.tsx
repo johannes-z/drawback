@@ -72,8 +72,43 @@ const square = (
 const hatch = 'M4 10l6-6M4 16l12-12M6 20l14-14M12 20l8-8';
 const wave = 'M4 15c2-5 4-7 6-5s3 5 6 4 3-5 4-6';
 
+/** Grid lines at 6, 12 and 18 and a disc over them (solid, hiding the grid) or under them. */
+const GRID_LINES = 'M6 3v18M12 3v18M18 3v18M3 6h18M3 12h18M3 18h18';
+const gridBelow = svg(
+  <>
+    <path
+      d={GRID_LINES}
+      strokeWidth={1.5}
+    />
+    <circle
+      cx={12}
+      cy={12}
+      r={6.5}
+      fill="currentColor"
+    />
+  </>,
+);
+const gridAbove = svg(
+  <>
+    <circle
+      cx={12}
+      cy={12}
+      r={6.5}
+      fill="currentColor"
+      fillOpacity={0.3}
+      stroke="none"
+    />
+    <path
+      d={GRID_LINES}
+      strokeWidth={1.5}
+    />
+  </>,
+);
+
 export const styleIcons: Readonly<Record<string, IconComponent>> = {
   ...arrowheadIcons,
+  gridBelow,
+  gridAbove,
   strokeThin: sample(1.5),
   strokeMedium: sample(3),
   strokeBold: sample(4.5),

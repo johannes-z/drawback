@@ -7,8 +7,8 @@ function coarsePointer(): boolean {
   return typeof matchMedia === 'function' && matchMedia(COARSE).matches;
 }
 
-/** Whether `element` should use the compact layout; follows resizes and pointer changes. */
-export function useCompactLayout(element: HTMLElement | null): boolean {
+/** Whether `element` should use the compact layout (also below `minRegularWidth`); follows resizes. */
+export function useCompactLayout(element: HTMLElement | null, minRegularWidth = 0): boolean {
   const [compact, setCompact] = useState(false);
 
   // Layout effect: the first measurement lands before paint, so phones never flash the desktop UI.
@@ -20,7 +20,8 @@ export function useCompactLayout(element: HTMLElement | null): boolean {
     const update = (): void => {
       const box = element.getBoundingClientRect();
       setCompact(
-        isCompactLayout({ width: box.width, height: box.height, coarsePointer: coarsePointer() }),
+        isCompactLayout({ width: box.width, height: box.height, coarsePointer: coarsePointer() }) ||
+          box.width < minRegularWidth,
       );
     };
     update();
@@ -32,7 +33,7 @@ export function useCompactLayout(element: HTMLElement | null): boolean {
       observer?.disconnect();
       query?.removeEventListener('change', update);
     };
-  }, [element]);
+  }, [element, minRegularWidth]);
 
   return compact;
 }
