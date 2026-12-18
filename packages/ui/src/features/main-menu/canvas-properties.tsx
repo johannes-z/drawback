@@ -28,6 +28,7 @@ export function CanvasPropertiesPanel(): ReactNode {
   const canCanvas = usePermission('core.manage-canvas');
   const canGrid = usePermission('core.manage-grid');
   const type = grid.config.type;
+  const placement = grid.config.placement ?? 'background';
   return (
     <div
       className="db-canvas-properties"
@@ -74,22 +75,25 @@ export function CanvasPropertiesPanel(): ReactNode {
       </div>
       {type !== 'none' && (
         <>
-          <div className="db-menu-row">
-            <span>{t('grid.placement')}</span>
-            <Choice
-              label={t('grid.placement')}
-              value={grid.config.placement ?? 'background'}
-              disabled={!canGrid}
-              options={GRID_PLACEMENTS.map(({ value, icon }) => ({
-                value,
-                icon,
-                label: t(`grid.placement.${value}`),
-              }))}
-              onChange={(placement) => editor.grid.set({ placement })}
-              testId="grid-placement"
-              segmented
-            />
-          </div>
+          {/* A layer placement is set by the host, which owns its layers. */}
+          {typeof placement !== 'object' && (
+            <div className="db-menu-row">
+              <span>{t('grid.placement')}</span>
+              <Choice
+                label={t('grid.placement')}
+                value={placement}
+                disabled={!canGrid}
+                options={GRID_PLACEMENTS.map(({ value, icon }) => ({
+                  value,
+                  icon,
+                  label: t(`grid.placement.${value}`),
+                }))}
+                onChange={(next) => editor.grid.set({ placement: next })}
+                testId="grid-placement"
+                segmented
+              />
+            </div>
+          )}
           <label className="db-field">
             <span>{t('grid.size')}</span>
             <input

@@ -26,6 +26,8 @@ export interface BandPlanInput {
   boundsOf(element: ElementRecord): Box;
   /** Most scene canvases to use (at least 1). */
   readonly maximumBands: number;
+  /** Element drawn right over the grid: it starts a band above every earlier HTML view. */
+  readonly aboveGrid?: ElementId | undefined;
 }
 
 /** Splits render order into canvas bands, starting a new band above overlapped HTML views. */
@@ -44,7 +46,10 @@ export function planHtmlBands(elements: readonly ElementRecord[], input: BandPla
     if (viewsAbove.length > 0 && band < input.maximumBands - 1) {
       const bounds = input.boundsOf(element);
 
-      if (viewsAbove.some((view) => boxIntersects(view, bounds))) {
+      if (
+        element.id === input.aboveGrid ||
+        viewsAbove.some((view) => boxIntersects(view, bounds))
+      ) {
         band += 1;
         z += 1;
         canvasZ.push(z);

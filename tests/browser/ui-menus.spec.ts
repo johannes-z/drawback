@@ -635,6 +635,25 @@ test('canvas settings in the main menu change grid and background', async ({ pag
   expect(await page.evaluate(() => window.__defaultEditor.editor.grid.get().color)).toBe('#343a40');
 });
 
+test('the placement switch is hidden while the host places the grid above a layer', async ({
+  page,
+}) => {
+  await page.evaluate(() => {
+    const { editor } = window.__defaultEditor;
+    const map = editor.layers.create({ name: 'Map' });
+    editor.grid.set({ type: 'square', placement: { aboveLayer: map } });
+  });
+  await editorA(page).getByTestId('main-menu').click();
+  const popover = page.getByTestId('main-menu-popover');
+  await expect(popover.getByTestId('grid-size')).toBeVisible();
+  await expect(popover.getByTestId('grid-placement')).toHaveCount(0);
+
+  await page.evaluate(() => window.__defaultEditor.editor.grid.set({ placement: 'overlay' }));
+  await expect(
+    popover.getByTestId('grid-placement').locator('[data-value="overlay"]'),
+  ).toHaveAttribute('aria-checked', 'true');
+});
+
 test('toolbar overflow menu holds image and laser tools', async ({ page }) => {
   const toolbar = editorA(page).getByTestId('toolbar');
   await expect(toolbar.getByTestId('tool-core.laser')).toHaveCount(0);

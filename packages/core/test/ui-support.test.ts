@@ -5,6 +5,7 @@ import {
   PermissionDeniedError,
   ValidationError,
   asElementId,
+  asLayerId,
   defineElement,
   validateGrid,
 } from '../src/index.js';
@@ -208,5 +209,48 @@ describe('grid placement', () => {
     );
     editor.history.undo();
     expect(editor.grid.get().placement).toBeUndefined();
+  });
+
+  test('layersBelow lists the layers under the grid, a layer with its sublayers', () => {
+    const { editor } = setupEditor();
+    const base = editor.layers.list()[0]?.id;
+
+    if (base === undefined) {
+      throw new Error('The editor has no layer.');
+    }
+
+    const map = editor.layers.create({ name: 'Map' });
+    const walls = editor.layers.create({ name: 'Walls', parentId: map });
+    const tokens = editor.layers.create({ name: 'Tokens' });
+    editor.grid.set({ type: 'square' });
+    expect([...editor.grid.layersBelow()]).toEqual([]);
+
+    editor.grid.set({ placement: { aboveLayer: map } });
+    expect([...editor.grid.layersBelow()]).toEqual([base, map, walls]);
+    expect(editor.grid.layersBelow().has(tokens)).toBe(false);
+
+    editor.grid.set({ placement: 'overlay' });
+    expect([...editor.grid.layersBelow()]).toEqual([base, map, walls, tokens]);
+
+    editor.layers.delete(walls);
+    editor.layers.delete(map);
+    editor.grid.set({ placement: { aboveLayer: map } });
+    expect([...editor.grid.layersBelow()]).toEqual([]);
+  });
+
+  test('a layer placement holds exactly one layer id', () => {
+    for (const placement of [
+      {},
+      { aboveLayer: '' },
+      { aboveLayer: 3 },
+      { aboveLayer: 'a', x: 1 },
+    ]) {
+      expect(() => validateGrid({ ...DEFAULT_GRID, placement }, 'settings.grid')).toThrow(
+        ValidationError,
+      );
+    }
+    expect(
+      validateGrid({ ...DEFAULT_GRID, placement: { aboveLayer: 'map' } }, 'grid').placement,
+    ).toEqual({ aboveLayer: asLayerId('map') });
   });
 });

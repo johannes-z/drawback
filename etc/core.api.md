@@ -2880,6 +2880,7 @@ export interface GridApi {
     clear(options?: TransactionOptions): void;
     geometry(): GridGeometry | undefined;
     get(): GridConfig;
+    layersBelow(): ReadonlySet<LayerId>;
     // (undocumented)
     neighbors(cell: Cell, options?: {
         readonly diagonal?: boolean;
@@ -2938,7 +2939,9 @@ export interface GridGeometry {
 export type GridPatch = { readonly [Key in keyof GridConfig]?: GridConfig[Key] | undefined; };
 
 // @public
-export type GridPlacement = 'background' | 'overlay';
+export type GridPlacement = 'background' | 'overlay' | {
+    readonly aboveLayer: LayerId;
+};
 
 // @public (undocumented)
 export type GridSnapMode = 'center' | 'intersection' | 'nearest';

@@ -34,11 +34,12 @@ function scene(
 
     return found;
   };
-  const plan = (maximumBands = 8) =>
+  const plan = (maximumBands = 8, aboveGrid?: string) =>
     planHtmlBands(elements, {
       isHtml: (record) => html.has(record.id),
       boundsOf: (record): Box => ({ minX: record.x, minY: 0, maxX: record.x + 10, maxY: 10 }),
       maximumBands,
+      aboveGrid: aboveGrid === undefined ? undefined : id(aboveGrid),
     });
   return { id, plan };
 }
@@ -75,6 +76,17 @@ describe('HTML bands', () => {
     const result = plan();
     expect(result.canvasZ).toEqual([1]);
     expect(result.canvasBand.has(id('beside'))).toBe(false);
+  });
+
+  test('the element over a layered grid starts a band above every HTML view', () => {
+    const { id, plan } = scene([
+      { name: 'card', x: 0, html: true },
+      { name: 'token', x: 50 },
+    ]);
+    const result = plan(8, 'token');
+    expect(result.canvasZ).toEqual([1, 3]);
+    expect(result.canvasBand.get(id('token'))).toBe(1);
+    expect(result.key).not.toBe(plan().key);
   });
 
   test('the band limit keeps the rest on the last canvas', () => {

@@ -1,6 +1,7 @@
 import type { EditingHost, EditorSlice } from '../editing-host.js';
 import type { TransactionOptions } from '../editor.js';
 import type { Point } from '../geometry/types.js';
+import type { LayerId } from '../model/ids.js';
 import {
   DEFAULT_GRID,
   NO_GRID,
@@ -25,6 +26,7 @@ import {
 type HostEditor = EditorSlice<{
   document: 'get';
   events: 'on';
+  layers: 'list';
   transact: true;
 }>;
 
@@ -46,6 +48,8 @@ export interface GridApi {
   geometry(): GridGeometry | undefined;
   /** Whether the grid is drawn: the document has a grid and it is visible. */
   visible(): boolean;
+  /** Layers whose elements are drawn under the grid, following `placement`. */
+  layersBelow(): ReadonlySet<LayerId>;
   subscribe(listener: (event: GridChangeEvent) => void): () => void;
   cellAt(point: Point): Cell | undefined;
   cellCenter(cell: Cell): Point | undefined;
@@ -75,6 +79,7 @@ export class GridController {
         const grid = this.#read();
         return grid.type !== 'none' && grid.visible;
       },
+      layersBelow: () => this.#layersBelow(),
       subscribe: (listener) => this.#host.editor.events.on('grid.change', listener),
       cellAt: (point) => {
         const geometry = this.#geometry();
@@ -104,6 +109,41 @@ export class GridController {
     const record = this.#host.editor.document.get('settings', SETTINGS_ID);
     const grid = record?.kind === 'settings' ? record.grid : undefined;
     return grid === undefined ? NO_GRID : (grid as unknown as GridConfig);
+  }
+
+  #layersBelow(): ReadonlySet<LayerId> {
+    const placement = this.#read().placement ?? 'background';
+
+    if (placement === 'background') {
+      return new Set();
+    }
+
+    // Depth first: a layer's sublayers follow it directly.
+    const layers = this.#host.editor.layers.list();
+
+    if (placement === 'overlay') {
+      return new Set(layers.map((layer) => layer.id));
+    }
+
+    const index = layers.findIndex((layer) => layer.id === placement.aboveLayer);
+
+    if (index === -1) {
+      return new Set();
+    }
+
+    const below = new Set(layers.slice(0, index + 1).map((layer) => layer.id));
+    const subtree = new Set([placement.aboveLayer]);
+
+    for (const layer of layers.slice(index + 1)) {
+      if (layer.parentId === undefined || !subtree.has(layer.parentId)) {
+        break;
+      }
+
+      subtree.add(layer.id);
+      below.add(layer.id);
+    }
+
+    return below;
   }
 
   #geometry(): GridGeometry | undefined {

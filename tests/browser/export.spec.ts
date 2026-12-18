@@ -195,6 +195,58 @@ test('an overlay grid is exported over the elements, a background one under them
   }
 });
 
+test('a grid placed above a layer is exported between that layer and the ones above', async ({
+  page,
+}) => {
+  const layers = await page.evaluate(() => {
+    const editor = window.__canvasPlayground?.editorA;
+    const base = editor?.layers.list()[0];
+
+    if (editor === undefined || base === undefined) {
+      throw new Error('Playground hooks are unavailable.');
+    }
+
+    const top = editor.layers.create({ name: 'Top' });
+    editor.elements.create({
+      type: 'core.rectangle',
+      layerId: top,
+      x: 30,
+      y: 20,
+      w: 20,
+      h: 20,
+      style: { fillStyle: 'solid', fillColor: '#0000ff', strokeColor: '#0000ff' },
+    });
+    editor.grid.set({
+      type: 'square',
+      size: 20,
+      majorEvery: 2,
+      color: '#00ff00',
+      lineWidth: 2,
+      placement: { aboveLayer: base.id },
+    });
+    return { base: base.id, top };
+  });
+  // The major line at x = 40 crosses the red rectangle (below the grid) and the blue one (above).
+  const { pixels } = await exportPng(
+    page,
+    { bounds: { minX: 0, minY: 0, maxX: 60, maxY: 60 }, grid: true },
+    { onRed: [40, 10], onBlue: [40, 30] },
+  );
+  const [red = 0, green = 0] = pixels.onRed ?? [];
+  expect(green).toBeGreaterThan(150);
+  expect(red).toBeLessThan(100);
+  expect(pixels.onBlue?.slice(0, 3)).toEqual([0, 0, 255]);
+
+  const svg = await page.evaluate(
+    async () =>
+      (await window.__canvasPlayground?.viewA.exportImage({ format: 'svg', grid: true }))?.svg ??
+      '',
+  );
+  const grid = svg.indexOf('data-grid=');
+  expect(svg.indexOf(`data-layer-id="${layers.base}"`)).toBeLessThan(grid);
+  expect(svg.indexOf(`data-layer-id="${layers.top}"`)).toBeGreaterThan(grid);
+});
+
 test('SVG export emits vector elements that render like the PNG', async ({ page }) => {
   const result = await page.evaluate(async () => {
     const view = window.__canvasPlayground?.viewA;

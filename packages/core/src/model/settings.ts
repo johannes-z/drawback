@@ -1,12 +1,16 @@
 import { ValidationError } from '../errors.js';
 import type { GridType } from '../grid/math.js';
+import type { LayerId } from './ids.js';
 import { isColor, isNamespacedStyleKey } from './style.js';
 import type { JsonObject } from './types.js';
 
 export const SETTINGS_ID = 'document';
 
-/** Where the grid is drawn: under the content, or over it (below the editor's own UI). */
-export type GridPlacement = 'background' | 'overlay';
+/**
+ * Where the grid is drawn: under every element, over every element (still below the editor's own
+ * UI), or right above the elements of one layer and its sublayers.
+ */
+export type GridPlacement = 'background' | 'overlay' | { readonly aboveLayer: LayerId };
 
 /** Document grid: logical geometry plus how it is drawn. */
 export interface GridConfig {
@@ -25,7 +29,7 @@ export interface GridConfig {
   readonly majorEvery?: number;
   /** Major line color (defaults to `color`); minor lines use `color` at reduced opacity. */
   readonly majorColor?: string;
-  /** Defaults to `'background'`. */
+  /** Defaults to `'background'`; a layer that does not exist also draws it under every element. */
   readonly placement?: GridPlacement;
 }
 
@@ -130,15 +134,28 @@ export function validateGrid(value: unknown, context: string): GridConfig {
     fail('majorColor');
   }
 
-  if (
-    grid.placement !== undefined &&
-    grid.placement !== 'background' &&
-    grid.placement !== 'overlay'
-  ) {
+  if (grid.placement !== undefined && !isGridPlacement(grid.placement)) {
     fail('placement');
   }
 
   return grid as unknown as GridConfig;
+}
+
+function isGridPlacement(value: unknown): value is GridPlacement {
+  if (value === 'background' || value === 'overlay') {
+    return true;
+  }
+
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    return false;
+  }
+
+  return (
+    Object.keys(value).length === 1 &&
+    'aboveLayer' in value &&
+    typeof value.aboveLayer === 'string' &&
+    value.aboveLayer !== ''
+  );
 }
 
 /** Validates the singleton settings record body (fields other than kind and id). */
