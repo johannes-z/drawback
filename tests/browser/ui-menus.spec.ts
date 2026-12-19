@@ -654,6 +654,28 @@ test('the placement switch is hidden while the host places the grid above a laye
   ).toHaveAttribute('aria-checked', 'true');
 });
 
+test('a host can offer its own grid placements, including above a layer', async ({ page }) => {
+  await page.getByTestId('toggle-second').click();
+  const base = await page.evaluate(() => {
+    const { secondEditor } = window.__defaultEditor;
+    secondEditor.grid.set({ type: 'square', placement: 'background' });
+    return secondEditor.layers.list()[0]?.id;
+  });
+  await page.locator('[data-testid="editor-b"]').getByTestId('main-menu').click();
+  const placement = page.getByTestId('main-menu-popover').getByTestId('grid-placement');
+  await expect(placement).toHaveValue('0');
+
+  await placement.selectOption('1');
+  expect(
+    await page.evaluate(() => window.__defaultEditor.secondEditor.grid.get().placement),
+  ).toEqual({ aboveLayer: base });
+
+  await page.evaluate(() =>
+    window.__defaultEditor.secondEditor.grid.set({ placement: { aboveLayer: 'gone' as never } }),
+  );
+  await expect(placement).toHaveValue('-1');
+});
+
 test('toolbar overflow menu holds image and laser tools', async ({ page }) => {
   const toolbar = editorA(page).getByTestId('toolbar');
   await expect(toolbar.getByTestId('tool-core.laser')).toHaveCount(0);

@@ -11,6 +11,7 @@ import { ComponentType } from 'react';
 import { ElementId } from '@drawback/core';
 import { ElementRecord } from '@drawback/core';
 import { FontId } from '@drawback/core';
+import { GridPlacement } from '@drawback/core';
 import { GroupId } from '@drawback/core';
 import { GroupRecord } from '@drawback/core';
 import { LayerId } from '@drawback/core';
@@ -63,7 +64,12 @@ export const CANVAS_PROPERTIES_COMMAND = "ui.canvasProperties.toggle";
 export function CanvasCommands(): ReactNode;
 
 // @public
-export function CanvasPropertiesPanel(): ReactNode;
+export function CanvasPropertiesPanel(input: CanvasPropertiesPanelProps): ReactNode;
+
+// @public (undocumented)
+export interface CanvasPropertiesPanelProps {
+    readonly gridPlacements?: readonly GridPlacementOption[];
+}
 
 // @public
 export function Choice<Value extends string | number>(input: {
@@ -247,6 +253,7 @@ export interface DefaultEditorProps {
     // (undocumented)
     readonly editor: AnyEditor;
     readonly fileName?: string;
+    readonly gridPlacements?: readonly GridPlacementOption[];
     readonly hidden?: readonly string[];
     readonly initialOpen?: readonly PanelId[];
     readonly locale?: string;
@@ -668,6 +675,14 @@ export function formatShortcut(shortcut: string | undefined): string | undefined
 // @public (undocumented)
 export function GridControls(): ReactNode;
 
+// @public
+export interface GridPlacementOption {
+    // (undocumented)
+    readonly label: string;
+    // (undocumented)
+    readonly placement: GridPlacement;
+}
+
 // @public (undocumented)
 export interface GroupRow extends RowBase {
     // (undocumented)
@@ -810,6 +825,7 @@ export function MainMenu(input: MainMenuProps): ReactNode;
 export interface MainMenuProps {
     // (undocumented)
     readonly fileName?: string;
+    readonly gridPlacements?: readonly GridPlacementOption[];
     // (undocumented)
     readonly items?: ReactNode;
     readonly onOpenFile?: (file: File) => Promise<void>;

@@ -1,3 +1,4 @@
+import type { GridPlacement } from '@drawback/core';
 import { useBackground, useEditor, useGrid, usePermission } from '@drawback/react';
 import type { ReactNode } from 'react';
 import { ColorField } from '../../components/color-picker/color-picker.js';
@@ -19,8 +20,22 @@ const GRID_PLACEMENTS = [
   { value: 'overlay', icon: 'gridAbove' },
 ] as const;
 
+/** A grid placement the host offers in the canvas properties, with its label. */
+export interface GridPlacementOption {
+  readonly placement: GridPlacement;
+  readonly label: string;
+}
+
+export interface CanvasPropertiesPanelProps {
+  /** Replaces the Below/Above content switch with a list, e.g. to place the grid above a layer. */
+  readonly gridPlacements?: readonly GridPlacementOption[];
+}
+
+const samePlacement = (a: GridPlacement, b: GridPlacement): boolean =>
+  typeof a === 'object' && typeof b === 'object' ? a.aboveLayer === b.aboveLayer : a === b;
+
 /** Shared canvas background and grid settings (grid visibility and snapping are view toggles). */
-export function CanvasPropertiesPanel(): ReactNode {
+export function CanvasPropertiesPanel({ gridPlacements }: CanvasPropertiesPanelProps): ReactNode {
   const editor = useEditor();
   const { t } = useUi();
   const background = useBackground();
@@ -75,24 +90,55 @@ export function CanvasPropertiesPanel(): ReactNode {
       </div>
       {type !== 'none' && (
         <>
-          {/* A layer placement is set by the host, which owns its layers. */}
-          {typeof placement !== 'object' && (
-            <div className="db-menu-row">
+          {gridPlacements !== undefined ? (
+            <label className="db-field">
               <span>{t('grid.placement')}</span>
-              <Choice
-                label={t('grid.placement')}
-                value={placement}
+              <select
+                value={gridPlacements.findIndex((option) =>
+                  samePlacement(option.placement, placement),
+                )}
                 disabled={!canGrid}
-                options={GRID_PLACEMENTS.map(({ value, icon }) => ({
-                  value,
-                  icon,
-                  label: t(`grid.placement.${value}`),
-                }))}
-                onChange={(next) => editor.grid.set({ placement: next })}
-                testId="grid-placement"
-                segmented
-              />
-            </div>
+                data-testid="grid-placement"
+                onChange={(event) => {
+                  const option = gridPlacements[Number(event.target.value)];
+                  if (option !== undefined) editor.grid.set({ placement: option.placement });
+                }}
+              >
+                <option
+                  value={-1}
+                  disabled
+                  hidden
+                />
+                {gridPlacements.map((option, index) => (
+                  <option
+                    key={index}
+                    value={index}
+                  >
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            // A layer placement is set by the host, which owns its layers.
+            typeof placement !== 'object' && (
+              <div className="db-menu-row">
+                <span>{t('grid.placement')}</span>
+                <Choice
+                  label={t('grid.placement')}
+                  value={placement}
+                  disabled={!canGrid}
+                  options={GRID_PLACEMENTS.map(({ value, icon }) => ({
+                    value,
+                    icon,
+                    label: t(`grid.placement.${value}`),
+                  }))}
+                  onChange={(next) => editor.grid.set({ placement: next })}
+                  testId="grid-placement"
+                  segmented
+                />
+              </div>
+            )
           )}
           <label className="db-field">
             <span>{t('grid.size')}</span>

@@ -4,7 +4,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { useUi, type ThemeSetting } from '../../stores/ui-context.js';
 
 import { LANGUAGES } from '../../lib/i18n.js';
-import { CanvasPropertiesPanel } from './canvas-properties.js';
+import { CanvasPropertiesPanel, type GridPlacementOption } from './canvas-properties.js';
 import {
   Choice,
   IconButton,
@@ -42,10 +42,17 @@ export interface MainMenuProps {
    * in a toast.
    */
   readonly onOpenFile?: (file: File) => Promise<void>;
+  /** Grid placements offered in the canvas settings, see `CanvasPropertiesPanelProps`. */
+  readonly gridPlacements?: readonly GridPlacementOption[];
 }
 
 /** Hamburger menu: open and save files, export, shortcuts, reset, then theme and canvas settings inline. */
-export function MainMenu({ items, fileName = 'canvas', onOpenFile }: MainMenuProps): ReactNode {
+export function MainMenu({
+  items,
+  fileName = 'canvas',
+  onOpenFile,
+  gridPlacements,
+}: MainMenuProps): ReactNode {
   const editor = useEditor();
   const { t, isOpen, setOpen, setTheme, themeSetting, locale, setLocale, isHidden } = useUi();
   const anchor = useRef<HTMLSpanElement>(null);
@@ -196,7 +203,9 @@ export function MainMenu({ items, fileName = 'canvas', onOpenFile }: MainMenuPro
               </select>
             </label>
           )}
-          {!isHidden('menu:canvas') && <CanvasPropertiesPanel />}
+          {!isHidden('menu:canvas') && (
+            <CanvasPropertiesPanel {...(gridPlacements === undefined ? {} : { gridPlacements })} />
+          )}
         </div>
       </Popover>
       {error !== undefined && (

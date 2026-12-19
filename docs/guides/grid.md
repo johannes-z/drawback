@@ -27,7 +27,18 @@ editor.grid.set({ placement: { aboveLayer: backgroundLayerId } });
 editor.grid.layersBelow(); // the layers drawn under the grid, for custom renderers
 ```
 
-The built-in canvas properties offer only `'background'` and `'overlay'`, and hide that switch while the grid is placed above a layer, since the host manages that placement.
+The built-in canvas properties offer only `'background'` and `'overlay'`, and hide that switch while the grid is placed above a layer, since the host manages that placement. A host offers its own placements by passing `gridPlacements` to `DefaultEditor` (or `MainMenu`, `CanvasPropertiesPanel`); the canvas properties then show them in a list instead of the switch:
+
+```tsx
+<DefaultEditor
+  editor={editor}
+  gridPlacements={[
+    { placement: 'background', label: 'Below content' },
+    { placement: { aboveLayer: mapLayerId }, label: 'Above the map' },
+    { placement: 'overlay', label: 'Above content' },
+  ]}
+/>
+```
 
 Commands: `core.grid.toggle` (`Mod+'`; creates a square grid when there is none), `core.grid.setType` (`{ type }`).
 
