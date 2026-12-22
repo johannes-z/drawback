@@ -396,6 +396,11 @@
     cursor: pointer;
   }
 
+  /* The toolbar makes room for controls by their width, which a wrapping label would give away. */
+  .db-editor .db-pill {
+    white-space: nowrap;
+  }
+
   .db-editor .db-pill:hover,
   .db-editor .db-zen .db-pill:hover {
     background: var(--db-color-surface-hover);
@@ -456,6 +461,11 @@
     display: flex;
     flex-wrap: wrap;
     gap: 3px;
+  }
+
+  /* Rows of one section (start and end arrowheads) keep the gap their options have. */
+  .db-editor .db-choice + .db-choice {
+    margin-top: 3px;
   }
 
   .db-editor .db-choice-option {
