@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797109970817,
+  "lastUpdate": 1798020031774,
   "repoUrl": "https://github.com/johannes-z/drawback",
   "entries": {
     "Bundle size": [
@@ -244,6 +244,55 @@ window.BENCHMARK_DATA = {
           {
             "name": "@drawback/fonts",
             "value": 1.76,
+            "unit": "kB brotli"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "johannes.zwirchmayr@gmail.com",
+            "name": "johannes",
+            "username": "johannes-z"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "87a1b90b7a256beabd8bc778159942b19afbae2d",
+          "message": "Merge pull request #30 from johannes-z/dev\n\nDev",
+          "timestamp": "2026-12-23T11:00:09+01:00",
+          "tree_id": "33e2a60c8f78e31e1f6ebcf7980ef2a30457f8fd",
+          "url": "https://github.com/johannes-z/drawback/commit/87a1b90b7a256beabd8bc778159942b19afbae2d"
+        },
+        "date": 1798020031216,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "@drawback/core",
+            "value": 138.38,
+            "unit": "kB brotli"
+          },
+          {
+            "name": "@drawback/canvas",
+            "value": 47.34,
+            "unit": "kB brotli"
+          },
+          {
+            "name": "@drawback/ui",
+            "value": 52.93,
+            "unit": "kB brotli"
+          },
+          {
+            "name": "@drawback/react",
+            "value": 3.46,
+            "unit": "kB brotli"
+          },
+          {
+            "name": "@drawback/fonts",
+            "value": 1.78,
             "unit": "kB brotli"
           }
         ]
