@@ -40,6 +40,29 @@ test('tree shows layers, groups and elements and syncs selection both ways', asy
   await expect(row(page, 'element', b)).toHaveAttribute('aria-selected', 'false');
 });
 
+test('Escape closes the panel from the canvas or inside it, not while renaming', async ({
+  page,
+}) => {
+  const canvas = editorA(page).getByTestId('canvas-root');
+  const toggle = editorA(page).getByTestId('layers-toggle');
+  await expect(panel(page)).toBeVisible();
+  await canvas.focus();
+  await page.keyboard.press('Escape');
+  await expect(panel(page)).toHaveCount(0);
+
+  await toggle.click();
+  await row(page, 'layer', 'layer-main').focus();
+  await page.keyboard.press('F2');
+  await panel(page).getByTestId('layer-rename').press('Escape');
+  await expect(panel(page).getByTestId('layer-rename')).toHaveCount(0);
+  await expect(panel(page)).toBeVisible();
+
+  await row(page, 'layer', 'layer-main').focus();
+  await page.keyboard.press('Escape');
+  await expect(panel(page)).toHaveCount(0);
+  await expect(canvas).toBeFocused();
+});
+
 test('rename, visibility and lock toggles', async ({ page }) => {
   const id = await createElement(page, { type: 'core.rectangle', x: 100, y: 100, w: 80, h: 60 });
   await row(page, 'element', id).dblclick();

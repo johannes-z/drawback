@@ -5,6 +5,11 @@
   </picture>
 </p>
 
+> [!NOTE]
+> This project was developed with AI coding assistants under human direction. Every change was
+> reviewed and tested by the maintainer before release. It still comes without warranty; see
+> [License](#license).
+
 drawback is an infinite canvas library in TypeScript. It's heavily inspired by [excalidraw](https://github.com/excalidraw/excalidraw), but is an API-first library enabling building apps on top of it.
 
 The core is headless: documents, elements, tools, selection, history and permissions all live in plain objects with no DOM. You decide how to store and sync changes. On top of that sit a canvas renderer, React bindings and an optional editor UI that will feel familiar if you've used Excalidraw.
@@ -61,10 +66,6 @@ There are also `dev:playground` (3000), `dev:multiplayer` (3001) and `dev:custom
 - Guides: [React](docs/guides/react.md), [default UI](docs/guides/default-ui.md), [multiplayer](docs/guides/multiplayer-integration.md), [VTT integration](docs/guides/vtt-integration.md), [import and export](docs/guides/import-export.md)
 - Formats: [document](docs/spec/document-format.md), [change sets](docs/spec/change-set.md), [files](docs/spec/file-format.md)
 - Design decisions are in [docs/adr](docs/adr) and the [architecture](docs/architecture.md); status in the [roadmap](docs/roadmap.md)
-
-## Disclaimer
-
-This project was created using AI.
 
 ## License
 

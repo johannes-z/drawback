@@ -14,6 +14,7 @@ import {
   toError,
 } from '@drawback/core';
 import { createImageCache } from '../assets/image-cache.js';
+import { layerGrid } from '../grid/grid-layering.js';
 import { drawGrid } from '../grid/grid-renderer.js';
 import {
   builtinRenderers,
@@ -438,10 +439,9 @@ async function exportPng(
     context.scale(prepared.scale, prepared.scale);
     context.translate(-prepared.bounds.minX, -prepared.bounds.minY);
 
-    if (options.grid === true && editor.grid.get().type !== 'none') {
-      drawGrid(context, editor.grid.get(), prepared.bounds, prepared.scale);
-    }
-
+    const grid = layerGrid(exportedGridLayersBelow(editor, options), () =>
+      drawGrid(context, editor.grid.get(), prepared.bounds, prepared.scale),
+    );
     const renderContext = renderContextFor(editor, prepared, assets, false, options.theme);
     let resumed = performance.now();
 
@@ -451,6 +451,8 @@ async function exportPng(
         aborted(options.signal);
         resumed = performance.now();
       }
+
+      grid.before(element);
 
       const ids = editor.assets.assetsOf(element);
       const blocked = ids.find((id) => tainted.has(id) || unavailable.has(id));
@@ -477,6 +479,8 @@ async function exportPng(
       });
     }
 
+    grid.end();
+
     if (options.theme === 'dark') {
       darken(context, prepared.width, prepared.height);
     }
@@ -492,6 +496,16 @@ async function exportPng(
   } finally {
     cache.dispose();
   }
+}
+
+/** Layers under the grid when the export asked for a grid and the document has one. */
+function exportedGridLayersBelow(
+  editor: AnyEditor,
+  options: { readonly grid?: boolean },
+): ReadonlySet<LayerId> | undefined {
+  return options.grid === true && editor.grid.get().type !== 'none'
+    ? editor.grid.layersBelow()
+    : undefined;
 }
 
 async function blobDataUrl(
@@ -652,16 +666,23 @@ async function exportSvgImage(
   const { bounds } = prepared;
 
   withRecordingPaths((native) => {
-    if (options.grid === true && editor.grid.get().type !== 'none') {
+    let layerId: string | undefined;
+    // The grid starts a new layer group, so it never sits inside one.
+    const grid = layerGrid(exportedGridLayersBelow(editor, options), () => {
+      if (layerId !== undefined) {
+        context.raw('</g>');
+        layerId = undefined;
+      }
+
       context.raw('<g data-grid="">');
       drawGrid(canvasContext, editor.grid.get(), bounds, prepared.scale);
       context.raw('</g>');
-    }
-
+    });
     const renderContext = renderContextFor(editor, prepared, assets, true, options.theme);
-    let layerId: string | undefined;
 
     for (const original of prepared.elements) {
+      grid.before(original);
+
       if (original.layerId !== layerId) {
         if (layerId !== undefined) {
           context.raw('</g>');
@@ -759,6 +780,8 @@ async function exportSvgImage(
         context.restore();
       }
     }
+
+    grid.end();
 
     if (layerId !== undefined) {
       context.raw('</g>');

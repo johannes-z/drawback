@@ -15,7 +15,7 @@ import {
   useSelectedElements,
   useStyleSummary,
 } from '@drawback/react';
-import type { ComponentType, CSSProperties, ReactNode } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import type { PropertyEditorProps } from '../../lib/registry.js';
 import { GeometryFields } from './geometry-fields.js';
 import { FreedrawProperties } from './freedraw-properties.js';
@@ -23,6 +23,7 @@ import { LinearProperties } from './linear-properties.js';
 import { LINK_COMMAND } from '../../lib/commands.js';
 import { useUi } from '../../stores/ui-context.js';
 import { Choice, IconButton, Island, Section } from '../../components/primitives.js';
+import { OpacitySlider, toOpacity } from '../../components/opacity-slider.js';
 import { ColorField } from '../../components/color-picker/color-picker.js';
 import { FILL_COLORS, STROKE_COLORS } from '../../components/color-picker/colors.js';
 import { FontFamilyField } from '../../components/font-picker/font-picker.js';
@@ -148,44 +149,16 @@ function asNumber(value: JsonValue | undefined): number | undefined {
   return typeof value === 'number' ? value : undefined;
 }
 
-/** `value` in percent; `undefined` shows the mixed state. */
-function OpacitySlider({
-  value,
-  onChange,
-}: {
-  readonly value: number | undefined;
-  readonly onChange: (percent: number) => void;
-}): ReactNode {
-  const { t } = useUi();
-  return (
-    <label className="db-range">
-      <input
-        type="range"
-        min={0}
-        max={100}
-        step={10}
-        value={value ?? 100}
-        style={{ '--db-range-fill': `${value ?? 100}%` } as CSSProperties}
-        aria-label={t('properties.opacity')}
-        data-testid="opacity"
-        onChange={(event) => onChange(Number(event.target.value))}
-      />
-      <span>{value === undefined ? t('properties.mixed') : `${value}%`}</span>
-    </label>
-  );
-}
-
-function toOpacity(percent: number): number {
-  return Math.max(0, Math.min(1, percent / 100));
-}
-
 function OpacityField({ elements }: { readonly elements: readonly ElementRecord[] }): ReactNode {
   const editor = useEditor();
+  const { t } = useUi();
   const values = new Set(elements.map((element) => element.opacity));
   // Every change commits right away, so the slider shows the elements' opacity directly.
   const value = values.size === 1 ? Math.round((elements[0]?.opacity ?? 1) * 100) : undefined;
   return (
     <OpacitySlider
+      label={t('properties.opacity')}
+      testId="opacity"
       value={value}
       onChange={(percent) => {
         editor.transact(
@@ -205,11 +178,14 @@ function OpacityField({ elements }: { readonly elements: readonly ElementRecord[
 /** Opacity of the elements the active tool creates next. */
 function ToolOpacityField({ tool }: { readonly tool: string }): ReactNode {
   const editor = useEditor();
+  const { t } = useUi();
   const opacity = useEditorValue((current) => current.tools.getDefaults(tool).opacity ?? 1, {
     events: ['tool.defaults.change'],
   });
   return (
     <OpacitySlider
+      label={t('properties.opacity')}
+      testId="opacity"
       value={Math.round(opacity * 100)}
       onChange={(percent) => stickToolOpacity(editor, toOpacity(percent))}
     />

@@ -59,7 +59,11 @@ export {
   type ZoomControlsProps,
 } from './features/controls/controls.js';
 export { PropertiesPanel } from './features/properties/properties.js';
-export { CanvasPropertiesPanel } from './features/main-menu/canvas-properties.js';
+export {
+  CanvasPropertiesPanel,
+  type CanvasPropertiesPanelProps,
+  type GridPlacementOption,
+} from './features/main-menu/canvas-properties.js';
 export { LinkEditor } from './features/links/links.js';
 export {
   CANVAS_PROPERTIES_COMMAND,

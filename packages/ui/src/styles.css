@@ -297,12 +297,17 @@
     justify-self: center;
   }
 
+  /* Never wraps: where the row is too narrow, the toolbar moves tools into its "more tools" menu. */
   .db-editor .db-toolbar-items {
     display: flex;
     align-items: center;
     gap: 2px;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     justify-content: center;
+  }
+
+  .db-editor .db-tool {
+    flex: none;
   }
 
   .db-editor .db-separator {
@@ -391,6 +396,11 @@
     cursor: pointer;
   }
 
+  /* The toolbar makes room for controls by their width, which a wrapping label would give away. */
+  .db-editor .db-pill {
+    white-space: nowrap;
+  }
+
   .db-editor .db-pill:hover,
   .db-editor .db-zen .db-pill:hover {
     background: var(--db-color-surface-hover);
@@ -451,6 +461,11 @@
     display: flex;
     flex-wrap: wrap;
     gap: 3px;
+  }
+
+  /* Rows of one section (start and end arrowheads) keep the gap their options have. */
+  .db-editor .db-choice + .db-choice {
+    margin-top: 3px;
   }
 
   .db-editor .db-choice-option {
@@ -1745,12 +1760,7 @@
   /* Auto margins center the tools while they fit and fall back to start-aligned scrolling when
      they do not (plain centering would cut off the first tools). */
   .db-editor[data-layout='compact'] .db-overlay .db-toolbar-items {
-    flex-wrap: nowrap;
     margin-inline: auto;
-  }
-
-  .db-editor[data-layout='compact'] .db-overlay .db-tool {
-    flex: none;
   }
 
   .db-editor[data-layout='compact'] .db-dock .db-bottom-left {

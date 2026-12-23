@@ -1,4 +1,9 @@
-import { DefaultEditor, createUiRegistry, type ThemeSetting } from '@drawback/ui';
+import {
+  DefaultEditor,
+  createUiRegistry,
+  type GridPlacementOption,
+  type ThemeSetting,
+} from '@drawback/ui';
 import '@drawback/ui/styles.css';
 import { StrictMode, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -61,6 +66,15 @@ registry.toolbar.register({
 });
 
 const canvas = { renderers };
+const baseLayer = secondEditor.layers.list()[0];
+// The second editor shows how a host offers its own grid placements, here above its base layer.
+const secondGridPlacements: readonly GridPlacementOption[] = [
+  { placement: 'background', label: 'Below content' },
+  ...(baseLayer === undefined
+    ? []
+    : [{ placement: { aboveLayer: baseLayer.id }, label: `Above ${baseLayer.name}` }]),
+  { placement: 'overlay', label: 'Above content' },
+];
 
 function App(): ReactNode {
   const [theme, setTheme] = useState<ThemeSetting>('light');
@@ -104,6 +118,7 @@ function App(): ReactNode {
               theme="dark"
               canvas={canvas}
               hidden={['minimap']}
+              gridPlacements={secondGridPlacements}
               onMount={() => void secondEditor.viewport.zoomToFit({ padding: 120, maxZoom: 1 })}
             />
           </div>

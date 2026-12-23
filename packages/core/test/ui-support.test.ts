@@ -1,10 +1,13 @@
 import { describe, expect, test } from 'bun:test';
 import { object } from 'valibot';
 import {
+  DEFAULT_GRID,
   PermissionDeniedError,
   ValidationError,
   asElementId,
+  asLayerId,
   defineElement,
+  validateGrid,
 } from '../src/index.js';
 import { idGenerator, setupEditor } from './helpers.js';
 
@@ -186,5 +189,68 @@ describe('document background', () => {
     stop();
     editor.document.setBackground('#ffffff');
     expect(editor.document.background()).toBe('#ffffff');
+  });
+});
+
+describe('grid placement', () => {
+  test('defaults to the background, is validated, undoable and synced', () => {
+    const { editor } = setupEditor();
+    const { editor: remote } = setupEditor({ idGenerator: idGenerator('remote') });
+    remote.document.load(editor.document.serialize());
+    editor.document.onChange((changeSet) => remote.sync.applyChanges(changeSet));
+    editor.grid.set({ type: 'square', size: 10 });
+    expect(editor.grid.get().placement).toBeUndefined();
+
+    editor.grid.set({ placement: 'overlay' });
+    expect(editor.grid.get().placement).toBe('overlay');
+    expect(remote.grid.get().placement).toBe('overlay');
+    expect(() => validateGrid({ ...DEFAULT_GRID, placement: 'sideways' }, 'settings.grid')).toThrow(
+      ValidationError,
+    );
+    editor.history.undo();
+    expect(editor.grid.get().placement).toBeUndefined();
+  });
+
+  test('layersBelow lists the layers under the grid, a layer with its sublayers', () => {
+    const { editor } = setupEditor();
+    const base = editor.layers.list()[0]?.id;
+
+    if (base === undefined) {
+      throw new Error('The editor has no layer.');
+    }
+
+    const map = editor.layers.create({ name: 'Map' });
+    const walls = editor.layers.create({ name: 'Walls', parentId: map });
+    const tokens = editor.layers.create({ name: 'Tokens' });
+    editor.grid.set({ type: 'square' });
+    expect([...editor.grid.layersBelow()]).toEqual([]);
+
+    editor.grid.set({ placement: { aboveLayer: map } });
+    expect([...editor.grid.layersBelow()]).toEqual([base, map, walls]);
+    expect(editor.grid.layersBelow().has(tokens)).toBe(false);
+
+    editor.grid.set({ placement: 'overlay' });
+    expect([...editor.grid.layersBelow()]).toEqual([base, map, walls, tokens]);
+
+    editor.layers.delete(walls);
+    editor.layers.delete(map);
+    editor.grid.set({ placement: { aboveLayer: map } });
+    expect([...editor.grid.layersBelow()]).toEqual([]);
+  });
+
+  test('a layer placement holds exactly one layer id', () => {
+    for (const placement of [
+      {},
+      { aboveLayer: '' },
+      { aboveLayer: 3 },
+      { aboveLayer: 'a', x: 1 },
+    ]) {
+      expect(() => validateGrid({ ...DEFAULT_GRID, placement }, 'settings.grid')).toThrow(
+        ValidationError,
+      );
+    }
+    expect(
+      validateGrid({ ...DEFAULT_GRID, placement: { aboveLayer: 'map' } }, 'grid').placement,
+    ).toEqual({ aboveLayer: asLayerId('map') });
   });
 });

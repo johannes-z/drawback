@@ -260,6 +260,10 @@ test.describe('properties panel', () => {
     await expect(hex).toHaveValue('ffffff');
     await hex.fill('ff0000');
     await expect.poll(async () => (await style())?.strokeColor).toBe('#ff0000');
+    // With an alpha channel too.
+    await hex.fill('#ff000080');
+    await expect.poll(async () => (await style())?.strokeColor).toBe('#ff000080');
+    await expect(hex).toHaveValue('ff000080');
     await page.keyboard.press('Escape');
     await expect(picker).toHaveCount(0);
 
@@ -476,6 +480,58 @@ test.describe('accessibility and layout', () => {
     expect(await page.evaluate(() => document.activeElement?.getAttribute('data-testid'))).toBe(
       'canvas-root',
     );
+  });
+
+  test('a narrow row moves the last tools into the menu instead of wrapping', async ({ page }) => {
+    await page.setViewportSize({ width: 680, height: 800 });
+    await expect(editorA(page).getByTestId('db-editor')).toHaveAttribute('data-layout', 'regular');
+    const toolbar = editorA(page).getByTestId('toolbar');
+    // The row settles once the resize observer reports the narrower top row.
+    await expect(toolbar.getByTestId('tool-core.eraser')).toHaveCount(0);
+    const tops = await toolbar
+      .locator('button')
+      .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().top));
+    // One row: a wrapped one would sit a whole button lower, not a fraction of a pixel.
+    expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(8);
+    expect(await toolbar.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
+      true,
+    );
+    const menu = await boxOf(editorA(page).getByTestId('main-menu'));
+    expect((await boxOf(toolbar)).x).toBeGreaterThanOrEqual(menu.x + menu.width);
+
+    await toolbar.getByTestId('tool-overflow').click();
+    const overflow = page.getByTestId('tool-overflow-menu');
+    await expect(overflow.getByTestId('menu-item-core.eraser')).toBeVisible();
+    await expect(overflow.getByTestId('menu-item-core.frame')).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await expect(toolbar.getByTestId('tool-core.eraser')).toBeVisible();
+  });
+
+  test('a row too narrow for the fewest tools takes the compact layout until it fits', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1000, height: 800 });
+    const root = editorA(page).getByTestId('db-editor');
+    await expect(root).toHaveAttribute('data-layout', 'regular');
+    // A host's wide top-right controls leave the toolbar too little room.
+    await editorA(page)
+      .locator('.db-top-right')
+      .evaluate((side) => {
+        const wide = document.createElement('div');
+        wide.id = 'wide-host-control';
+        wide.style.width = '330px';
+        side.append(wide);
+      });
+    await expect(root).toHaveAttribute('data-layout', 'compact');
+
+    await page.evaluate(() => document.getElementById('wide-host-control')?.remove());
+    await page.setViewportSize({ width: 1600, height: 800 });
+    await expect(root).toHaveAttribute('data-layout', 'regular');
+    await expect(
+      editorA(page).getByTestId('toolbar').getByTestId('tool-core.eraser'),
+    ).toBeVisible();
   });
 
   test('narrow containers move the toolbar to the bottom', async ({ page }) => {

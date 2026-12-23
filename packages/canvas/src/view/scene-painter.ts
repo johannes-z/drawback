@@ -6,8 +6,10 @@ import {
   type Box,
   type ElementId,
   type ElementRecord,
+  type LayerId,
   type ViewportState,
 } from '@drawback/core';
+import { firstAboveGrid, layerGrid } from '../grid/grid-layering.js';
 import { drawGrid } from '../grid/grid-renderer.js';
 import type { HtmlRenderer } from '../renderer.js';
 import { planHtmlBands, SINGLE_BAND, type BandPlan } from './bands.js';
@@ -156,12 +158,17 @@ export function createScenePainter(deps: ScenePainterDependencies): ScenePainter
     );
   };
 
+  /** Layers drawn under the grid, or `undefined` when no grid is drawn. */
+  const layersBelowGrid = (): ReadonlySet<LayerId> | undefined =>
+    deps.gridVisible() ? editor.grid.layersBelow() : undefined;
+
   const planBands = (elements: readonly ElementRecord[]): BandPlan => {
     const zoom = editor.viewport.get().zoom;
     return planHtmlBands(elements, {
       isHtml: (element) => deps.htmlRendererFor(element, zoom) !== undefined,
       boundsOf: (element) => editor.elements.boundsFor(element, 'visual'),
       maximumBands,
+      aboveGrid: firstAboveGrid(elements, layersBelowGrid())?.id,
     });
   };
 
@@ -193,25 +200,26 @@ export function createScenePainter(deps: ScenePainterDependencies): ScenePainter
     return created;
   };
 
-  const paintBackground = (context: CanvasRenderingContext2D, camera: ViewportState): void => {
+  const paintGrid = (context: CanvasRenderingContext2D, camera: ViewportState): void => {
+    context.save();
+    context.setTransform(display.pixelRatio, 0, 0, display.pixelRatio, 0, 0);
+    toWorld(context, camera);
+
+    try {
+      drawGrid(context, editor.grid.get(), editor.viewport.visibleBounds(), camera.zoom);
+    } catch (error) {
+      reportError(error, 'render:grid');
+    }
+
+    context.restore();
+  };
+
+  const paintBackground = (context: CanvasRenderingContext2D): void => {
     const background = deps.background();
 
     if (background !== 'transparent' || !deps.transparent) {
       context.fillStyle = background === 'transparent' ? '#ffffff' : background;
       context.fillRect(0, 0, display.width, display.height);
-    }
-
-    if (deps.gridVisible()) {
-      context.save();
-      toWorld(context, camera);
-
-      try {
-        drawGrid(context, editor.grid.get(), editor.viewport.visibleBounds(), camera.zoom);
-      } catch (error) {
-        reportError(error, 'render:grid');
-      }
-
-      context.restore();
     }
   };
 
@@ -231,7 +239,7 @@ export function createScenePainter(deps: ScenePainterDependencies): ScenePainter
       band.canvas.style.zIndex = String(plan.canvasZ[index] ?? 1);
     }
 
-    paintBackground(sceneContext, camera);
+    paintBackground(sceneContext);
 
     for (let index = 0; index < used; index += 1) {
       const band = bandAt(index).context;
@@ -240,13 +248,25 @@ export function createScenePainter(deps: ScenePainterDependencies): ScenePainter
     }
 
     const draw = deps.drawElements(camera);
+    // Over every element it is on the topmost scene canvas, still under the overlay canvas and UI.
+    const grid = layerGrid(layersBelowGrid(), (above) =>
+      paintGrid(
+        bandAt(above === undefined ? Math.max(used, 1) - 1 : (plan.canvasBand.get(above.id) ?? 0))
+          .context,
+        camera,
+      ),
+    );
     let drawn = 0;
 
     for (const element of elements) {
+      grid.before(element);
+
       if (draw(bandAt(plan.canvasBand.get(element.id) ?? 0).context, element)) {
         drawn += 1;
       }
     }
+
+    grid.end();
 
     for (let index = 0; index < used; index += 1) {
       bandAt(index).context.restore();
@@ -327,9 +347,10 @@ export function createScenePainter(deps: ScenePainterDependencies): ScenePainter
 
     deps.beginFrame();
     context.setTransform(display.pixelRatio, 0, 0, display.pixelRatio, 0, 0);
-    paintBackground(context, camera);
+    paintBackground(context);
     toWorld(context, camera);
     const draw = deps.drawElements(camera);
+    const grid = layerGrid(layersBelowGrid(), () => paintGrid(context, camera));
     let next = 0;
     let drawn = 0;
     const slice = (): void => {
@@ -344,7 +365,13 @@ export function createScenePainter(deps: ScenePainterDependencies): ScenePainter
       while (next < elements.length && window.performance.now() < end) {
         const element = elements[next++];
 
-        if (element !== undefined && draw(context, element)) {
+        if (element === undefined) {
+          continue;
+        }
+
+        grid.before(element);
+
+        if (draw(context, element)) {
           drawn += 1;
         }
       }
@@ -354,6 +381,7 @@ export function createScenePainter(deps: ScenePainterDependencies): ScenePainter
         return;
       }
 
+      grid.end();
       copyFrame(sceneContext, canvas, { scale: 1, x: 0, y: 0 });
       // Frees the pixels without waiting for garbage collection.
       canvas.width = 0;

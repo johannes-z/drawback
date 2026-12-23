@@ -257,6 +257,68 @@ test('draws filled shapes at their world position after pan and zoom', async ({ 
   expect(await probeWorld(page, -20, 0)).toEqual([255, 255, 255]);
 });
 
+test('draws an overlay grid over the elements and a background grid under them', async ({
+  page,
+}) => {
+  await loadProbeScene(page, {});
+
+  for (const placement of ['background', 'overlay'] as const) {
+    await page.evaluate(
+      (value) =>
+        window.__canvasPlayground?.editorA.grid.set({
+          type: 'square',
+          size: 20,
+          majorEvery: 2,
+          color: '#00ff00',
+          lineWidth: 3,
+          placement: value,
+        }),
+      placement,
+    );
+    // A solid major line through the red square, away from the horizontal one at y = 0.
+    const [red, green] = await probeWorld(page, -80, 10);
+    expect(placement === 'overlay' ? green : red).toBeGreaterThan(150);
+    expect(placement === 'overlay' ? red : green).toBeLessThan(100);
+    expect(await probeWorld(page, -70, 10)).toEqual([255, 0, 0]);
+  }
+});
+
+test('draws a grid placed above a layer over it and under the layers above', async ({ page }) => {
+  await loadProbeScene(page, {});
+  await page.evaluate(() => {
+    const editor = window.__canvasPlayground?.editorA;
+    const probe = editor?.layers.list().find((layer) => layer.name === 'Probe');
+
+    if (editor === undefined || probe === undefined) {
+      throw new Error('Playground hooks are unavailable.');
+    }
+
+    const top = editor.layers.create({ name: 'Top' });
+    editor.elements.create({
+      type: 'core.rectangle',
+      layerId: top,
+      x: -100,
+      y: 0,
+      w: 40,
+      h: 20,
+      style: { fillColor: '#0000ff', fillStyle: 'solid', strokeWidth: 0 },
+    });
+    editor.grid.set({
+      type: 'square',
+      size: 20,
+      majorEvery: 2,
+      color: '#00ff00',
+      lineWidth: 3,
+      placement: { aboveLayer: probe.id },
+    });
+  });
+  // The major line at x = -80 crosses the red square (below the grid) and the blue one (above).
+  const [red = 0, green = 0] = await probeWorld(page, -80, 30);
+  expect(green).toBeGreaterThan(150);
+  expect(red).toBeLessThan(100);
+  expect(await probeWorld(page, -80, 10)).toEqual([0, 0, 255]);
+});
+
 test('applies element rotation and non-rectangular geometry when drawing', async ({ page }) => {
   await loadProbeScene(page, { type: 'core.diamond' });
   expect(await probeWorld(page, -100, 0)).toEqual([255, 0, 0]);

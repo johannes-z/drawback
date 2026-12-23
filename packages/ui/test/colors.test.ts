@@ -38,7 +38,10 @@ describe('color palette', () => {
   test('normalizes hex input', () => {
     expect(normalizeHex('ABC')).toBe('#aabbcc');
     expect(normalizeHex('#0C8599')).toBe('#0c8599');
+    expect(normalizeHex('#868E9666')).toBe('#868e9666');
+    expect(normalizeHex('abcd')).toBe('#aabbccdd');
     expect(normalizeHex('12345')).toBeUndefined();
+    expect(normalizeHex('1234567')).toBeUndefined();
     expect(normalizeHex('red')).toBeUndefined();
   });
 

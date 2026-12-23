@@ -100,6 +100,8 @@ export interface ToolGroupSpec {
 
 /** Tools ordered at or after this go into the regular toolbar's "more tools" menu. */
 const OVERFLOW_ORDER = 900;
+/** Too narrow even for this many tools, the editor takes the compact layout instead. */
+const MIN_REGULAR_TOOLS = 3;
 
 export type ToolbarSlot<T> =
   | { readonly kind: 'tool'; readonly tool: T }
@@ -107,20 +109,32 @@ export type ToolbarSlot<T> =
 
 /**
  * Splits ordered toolbar tools into toolbar slots and the "more tools" menu. The regular toolbar
- * shows every tool ordered below `OVERFLOW_ORDER` as its own button; the compact one follows
- * `COMPACT_TOOLBAR`, where a group with a single available tool becomes a plain button and an
- * empty one disappears. Both keep the input order in the menu.
+ * shows every tool ordered below `OVERFLOW_ORDER` as its own button, except the last `collapse` of
+ * them (down to `MIN_REGULAR_TOOLS`), which lead the menu where the row is too narrow; `collapsible`
+ * says how many more could go. The compact one follows `COMPACT_TOOLBAR`, where a group with a
+ * single available tool becomes a plain button and an empty one disappears. Both keep the input
+ * order in the menu.
  */
 export function splitToolbar<T extends { readonly id: string; readonly order: number }>(
   tools: readonly T[],
   compact: boolean,
-): { readonly slots: readonly ToolbarSlot<T>[]; readonly overflow: readonly T[] } {
+  collapse = 0,
+): {
+  readonly slots: readonly ToolbarSlot<T>[];
+  readonly overflow: readonly T[];
+  readonly collapsible: number;
+} {
   if (!compact) {
+    const own = tools.filter((tool) => tool.order < OVERFLOW_ORDER);
+    const kept = Math.min(MIN_REGULAR_TOOLS, own.length);
+    const shown = own.slice(0, Math.max(own.length - collapse, kept));
     return {
-      slots: tools
-        .filter((tool) => tool.order < OVERFLOW_ORDER)
-        .map((tool) => ({ kind: 'tool', tool })),
-      overflow: tools.filter((tool) => tool.order >= OVERFLOW_ORDER),
+      slots: shown.map((tool) => ({ kind: 'tool', tool })),
+      overflow: [
+        ...own.slice(shown.length),
+        ...tools.filter((tool) => tool.order >= OVERFLOW_ORDER),
+      ],
+      collapsible: shown.length - kept,
     };
   }
 
@@ -142,7 +156,7 @@ export function splitToolbar<T extends { readonly id: string; readonly order: nu
     }
   }
 
-  return { slots, overflow: tools.filter((tool) => !placed.has(tool.id)) };
+  return { slots, overflow: tools.filter((tool) => !placed.has(tool.id)), collapsible: 0 };
 }
 
 /**

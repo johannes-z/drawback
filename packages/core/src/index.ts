@@ -601,6 +601,7 @@ export {
   SETTINGS_ID,
   validateGrid,
   type GridConfig,
+  type GridPlacement,
 } from './model/settings.js';
 export {
   SNAP_GUIDE_OVERLAY,

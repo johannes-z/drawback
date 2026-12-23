@@ -616,12 +616,64 @@ test('canvas settings in the main menu change grid and background', async ({ pag
   expect(await page.evaluate(() => window.__defaultEditor.editor.grid.get().type)).toBe('hex-flat');
   await dialog.getByTestId('grid-size').fill('32');
   expect(await page.evaluate(() => window.__defaultEditor.editor.grid.get().size)).toBe(32);
+  const placement = dialog.getByTestId('grid-placement');
+  await expect(placement.locator('[data-value="background"]')).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  await placement.locator('[data-value="overlay"]').click();
+  expect(await page.evaluate(() => window.__defaultEditor.editor.grid.get().placement)).toBe(
+    'overlay',
+  );
+  await dialog.getByTestId('grid-opacity').fill('40');
+  expect(await page.evaluate(() => window.__defaultEditor.editor.grid.get().opacity)).toBe(0.4);
   await dialog.getByTestId('canvas-background').locator('[data-value="#fffce8"]').click();
   expect(await page.evaluate(() => window.__defaultEditor.editor.document.background())).toBe(
     '#fffce8',
   );
   await dialog.getByTestId('grid-color').locator('[data-value="#343a40"]').click();
   expect(await page.evaluate(() => window.__defaultEditor.editor.grid.get().color)).toBe('#343a40');
+});
+
+test('the placement switch is hidden while the host places the grid above a layer', async ({
+  page,
+}) => {
+  await page.evaluate(() => {
+    const { editor } = window.__defaultEditor;
+    const map = editor.layers.create({ name: 'Map' });
+    editor.grid.set({ type: 'square', placement: { aboveLayer: map } });
+  });
+  await editorA(page).getByTestId('main-menu').click();
+  const popover = page.getByTestId('main-menu-popover');
+  await expect(popover.getByTestId('grid-size')).toBeVisible();
+  await expect(popover.getByTestId('grid-placement')).toHaveCount(0);
+
+  await page.evaluate(() => window.__defaultEditor.editor.grid.set({ placement: 'overlay' }));
+  await expect(
+    popover.getByTestId('grid-placement').locator('[data-value="overlay"]'),
+  ).toHaveAttribute('aria-checked', 'true');
+});
+
+test('a host can offer its own grid placements, including above a layer', async ({ page }) => {
+  await page.getByTestId('toggle-second').click();
+  const base = await page.evaluate(() => {
+    const { secondEditor } = window.__defaultEditor;
+    secondEditor.grid.set({ type: 'square', placement: 'background' });
+    return secondEditor.layers.list()[0]?.id;
+  });
+  await page.locator('[data-testid="editor-b"]').getByTestId('main-menu').click();
+  const placement = page.getByTestId('main-menu-popover').getByTestId('grid-placement');
+  await expect(placement).toHaveValue('0');
+
+  await placement.selectOption('1');
+  expect(
+    await page.evaluate(() => window.__defaultEditor.secondEditor.grid.get().placement),
+  ).toEqual({ aboveLayer: base });
+
+  await page.evaluate(() =>
+    window.__defaultEditor.secondEditor.grid.set({ placement: { aboveLayer: 'gone' as never } }),
+  );
+  await expect(placement).toHaveValue('-1');
 });
 
 test('toolbar overflow menu holds image and laser tools', async ({ page }) => {

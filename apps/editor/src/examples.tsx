@@ -129,6 +129,7 @@ export function CardProperties({ editor, elements }: PropertyEditorProps): React
       <span>Label</span>
       <input
         data-testid="card-label"
+        style={{ flex: 1, minWidth: 0 }}
         defaultValue={first?.props.label ?? ''}
         key={first?.id}
         onChange={(event) => {

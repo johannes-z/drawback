@@ -16,7 +16,7 @@ const ROOT = resolve(import.meta.dir, '..');
 const BUDGETS: Readonly<Record<string, number>> = {
   core: 143,
   canvas: 49,
-  ui: 52,
+  ui: 53,
   react: 4,
   fonts: 2,
 };

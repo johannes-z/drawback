@@ -194,7 +194,7 @@ export function ColorPicker({ label, value, kind, onChange }: ColorPickerProps):
           type="text"
           value={shown}
           spellCheck={false}
-          maxLength={7}
+          maxLength={9}
           aria-label={t('color.hex')}
           data-testid="color-hex"
           placeholder={value === undefined ? t('properties.mixed') : ''}
@@ -203,7 +203,8 @@ export function ColorPicker({ label, value, kind, onChange }: ColorPickerProps):
             setDraft(typed);
             const next = normalizeHex(typed);
 
-            if (next !== undefined && typed.length === 6) {
+            // Full codes apply while typing; short ones wait for Enter or blur.
+            if (next !== undefined && (typed.length === 6 || typed.length === 8)) {
               onChange(next);
             }
           }}
