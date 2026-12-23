@@ -1,5 +1,23 @@
 # @drawback/ui
 
+## 0.8.0
+
+### Minor Changes
+
+- 89fb0a7: The canvas properties in the main menu have a grid opacity slider, like the element opacity in the properties panel. The grid placement and opacity controls add the `grid.opacity`, `grid.placement`, `grid.placement.background` and `grid.placement.overlay` strings to the locales.
+- 89fb0a7: The grid can be drawn over the content or between layers instead of under it: the document grid's new `placement` is `'background'` (the default), `'overlay'`, which draws it above every element but still under the editor's selection and controls, so a grid stays visible over a map image, or `{ aboveLayer: id }`, which draws it right above that layer and its sublayers and under the layers above, e.g. over a map layer but under the tokens. `editor.grid.layersBelow()` returns the layers drawn under the grid. Exports with `grid: true` follow it. The canvas properties in the main menu offer it as "Below content" / "Above content", with icons of a solid shape over the grid and the grid over a shape; they hide the switch while a host has placed the grid above a layer. Hosts with their own layers pass `gridPlacements` (a list of `{ placement, label }`) to `DefaultEditor`, `MainMenu` or `CanvasPropertiesPanel` to offer their placements in a list instead, e.g. Below content / Above “Map” / Above content.
+- 89fb0a7: The default editor's toolbar never wraps onto a second row. Where the top row is too narrow, its last tools move into the "more tools" menu one by one, ahead of the tools that are always there; only when even its first three tools do not fit does the editor take the compact layout, and it returns to the regular one once there is room. `Toolbar` takes the room it may use as `maxWidth` and reports with `onShortfall` how much it still lacks.
+
+### Patch Changes
+
+- 89fb0a7: Escape closes the default editor's open layers panel before it cancels anything on the canvas, from the canvas or from inside the panel, and returns focus to the canvas. It still only ends a rename while one is in progress, and leaves open dialogs and popovers to handle it themselves.
+- 89fb0a7: The color picker's hex field takes and shows codes with an alpha channel (`#rgba`, `#rrggbbaa`), which the document already accepts, instead of showing an empty field for them.
+- f778796: Pill buttons (`db-pill`, e.g. in the `topRight` slot) keep their label on one line; the toolbar moves tools into its menu to make room for them instead. The start and end arrowhead rows in the properties panel no longer touch.
+- Updated dependencies [89fb0a7]
+  - @drawback/core@0.8.0
+  - @drawback/canvas@0.8.0
+  - @drawback/react@0.8.0
+
 ## 0.7.0
 
 ### Minor Changes

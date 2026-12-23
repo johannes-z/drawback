@@ -1,5 +1,13 @@
 # @drawback/react
 
+## 0.8.0
+
+### Patch Changes
+
+- Updated dependencies [89fb0a7]
+  - @drawback/core@0.8.0
+  - @drawback/canvas@0.8.0
+
 ## 0.7.0
 
 ### Minor Changes
